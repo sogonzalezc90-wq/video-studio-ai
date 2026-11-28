@@ -230,7 +230,7 @@
       $("video-preview-wrap").classList.remove("hidden");
       window.dispatchEvent(new CustomEvent("vsa-video-created",{detail:{blob:finalBlob,extension,mime}}));
       setMessage(extension==="mp4"
-        ?"¡Video MP4 creado! Incluye movimiento de cámara"+(includeAudio?" y ambiente sonoro"+(hasDialogue?" con voces en español.":"."):"." )+" Puedes reproducirlo y descargarlo."
+        ?"¡Video MP4 creado! Incluye movimiento de cámara"+(includeAudio?" y los sonidos expresamente indicados"+(hasDialogue?" con voces en español.":"."):"." )+" Puedes reproducirlo y descargarlo."
         :"El video se creó correctamente en formato WebM. La conversión gratuita a MP4 no estuvo disponible en este navegador; puedes descargar el WebM.");
     }catch(error){
       cancelAnimationFrame(raf);
