@@ -701,10 +701,10 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
                         continue
                     try:
                         source_start = start + max(0.0, float(source.get("offset_seconds", 0)))
-                        source_span = max(0.05, float(source.get("duration_seconds", 0)))
+                        source_span = float(source.get("duration_seconds", 0))
                     except (TypeError, ValueError):
                         continue
-                    if source_start >= duration:
+                    if source_span <= 0 or source_start >= duration:
                         continue
                     source_span = min(source_span, duration - source_start)
                     timeline.append({
