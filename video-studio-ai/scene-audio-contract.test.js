@@ -59,3 +59,18 @@ test("long-film renderer does not add a global score or reuse legacy inferred cu
   assert.match(renderer,/Array\.isArray\(segment\.audioSources\)/);
   assert.doesNotMatch(renderer,/for\(let t=0,n=0;t<manifest\.targetSeconds/);
 });
+
+test("environmental ambience is included only when the location sound is explicitly parenthesized",()=>{
+  const quiet=engine.buildProductionPlan(engine.analyze([
+    "ESCENA 1 — ZOOLÓGICO",
+    "TOMA 1.1 — Recinto",
+    "Leones y aves se encuentran en el recinto."
+  ].join("\\n")),15,15);
+  assert.deepEqual(Array.from(quiet.segments[0].audioCues),[]);
+  const directed=engine.buildProductionPlan(engine.analyze([
+    "ESCENA 1 — ZOOLÓGICO",
+    "TOMA 1.1 — Recinto",
+    "Leones y aves se encuentran en el recinto. (Ambiente natural de zoológico con aves y animales a distancia)."
+  ].join("\\n")),15,15);
+  assert.ok(directed.segments[0].audioCues.includes("zoo"));
+});
