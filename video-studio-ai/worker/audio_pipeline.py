@@ -694,11 +694,30 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
             if start >= duration:
                 continue
             span = min(span, duration - start)
-            timeline.append({
-                "index": len(timeline), "text": str(item.get("text") or ""),
-                "start": start, "duration": span, "dialogues": [],
-                "mood": "neutral", "ambience": [], "effects": [],
-            })
+            sources = item.get("sources") if isinstance(item.get("sources"), list) else None
+            if sources:
+                for source in sources:
+                    if not isinstance(source, dict):
+                        continue
+                    try:
+                        source_start = start + max(0.0, float(source.get("offset_seconds", 0)))
+                        source_span = max(0.05, float(source.get("duration_seconds", 0)))
+                    except (TypeError, ValueError):
+                        continue
+                    if source_start >= duration:
+                        continue
+                    source_span = min(source_span, duration - source_start)
+                    timeline.append({
+                        "index": len(timeline), "text": str(source.get("text") or ""),
+                        "start": source_start, "duration": source_span, "dialogues": [],
+                        "mood": "neutral", "ambience": [], "effects": [],
+                    })
+            else:
+                timeline.append({
+                    "index": len(timeline), "text": str(item.get("text") or ""),
+                    "start": start, "duration": span, "dialogues": [],
+                    "mood": "neutral", "ambience": [], "effects": [],
+                })
         timeline.sort(key=lambda item: item["start"])
         if timeline:
             cursor = 0.0
@@ -716,7 +735,11 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
         scene["explicit_ambience"] = explicit_ambience
         scene["ambience"] = explicit_ambience
         scene["effects"] = []
-        scene["sfx_events"].extend(explicit_events)
+        # Effects are anchored near the beginning of the shot that explicitly requests them.
+        for event in explicit_events:
+            event["local_position_seconds"] = min(0.15, max(0.0, scene["duration"] - 0.05))
+            event["duration_seconds"] = min(event["duration_seconds"], max(0.05, scene["duration"] - event["local_position_seconds"]))
+            scene["sfx_events"].append(event)
     for item in []:  # Sound cues must come from explicit parenthesized scene directions.
         if not isinstance(item, dict):
             continue
