@@ -197,6 +197,21 @@ async function createVideoJob(request,env,body,auth) {
       ||manifestSegments.length!==durationSeconds/segmentSeconds){
     return json({ok:false,error:"production_plan_mismatch",message:"Prepara o actualiza el plan en Estudio de producción cinematográfica con la misma duración y segmentos antes de enviar a Kaggle."},409);
   }
+  const invalidAudioPlan=manifestSegments.filter(segment=>{
+    const sources=Array.isArray(segment.audioSources)?segment.audioSources:[];
+    if(!sources.length)return true;
+    let cursor=0;
+    for(const source of sources){
+      const offset=Number(source?.offsetSeconds),span=Number(source?.durationSeconds);
+      if(!Number.isFinite(offset)||!Number.isFinite(span)||span<=0||Math.abs(offset-cursor)>0.02
+          ||typeof source?.text!=="string")return true;
+      cursor+=span;
+    }
+    return Math.abs(cursor-Number(segment.durationSeconds))>0.02;
+  });
+  if(invalidAudioPlan.length){
+    return json({ok:false,error:"production_audio_plan_invalid",message:"El diseño sonoro por toma está incompleto o tiene huecos. Regenera y guarda el plan de producción antes de enviar a Kaggle.",details:{segments:invalidAudioPlan.map(segment=>segment.id)}},409);
+  }
   const missingMasters=manifestSegments.filter(segment=>!segment.assets?.image?.storagePath);
   if(missingMasters.length){
     return json({ok:false,error:"segment_master_images_missing",message:"Faltan imágenes maestras en "+missingMasters.length+" segmento(s). Genera y guarda la imagen de cada segmento en Estudio de producción antes de iniciar Wan 2.2.",details:{missing:missingMasters.map(segment=>segment.id)}},409);
