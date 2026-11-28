@@ -299,7 +299,7 @@
       crowd:["multitud","espectadores","aplausos"],chatter:["conversaciones de fondo","murmullos"],
       cups:["tazas","vasos","cubiertos"],cash:["caja registradora"],shopping:["carrito de compras"],
       medical:["monitor cardíaco","pitidos médicos"],train:["tren pasando","metro"],aircraft:["avión","helicóptero"],
-      cooking:["freír","cocinando","hervir"],insects:["grillos","cigarras"],fire:["fuego crepitando","fogata"],
+      cooking:["freír","friendo","sartén","sarten","cocinando","hervir"],insects:["grillos","cigarras"],fire:["fuego crepitando","fogata"],
       pages:["pasar páginas","pasar paginas"],school_bell:["timbre escolar"],elevator:["elevador","ascensor"],
       bus:["autobús"],construction:["maquinaria de construcción","excavadora"],gym:["pesas","mancuernas"],
       church_bell:["campanadas","campanas de iglesia"],laughter:["risas","carcajadas"],
