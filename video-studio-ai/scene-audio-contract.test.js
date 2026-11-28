@@ -65,12 +65,12 @@ test("environmental ambience is included only when the location sound is explici
     "ESCENA 1 — ZOOLÓGICO",
     "TOMA 1.1 — Recinto",
     "Leones y aves se encuentran en el recinto."
-  ].join("\\n")),15,15);
+  ].join("\n")),15,15);
   assert.deepEqual(Array.from(quiet.segments[0].audioCues),[]);
   const directed=engine.buildProductionPlan(engine.analyze([
     "ESCENA 1 — ZOOLÓGICO",
     "TOMA 1.1 — Recinto",
     "Leones y aves se encuentran en el recinto. (Ambiente natural de zoológico con aves y animales a distancia)."
-  ].join("\\n")),15,15);
+  ].join("\n")),15,15);
   assert.ok(directed.segments[0].audioCues.includes("zoo"));
 });
