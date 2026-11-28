@@ -304,8 +304,8 @@
     };
     const cues=[...types].map(type=>cueMap[type]).filter(Boolean);
     const actionText=[scene?.semanticDescription,shot?.title,shot?.description].filter(Boolean).join(" ");
-    if(/\\b(arranca|enciende|acelera|aceleraci[oó]n|revoluciones|derrap|persecuci[oó]n|motor en marcha)\\b/i.test(actionText)){
-      if(/motocicleta|motocicleta|moto\\b/i.test(actionText))cues.push("motor_motocicleta");
+    if(/\b(arranca|enciende|acelera|aceleraci[oó]n|revoluciones|derrap|persecuci[oó]n|motor en marcha)\b/i.test(actionText)){
+      if(/motocicleta|moto\b/i.test(actionText))cues.push("motor_motocicleta");
       else if(/auto|autom[oó]vil|coche|carro|veh[ií]culo/i.test(actionText))cues.push("motor_automovil");
     }
     return [...new Set(cues)];
