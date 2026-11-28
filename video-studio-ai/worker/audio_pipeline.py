@@ -221,7 +221,7 @@ def _scene_audio_directives(block, scene_duration):
         "ambiente urbano de calle": "city", "ambiente de autobús": "bus",
         "ambiente de obra": "construction",
     }
-    for directive in directives:
+    for directive_index, directive in enumerate(directives):
         low = directive.lower()
         if any(word in low for word in ("sin música", "sin musica", "no music")):
             music_mood = None
@@ -245,19 +245,26 @@ def _scene_audio_directives(block, scene_duration):
         for phrase, name in effect_map.items():
             if phrase in low and name not in ambience:
                 ambience.append(name)
+        cue_hits = []
         for name, phrases in AUDIO_CUE_PATTERNS.items():
-            if any(phrase in low for phrase in phrases):
-                # Place distinct events at staggered positions within this scene.
-                if name == "birds" and "birds" in ambience:
-                    continue
-                if not any(event["name"] == name for event in events):
-                    events.append({"name": name, "local_position_seconds": 0.0,
-                                   "duration_seconds": min(3.5, max(0.5, scene_duration * 0.55))})
-    if events:
-        spacing = scene_duration / max(1, len(events) + 1)
-        for index, event in enumerate(events):
-            event["local_position_seconds"] = min(max(0.0, spacing * (index + 0.5)), max(0.0, scene_duration - 0.2))
-            event["duration_seconds"] = min(event["duration_seconds"], max(0.2, scene_duration - event["local_position_seconds"]))
+            positions = [low.find(phrase) for phrase in phrases if phrase in low]
+            if positions:
+                cue_hits.append((min(positions), name))
+        for phrase_position, name in sorted(cue_hits):
+            if name == "birds" and "birds" in ambience:
+                continue
+            if any(event["name"] == name for event in events):
+                continue
+            directive_position = (directive_index + phrase_position / max(1, len(low))) / max(1, len(directives))
+            events.append({
+                "name": name,
+                "position_ratio": directive_position,
+                "duration_seconds": min(3.5, max(0.5, scene_duration * 0.55)),
+            })
+    for event in sorted(events, key=lambda item: item.get("position_ratio", 0)):
+        ratio = min(0.9, max(0.1, float(event.pop("position_ratio", 0.1))))
+        event["local_position_seconds"] = min(max(0.0, scene_duration * ratio), max(0.0, scene_duration - 0.05))
+        event["duration_seconds"] = min(event["duration_seconds"], max(0.05, scene_duration - event["local_position_seconds"]))
     return music_mood, ambience, events
 
 def _extract_dialogues(text):
@@ -735,10 +742,17 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
         scene["explicit_ambience"] = explicit_ambience
         scene["ambience"] = explicit_ambience
         scene["effects"] = []
-        # Effects are anchored near the beginning of the shot that explicitly requests them.
+        # Keep each effect's position derived from the order of its explicit
+        # parenthesized cue; only clamp it to the actual shot boundaries.
         for event in explicit_events:
-            event["local_position_seconds"] = min(0.15, max(0.0, scene["duration"] - 0.05))
-            event["duration_seconds"] = min(event["duration_seconds"], max(0.05, scene["duration"] - event["local_position_seconds"]))
+            event["local_position_seconds"] = min(
+                max(0.0, float(event.get("local_position_seconds", 0))),
+                max(0.0, scene["duration"] - 0.05),
+            )
+            event["duration_seconds"] = min(
+                event["duration_seconds"],
+                max(0.05, scene["duration"] - event["local_position_seconds"]),
+            )
             scene["sfx_events"].append(event)
     for item in []:  # Sound cues must come from explicit parenthesized scene directions.
         if not isinstance(item, dict):
