@@ -48,9 +48,9 @@ test("Speechify batches enforce per-request and total character limits without a
 
 test("Wan 2.2 reuses saved approved Speechify MP3 paths and does not synthesize dialogue again", () => {
   assert.match(jobs, /speechify_audio_not_prepared/);
-  assert.match(jobs, /const expectedPrefix=auth\.user\.id\+"\/"+projectId\+"\/speechify\/"+speechifyBatchId\+"\/"/);
-  assert.match(jobs, /speechAudioPaths\.some\(path=>typeof path!=="string"\|\|!path\.startsWith\(expectedPrefix\)\|\|!\/.+\\\.mp3\$\/i\.test\(path\)\)/);
-  assert.match(jobs, /audio_storage_path:line/);
+  assert.ok(jobs.includes('auth.user.id+"/"+projectId+"/speechify/"+speechifyBatchId+"/'));
+  assert.ok(jobs.includes("speechAudioPaths.some(path=>typeof path!==\\"string\\"||!path.startsWith(expectedPrefix)||!/^.+\\\\.mp3$/i.test(path))"));
+  assert.ok(jobs.includes("line.audio_storage_path=speechAudioPaths[index]"));
   assert.match(jobs, /effects:\[\]/);
   assert.doesNotMatch(jobs, /synthesizeSpeechify\(line\.text/);
 });
