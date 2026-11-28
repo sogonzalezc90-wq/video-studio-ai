@@ -199,7 +199,7 @@ AUDIO_CUE_PATTERNS = {
 
 def _scene_audio_directives(block, scene_duration):
     """Read only parenthesized production directions; never infer a generic bed."""
-    directives = re.findall(r"\\(([^()]{2,500})\\)", block or "")
+    directives = re.findall(r"\(([^()]{2,500})\)", block or "")
     music_mood = None
     ambience = []
     events = []
