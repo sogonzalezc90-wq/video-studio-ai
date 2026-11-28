@@ -78,87 +78,82 @@ test("builds a 20-minute production plan in segments no longer than 15 seconds",
 });
 
 
-test("includes visual prompts, dialogue and contextual audio cues in every production segment", () => {
-  const analysis = engine.analyze([
+test("includes visual prompts and dialogue while adding only explicitly parenthesized sound cues",()=>{
+  const analysis=engine.analyze([
     "ESCENA 1 — LA CARRERA",
     "TOMA 1.1 — El automóvil acelera",
-    "Un automóvil rojo acelera por el circuito al amanecer. Se escucha el viento.",
+    "Un automóvil rojo acelera por el circuito al amanecer. (Motor acelerando). (Viento ambiental suave).",
     "Kiyoshima: ¡Vamos, tenemos que ganar!",
     "TOMA 1.2 — La frenada",
     "El automóvil frena antes de la curva."
   ].join("\n"));
-  const plan = engine.buildProductionPlan(analysis, 30, 15);
-  assert.equal(plan.totalSegments, 2);
-  const first = plan.segments[0];
-  assert.match(first.visualPrompt, /automóvil/i);
-  assert.equal(first.dialogues.length, 1);
-  assert.equal(first.dialogues[0].character, "Kiyoshima");
-  assert.ok(first.audioCues.includes("motor_automovil"));
-  assert.ok(first.audioCues.includes("viento_ambiente"));
-  assert.ok(!plan.segments[1].audioCues.includes("viento_ambiente"));
-  assert.equal(first.sceneIndex, 0);
-  assert.equal(first.shotIndex, 0);
-  assert.equal(first.endSeconds - first.startSeconds, 15);
-  assert.ok(plan.segments.every(segment => segment.visualPrompt && Array.isArray(segment.audioCues)));
+  const plan=engine.buildProductionPlan(analysis,30,15);
+  assert.equal(plan.totalSegments,2);
+  const first=plan.segments[0];
+  assert.match(first.visualPrompt,/automóvil/i);
+  assert.equal(first.dialogues.length,1);
+  assert.equal(first.dialogues[0].character,"Kiyoshima");
+  assert.ok(first.audioCues.includes("engine"));
+  assert.ok(first.audioCues.includes("wind"));
+  assert.ok(!plan.segments[1].audioCues.includes("wind"));
+  assert.equal(first.sceneIndex,0);
+  assert.equal(first.shotIndex,0);
+  assert.equal(first.endSeconds-first.startSeconds,15);
+  assert.ok(plan.segments.every(segment=>segment.visualPrompt&&Array.isArray(segment.audioCues)));
 });
 
-
-test("recognizes every requested production location and keeps its ambience on shots", () => {
-  const examples = [
-    ["Zoológico", "ambiente_zoologico"],
-    ["Consultorio médico", "ambiente_consultorio"],
-    ["Mercado", "ambiente_mercado"],
-    ["Plaza comercial", "ambiente_plaza_comercial"],
-    ["Cafetería", "ambiente_cafeteria"],
-    ["Restaurante", "ambiente_restaurante"],
-    ["Autódromo y pista de carreras", "ambiente_autodromo"],
-    ["Calle y avenida", "ambiente_calle"],
-    ["Biblioteca", "ambiente_biblioteca"],
-    ["Escuela", "ambiente_escuela"],
-    ["Museo", "ambiente_museo"],
-    ["Hotel", "ambiente_hotel"],
-    ["Iglesia", "ambiente_iglesia"],
-    ["Parque", "ambiente_parque"],
-    ["Piscina", "ambiente_piscina"],
-    ["Autobús", "ambiente_autobus"],
-    ["Construcción", "ambiente_construccion"],
-    ["Teatro", "ambiente_teatro"],
-    ["Gimnasio", "ambiente_gimnasio"]
+test("adds recorded environmental beds only for explicitly directed supported locations",()=>{
+  const examples=[
+    ["Zoológico","Ambiente natural de zoológico","zoo"],
+    ["Parque","Ambiente natural de parque","park"],
+    ["Mercado","Ambiente natural de mercado","market"],
+    ["Plaza comercial","Ambiente natural de plaza comercial","mall"],
+    ["Cafetería","Ambiente natural de cafetería","cafe"],
+    ["Restaurante","Ambiente natural de restaurante","restaurant"],
+    ["Autódromo","Ambiente de autódromo","racetrack"],
+    ["Calle","Ambiente urbano de calle","street"],
+    ["Escuela","Ambiente natural de escuela","school"],
+    ["Hotel","Ambiente discreto de recepción de hotel","hotel"],
+    ["Autobús","Ambiente de autobús","ambiente_autobus"],
+    ["Construcción","Ambiente de obra","construction"]
   ];
-  examples.forEach(([location, cue], index) => {
-    const result = engine.analyze([
-      `ESCENA ${index + 1} — ${location.toUpperCase()}`,
-      `TOMA ${index + 1}.1 — Actividad principal`,
-      "Una persona camina por el lugar y observa el entorno."
-    ].join("\\n"));
-    const plan = engine.buildProductionPlan(result, 15, 15);
-    assert.ok(result.scenes[0].types.length > 0, location + " debe clasificarse");
-    assert.ok(plan.segments[0].audioCues.includes(cue), location + " debe conservar su ambiente en la toma");
+  examples.forEach(([location,direction,cue],index)=>{
+    const quiet=engine.buildProductionPlan(engine.analyze([
+      `ESCENA ${index+1} — ${location.toUpperCase()}`,
+      `TOMA ${index+1}.1 — Actividad principal`,
+      "Una persona observa el entorno."
+    ].join("\n")),15,15);
+    assert.deepEqual(Array.from(quiet.segments[0].audioCues),[],location+" must not trigger ambience automatically");
+    const directed=engine.buildProductionPlan(engine.analyze([
+      `ESCENA ${index+1} — ${location.toUpperCase()}`,
+      `TOMA ${index+1}.1 — Actividad principal`,
+      `Una persona observa el entorno. (${direction}).`
+    ].join("\n")),15,15);
+    assert.ok(directed.segments[0].audioCues.includes(cue),location+" should play only when parenthesized");
   });
 });
 
-test("recognizes animal, medical, shopping, kitchen and transport sound actions", () => {
-  const result = engine.analyze([
+test("recognizes explicit animal, medical, shopping, kitchen and transport sound directions",()=>{
+  const result=engine.analyze([
     "ESCENA 1 — ZOOLÓGICO",
     "TOMA 1.1 — Los animales",
-    "Los leones rugen, los monos gritan y los pájaros cantan.",
+    "(Rugidos de animales y pájaros cantando).",
     "ESCENA 2 — CONSULTORIO",
     "TOMA 2.1 — Monitor",
-    "El monitor cardíaco emite pitidos y suena una alarma.",
+    "(Monitor cardíaco emitiendo pitidos y alarma médica).",
     "ESCENA 3 — MERCADO",
     "TOMA 3.1 — Cobro",
-    "La cajera escanea productos y mueve un carrito de compras.",
+    "(Caja registradora y carrito de compras).",
     "ESCENA 4 — RESTAURANTE",
     "TOMA 4.1 — Cocina",
-    "El chef fríe alimentos en una sartén y sirve platos.",
+    "(Chef friendo alimentos en sartén).",
     "ESCENA 5 — AEROPUERTO",
     "TOMA 5.1 — Despegue",
-    "Un avión despega mientras un tren llega a la terminal."
-  ].join("\\n"));
-  const cues = result.scenes.flatMap(scene => engine.buildProductionPlan({scenes:[scene],globalInstructions:""},15,15).segments[0].audioCues);
-  ["animales","aves","equipo_medico","alarma","caja_registradora","carritos_compras","cocina","aeropuerto","tren_metro"].forEach(cue => assert.ok(cues.includes(cue), cue + " debe estar disponible"));
+    "(Avión despegando y tren pasando)."
+  ].join("\n"));
+  const cues=result.scenes.flatMap(scene=>engine.buildProductionPlan({scenes:[scene],globalInstructions:""},15,15).segments[0].audioCues);
+  ["animal","birds","medical","alarm","cash","shopping","cooking","aircraft","train"].forEach(cue=>assert.ok(cues.includes(cue),cue+" should be available when explicitly directed"));
 });
-
 
 test("recognizes screenplay dialogue with em dash and narrated quotation forms", () => {
   const result = engine.analyze([
@@ -174,7 +169,7 @@ test("recognizes screenplay dialogue with em dash and narrated quotation forms",
 });
 
 test("exposes the current audio engine version", () => {
-  assert.equal(engine.audioVersion, "20261127-natural2");
+  assert.equal(engine.audioVersion, "20261128-contextual-audio2");
 });
 
 test("short-video engine loads recorded ambience and does not synthesize environmental noise", () => {
