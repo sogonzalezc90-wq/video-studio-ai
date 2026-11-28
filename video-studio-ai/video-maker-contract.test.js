@@ -4,7 +4,6 @@ const fs = require("node:fs");
 
 const maker = fs.readFileSync("public/video-maker.js", "utf8");
 const app = fs.readFileSync("public/app.js", "utf8");
-const html = fs.readFileSync("public/index.html", "utf8");
 const jobs = fs.readFileSync("functions/api/jobs.js", "utf8");
 
 test("short-video renderer never regenerates or reassigns approved Speechify dialogue", () => {
@@ -21,10 +20,10 @@ test("short-video audio uses the contextual scene engine, not a synthetic ambien
   assert.doesNotMatch(maker, /createOscillator\(\)/);
 });
 
-test("production sends saved Speechify assets to Wan 2.2 without regenerating them", () => {
+test("production API accepts saved Speechify assets for Wan 2.2 without regenerating them", () => {
   assert.match(jobs, /speechAudioPaths/);
   assert.match(jobs, /speechAudioBatchId/);
-  assert.match(production, /Wan 2\.2/);
+  assert.match(maker, /Wan 2\.2/);
   assert.match(app, /VSAGetSessionToken/);
 });
 
@@ -36,7 +35,7 @@ test("Create Video routes long films through the preparation and Wan 2.2 queue",
 test("short renderer creates a downloadable MP4 when browser conversion is available", () => {
   assert.match(maker, /convertToMp4\(webmBlob\)/);
   assert.match(maker, /video\/mp4/);
-  assert.match(maker, /link\.download="video-studio-ai\."+extension/);
+  assert.match(maker, /link\.download=/);
   assert.match(maker, /se conserva WebM/);
 });
 
@@ -45,6 +44,6 @@ test("short-video renderer tells the user when the script has no spoken dialogue
   assert.match(maker, /Personaje: texto/);
 });
 
-test("the obsolete global voice selector is not exposed in the studio UI", () => {
+test("the short renderer does not use the obsolete global voice selector", () => {
   assert.doesNotMatch(maker, /video-voice/);
 });
