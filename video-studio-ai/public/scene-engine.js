@@ -402,7 +402,7 @@
         shotTitle:overlappingShots.length>1?promptTitle:(shot.title||"Toma "+(shot.number||1)),
         shotDescription:promptDescription,visualPrompt,
         dialogues,audioCues,sceneTypes,mood:scene.mood||"cinematografico",
-        audioPrompt:overlappingShots.map(({shotRange})=>audioDirectionsForSegment(sceneRange.scene,shotRange.shot)).filter(Boolean).join(" "),
+        audioPrompt:overlappingShots.map(({sceneRange,shotRange})=>audioDirectionsForSegment(sceneRange.scene,shotRange.shot)).filter(Boolean).join(" "),
         audioSources,
         part:1,durationSeconds:segmentDuration,startSeconds,endSeconds
       });
