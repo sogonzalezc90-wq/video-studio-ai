@@ -270,7 +270,7 @@ class AudioPipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             output = audio.build_audio_track(
                 "ESCENA 1: INT. CAFETERÍA - TARDE. Dos amigos conversan y chocan sus tazas. "
-                "(Música instrumental original ligera). (Ambiente natural de cafetería).",
+                "(Música instrumental original ligera).",
                 3.0,
                 folder,
             )
