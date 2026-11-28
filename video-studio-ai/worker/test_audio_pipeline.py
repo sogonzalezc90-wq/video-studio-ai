@@ -130,6 +130,17 @@ class AudioPipelineTests(unittest.TestCase):
             self.assertAlmostEqual(manifest[1]["start_seconds"], 2.0, delta=0.01)
             self.assertAlmostEqual(sum(row["duration_seconds"] for row in manifest), 4.0, delta=0.01)
 
+    def test_location_mention_does_not_add_ambient_bed_without_an_ambience_direction(self):
+        _, ambience, events = audio._scene_audio_directives(
+            "(Sirenas de patrulla circulando por la calle).", 10
+        )
+        self.assertNotIn("city", ambience)
+        self.assertIn("alarm", [event["name"] for event in events])
+        _, directed_ambience, _ = audio._scene_audio_directives(
+            "(Ambiente urbano de calle con tráfico distante).", 10
+        )
+        self.assertIn("city", directed_ambience)
+
     def test_multiple_effects_keep_their_written_order_inside_one_shot(self):
         _, _, events = audio._scene_audio_directives(
             "(Sirenas de patrulla. Motores acelerando. Neumáticos derrapando en curvas).", 12
