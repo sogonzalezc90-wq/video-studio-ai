@@ -163,18 +163,20 @@
 
     if(inlineDialogues.length){
       inlineDialogues.forEach(row=>{
+        const character=String(row.character||"").replace(/\\s+(?:dice|responde|pregunta|grita|susurra|contesta|murmura)\\s*$/i,"").trim();
+        const normalized={...row,character};
         const targetScene=scenes.find(item=>
           item.description.includes(row.text)||item.shots.some(candidate=>candidate.description.includes(row.text))
         )||scenes[0];
         if(!targetScene)return;
-        if(!targetScene.dialogues.some(line=>line.character.toLowerCase()===row.character.toLowerCase()&&line.text===row.text))
-          targetScene.dialogues.push({...row});
+        if(!targetScene.dialogues.some(line=>line.character.toLowerCase()===character.toLowerCase()&&line.text===row.text))
+          targetScene.dialogues.push(normalized);
         const targetShot=targetScene.shots.find(candidate=>candidate.description.includes(row.text));
-        if(targetShot&&!targetShot.dialogues.some(line=>line.character.toLowerCase()===row.character.toLowerCase()&&line.text===row.text))
-          targetShot.dialogues.push({...row});
+        if(targetShot&&!targetShot.dialogues.some(line=>line.character.toLowerCase()===character.toLowerCase()&&line.text===row.text))
+          targetShot.dialogues.push(normalized);
         else if(!targetShot&&targetScene.shots.length===1
-            &&!targetScene.shots[0].dialogues.some(line=>line.character.toLowerCase()===row.character.toLowerCase()&&line.text===row.text))
-          targetScene.shots[0].dialogues.push({...row});
+            &&!targetScene.shots[0].dialogues.some(line=>line.character.toLowerCase()===character.toLowerCase()&&line.text===row.text))
+          targetScene.shots[0].dialogues.push(normalized);
       });
     }
 
