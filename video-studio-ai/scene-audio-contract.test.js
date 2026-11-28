@@ -1,0 +1,55 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const vm=require("node:vm");
+
+const context={window:{}};
+vm.runInNewContext(fs.readFileSync("public/scene-engine.js","utf8"),context);
+const engine=context.window.VSASceneEngine;
+
+test("production does not infer music or effects from unparenthesized story actions",()=>{
+  const analysis=engine.analyze([
+    "ESCENA 1 — CIRCUITO",
+    "TOMA 1.1 — Carrera",
+    "Un automóvil acelera, derrapa y una patrulla se aproxima con sirenas."
+  ].join("\n"));
+  const plan=engine.buildProductionPlan(analysis,15,15);
+  assert.deepEqual(Array.from(plan.segments[0].audioCues),[]);
+  assert.match(plan.segments[0].audioPrompt,/Sin música ni efectos añadidos/);
+  assert.equal(plan.segments[0].audioSources.length,1);
+  assert.equal(plan.segments[0].audioSources[0].offsetSeconds,0);
+  assert.equal(plan.segments[0].audioSources[0].durationSeconds,15);
+});
+
+test("only explicit parenthesized directions activate the requested sound cues",()=>{
+  const analysis=engine.analyze([
+    "ESCENA 1 — CIRCUITO",
+    "TOMA 1.1 — Persecución",
+    "Un automóvil recorre la pista. (Música instrumental original de acción). (Motor acelerando y cambios de velocidad). (Neumáticos derrapando en curvas)."
+  ].join("\n"));
+  const plan=engine.buildProductionPlan(analysis,15,15);
+  assert.ok(plan.segments[0].audioCues.includes("engine"));
+  assert.ok(plan.segments[0].audioCues.includes("skid"));
+  assert.match(plan.segments[0].audioPrompt,/Música instrumental original de acción/);
+  assert.match(plan.segments[0].audioPrompt,/Motor acelerando/);
+});
+
+test("per-shot audio source ranges cover the segment without moving a cue into another shot",()=>{
+  const analysis=engine.analyze([
+    "ESCENA 1 — CASA",
+    "TOMA 1.1 — Puerta (5 segundos)",
+    "(Puerta cerrándose).",
+    "TOMA 1.2 — Ventana (10 segundos)",
+    "Un personaje mira hacia afuera sin sonidos adicionales."
+  ].join("\n"));
+  const plan=engine.buildProductionPlan(analysis,15,15);
+  const sources=plan.segments[0].audioSources;
+  assert.equal(sources.length,2);
+  assert.equal(sources[0].offsetSeconds,0);
+  assert.equal(sources[0].durationSeconds,5);
+  assert.equal(sources[1].offsetSeconds,5);
+  assert.equal(sources[1].durationSeconds,10);
+  assert.match(sources[0].text,/Puerta cerrándose/);
+  assert.doesNotMatch(sources[1].text,/Puerta cerrándose/);
+  assert.ok(Math.abs(sources.reduce((sum,row)=>sum+row.durationSeconds,0)-15)<0.001);
+});
