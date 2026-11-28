@@ -163,7 +163,7 @@
 
     if(inlineDialogues.length){
       inlineDialogues.forEach(row=>{
-        const character=String(row.character||"").replace(/\\s+(?:dice|responde|pregunta|grita|susurra|contesta|murmura)\\s*$/i,"").trim();
+        const character=String(row.character||"").replace(/\s+(?:dice|responde|pregunta|grita|susurra|contesta|murmura)\s*$/i,"").trim();
         const normalized={...row,character};
         const targetScene=scenes.find(item=>
           item.description.includes(row.text)||item.shots.some(candidate=>candidate.description.includes(row.text))
