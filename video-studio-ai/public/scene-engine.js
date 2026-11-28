@@ -281,8 +281,6 @@
     const sceneContextTypes=classify(scene.semanticDescription||[scene.title,scene.description].filter(Boolean).join(" ")).types;
     const types=new Set([...sceneContextTypes,...shotTypes]);
     const cueMap={
-      car:"motor_automovil",
-      motorcycle:"motor_motocicleta",
       rain:"lluvia",
       wind:"viento_ambiente",
       footsteps:"pasos",
@@ -297,14 +295,20 @@
       park:"ambiente_parque",pool:"ambiente_piscina",bus:"ambiente_autobus",construction:"ambiente_construccion",
       theater:"ambiente_teatro",gym:"ambiente_gimnasio",pages:"paginas",school_bell:"timbre_escolar",
       church_bell:"campanas_iglesia",elevator:"elevador",car:"motor_automovil",
-      motorcycle:"motor_motocicleta",rain:"lluvia",wind:"viento_ambiente",footsteps:"pasos",
+      rain:"lluvia",wind:"viento_ambiente",footsteps:"pasos",
       workshop:"herramientas_taller",door:"puerta",impact:"impacto",night:"ambiente_suspenso",
       birds:"aves",animal:"animales",dog:"perros",cat:"gatos",horse:"caballos",kitchen:"cocina",
       crowd:"multitud",chatter:"conversaciones_fondo",cups:"tazas_vasos",cash:"caja_registradora",
       shopping:"carritos_compras",medical:"equipo_medico",alarm:"alarma",train:"tren_metro",
       airport:"aeropuerto",water:"agua",fire:"fuego",insects:"insectos",laughter:"risas"
     };
-    return [...types].map(type=>cueMap[type]).filter(Boolean);
+    const cues=[...types].map(type=>cueMap[type]).filter(Boolean);
+    const actionText=[scene?.semanticDescription,shot?.title,shot?.description].filter(Boolean).join(" ");
+    if(/\\b(arranca|enciende|acelera|aceleraci[oó]n|revoluciones|derrap|persecuci[oó]n|motor en marcha)\\b/i.test(actionText)){
+      if(/motocicleta|motocicleta|moto\\b/i.test(actionText))cues.push("motor_motocicleta");
+      else if(/auto|autom[oó]vil|coche|carro|veh[ií]culo/i.test(actionText))cues.push("motor_automovil");
+    }
+    return [...new Set(cues)];
   }
 
   function audioDirectionsForSegment(scene,shot,cues) {
@@ -314,6 +318,8 @@
       suspenso:"Música instrumental original de suspenso, progresiva y a bajo volumen",
       accion:"Música instrumental original de acción y tensión rítmica, aumentando durante la acción",
       drama:"Música instrumental original dramática y emotiva, discreta",
+      calido:"Música instrumental original cálida y ligera, discreta",
+      melancolia:"Música instrumental original melancólica y emotiva, suave",
       romantico:"Música instrumental original romántica y suave",
       comedia:"Música instrumental original ligera y alegre",
       aventura:"Música instrumental original de aventura y expectativa"
@@ -379,6 +385,7 @@
     const text=String((shot?.semanticDescription||shot?.description||scene?.semanticDescription||"")).toLowerCase();
     if(/derrap|patina|neum[aá]ticos/.test(text))lines.push("(Neumáticos derrapando en curvas).");
     if(/persecuci[oó]n/.test(text)&&/polic[ií]a|patrulla/.test(text)&&!lines.some(line=>line.includes("Sirenas")))lines.push("(Sirenas de patrulla policial).");
+    if(!lines.length)lines.push("(Sin música de fondo ni efectos añadidos; conservar únicamente el ambiente natural real de la escena).");
     return lines.join(" ");
   }
 
@@ -471,5 +478,5 @@
     return {targetSeconds,maxSegmentSeconds:segmentDuration,totalSegments:segments.length,scenes:sourceScenes.length,segments};
   }
 
-  window.VSASceneEngine={analyze,buildImagePrompt,buildAudio,buildProductionPlan,audioVersion:"20261127-dialoguefix1"};
+  window.VSASceneEngine={analyze,buildImagePrompt,buildAudio,buildProductionPlan,audioVersion:"20261128-contextual-audio1"};
 })();
