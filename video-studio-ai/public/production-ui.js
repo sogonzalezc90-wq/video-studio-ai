@@ -328,6 +328,38 @@
       hydrateAssetUrls(manifest);
     }
 
+    // Upgrade only the sound-design fields of older saved manifests. Preserve
+    // approved voice assignments, master images, references and existing assets.
+    const audioPlanValid=segment=>{
+      const sources=Array.isArray(segment.audioSources)?segment.audioSources:[];
+      if(!sources.length)return false;
+      let cursor=0;
+      for(const source of sources){
+        const offset=Number(source?.offsetSeconds),span=Number(source?.durationSeconds);
+        if(!Number.isFinite(offset)||!Number.isFinite(span)||span<=0||Math.abs(offset-cursor)>0.02
+            ||typeof source?.text!=="string")return false;
+        cursor+=span;
+      }
+      return Math.abs(cursor-Number(segment.durationSeconds))<=0.02;
+    };
+    if(manifest.audioVersion!==window.VSASceneEngine.audioVersion||!manifest.segments.every(audioPlanValid)){
+      const refreshedPlan=window.VSASceneEngine.buildProductionPlan(
+        window.VSASceneEngine.analyze(story),duration,segmentSeconds
+      );
+      if(refreshedPlan.segments.length!==manifest.segments.length)
+        throw new Error("No se pudo actualizar el diseño sonoro sin alterar la estructura de segmentos. Revisa el plan antes de continuar.");
+      manifest.segments.forEach((segment,index)=>{
+        const fresh=refreshedPlan.segments[index];
+        segment.audioPrompt=fresh.audioPrompt;
+        segment.audioSources=fresh.audioSources;
+        segment.audioCues=fresh.audioCues;
+      });
+      manifest.audioVersion=window.VSASceneEngine.audioVersion;
+      await window.VSAProductionEngine.saveManifest(manifest);
+      window.VSAActiveManifest=manifest;
+      render(manifest);
+    }
+
     const generateButton=$("production-generate-images-btn");
     const status=$("production-generation-status");
     if(!generateButton||!status)throw new Error("No se pudo preparar el panel de imágenes maestras. Actualiza la página e inténtalo de nuevo.");
