@@ -130,6 +130,11 @@ class AudioPipelineTests(unittest.TestCase):
             self.assertAlmostEqual(manifest[1]["start_seconds"], 2.0, delta=0.01)
             self.assertAlmostEqual(sum(row["duration_seconds"] for row in manifest), 4.0, delta=0.01)
 
+    def test_negative_sound_direction_suppresses_the_named_effect(self):
+        _, ambience, events = audio._scene_audio_directives("(Sin sonido de motor ni efectos adicionales).", 8)
+        self.assertEqual(ambience, [])
+        self.assertEqual(events, [])
+
     def test_location_mention_does_not_add_ambient_bed_without_an_ambience_direction(self):
         _, ambience, events = audio._scene_audio_directives(
             "(Sirenas de patrulla circulando por la calle).", 10
