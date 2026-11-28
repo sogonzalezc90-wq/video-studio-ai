@@ -53,7 +53,8 @@ test("per-shot audio source ranges cover the segment without moving a cue into a
   assert.match(sources[0].text,/Puerta cerrándose/);
   assert.doesNotMatch(sources[1].text,/Puerta cerrándose/);
   assert.ok(Math.abs(sources.reduce((sum,row)=>sum+row.durationSeconds,0)-15)<0.001);
-});\n
+});
+
 test("long-film renderer does not add a global score or reuse legacy inferred cues",()=>{
   const renderer=fs.readFileSync(path.join(__dirname,"public/film-renderer.js"),"utf8");
   assert.match(renderer,/const musicDirective=directives\.find/);
