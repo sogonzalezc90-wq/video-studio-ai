@@ -162,9 +162,19 @@
     }
 
     if(inlineDialogues.length){
-      scenes.forEach(s=>{
-        s.dialogues=inlineDialogues.map(row=>({...row}));
-        if(s.shots.length===1)s.shots[0].dialogues=inlineDialogues.map(row=>({...row}));
+      inlineDialogues.forEach(row=>{
+        const targetScene=scenes.find(item=>
+          item.description.includes(row.text)||item.shots.some(candidate=>candidate.description.includes(row.text))
+        )||scenes[0];
+        if(!targetScene)return;
+        if(!targetScene.dialogues.some(line=>line.character.toLowerCase()===row.character.toLowerCase()&&line.text===row.text))
+          targetScene.dialogues.push({...row});
+        const targetShot=targetScene.shots.find(candidate=>candidate.description.includes(row.text));
+        if(targetShot&&!targetShot.dialogues.some(line=>line.character.toLowerCase()===row.character.toLowerCase()&&line.text===row.text))
+          targetShot.dialogues.push({...row});
+        else if(!targetShot&&targetScene.shots.length===1
+            &&!targetScene.shots[0].dialogues.some(line=>line.character.toLowerCase()===row.character.toLowerCase()&&line.text===row.text))
+          targetScene.shots[0].dialogues.push({...row});
       });
     }
 
@@ -301,7 +311,7 @@
       medical:["monitor cardíaco","pitidos médicos"],train:["tren pasando","metro"],aircraft:["avión","helicóptero"],
       cooking:["freír","friendo","sartén","sarten","cocinando","hervir"],insects:["grillos","cigarras"],fire:["fuego crepitando","fogata"],
       pages:["pasar páginas","pasar paginas"],school_bell:["timbre escolar"],elevator:["elevador","ascensor"],
-      bus:["autobús"],construction:["maquinaria de construcción","excavadora"],gym:["pesas","mancuernas"],
+      bus:["autobús"],construction:["ambiente de obra","ambiente de construcción","maquinaria de construcción","excavadora"],gym:["pesas","mancuernas"],
       church_bell:["campanadas","campanas de iglesia"],laughter:["risas","carcajadas"],
       phone:["teléfono sonando","celular sonando"],gunshot:["disparo","disparos"],
       explosion:["explosión","detonación"],glass:["cristales rompiéndose","vidrio rompiéndose"],applause:["aplausos","ovación"]
