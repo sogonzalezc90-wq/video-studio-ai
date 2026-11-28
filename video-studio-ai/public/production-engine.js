@@ -39,6 +39,7 @@
     }));
     return {
       schemaVersion:2,
+      audioVersion:window.VSASceneEngine.audioVersion,
       id:"production-"+Date.now().toString(36),
       projectId:options.projectId||null,
       title:options.title||"Producción sin título",
