@@ -214,6 +214,12 @@ def _scene_audio_directives(block, scene_duration):
         "pista de carreras": "race", "parque": "park", "granja": "farm",
         "río": "river", "rio": "river", "agua": "water", "zoológico": "zoo",
         "zoologico": "zoo", "escuela": "school", "hotel": "hotel",
+        "ambiente natural de cafetería": "cafe", "ambiente natural de mercado": "market",
+        "ambiente natural de restaurante": "restaurant", "ambiente natural de escuela": "school",
+        "ambiente natural de zoológico": "zoo", "ambiente natural de parque": "park",
+        "ambiente discreto de recepción de hotel": "hotel", "ambiente de autódromo": "race",
+        "ambiente urbano de calle": "city", "ambiente de autobús": "bus",
+        "ambiente de obra": "construction",
     }
     for directive in directives:
         low = directive.lower()
