@@ -263,7 +263,8 @@
         const when=sceneStart+shotIndex*shotSpan;
         const len=Math.max(.1,Math.min(shotSpan,6));
         const text=[scene?.title,scene?.description,shot?.title,shot?.description].filter(Boolean).join(" ");
-        const directives=[...text.matchAll(/\(([^()]{2,500})\)/g)].map(match=>match[1].toLowerCase())\n      .filter(value=>!/(sin efectos|sin sonido|sin sonidos|silencio ambiental|silencio total|silencio absoluto)/i.test(value));
+        const directives=[...text.matchAll(/\(([^()]{2,500})\)/g)].map(match=>match[1].toLowerCase())
+      .filter(value=>!/(sin efectos|sin sonido|sin sonidos|silencio ambiental|silencio total|silencio absoluto)/i.test(value));
         const musicDirective=directives.find(value=>/(música|musica|banda sonora|score)/i.test(value)&&!/(sin música|sin musica|no music)/i.test(value));
         if(musicDirective){
           const mood=/suspenso|suspense|misterio|tensión|tension/i.test(musicDirective)?"suspenso":
