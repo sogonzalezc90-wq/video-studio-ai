@@ -207,6 +207,13 @@ def _scene_audio_directives(block, scene_duration):
         "lluvia": "rain", "llovizna": "rain", "tormenta": "rain",
         "viento": "wind", "brisa": "wind", "pájaros": "birds", "pajaros": "birds",
         "aves": "birds", "bosque": "forest", "viento suave": "wind",
+        "cafetería": "cafe", "cafeteria": "cafe", "restaurante": "restaurant",
+        "mercado": "market", "plaza comercial": "mall", "centro comercial": "mall",
+        "ciudad": "city", "calle": "city", "tráfico": "city", "trafico": "city",
+        "taller": "workshop", "autódromo": "race", "autodromo": "race",
+        "pista de carreras": "race", "parque": "park", "granja": "farm",
+        "río": "river", "rio": "river", "agua": "water", "zoológico": "zoo",
+        "zoologico": "zoo", "escuela": "school", "hotel": "hotel",
     }
     for directive in directives:
         low = directive.lower()
@@ -655,12 +662,45 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
     if isinstance(audio_script, dict):
         script_lines = audio_script.get("dialogues", [])
         script_effects = audio_script.get("effects", [])
+        scene_directives = audio_script.get("scene_directives", [])
     elif isinstance(audio_script, list):
         script_lines = audio_script
         script_effects = []
+        scene_directives = []
     else:
         script_lines = []
         script_effects = []
+        scene_directives = []
+    # For production renders, segment boundaries are authoritative. This keeps
+    # every sound cue synchronized to its exact 15/30-second visual segment.
+    if isinstance(scene_directives, list) and scene_directives:
+        timeline = []
+        for index, item in enumerate(scene_directives[:160]):
+            if not isinstance(item, dict):
+                continue
+            try:
+                start = max(0.0, float(item.get("time_seconds", 0)))
+                span = max(0.05, float(item.get("duration_seconds", 15)))
+            except (TypeError, ValueError):
+                continue
+            if start >= duration:
+                continue
+            span = min(span, duration - start)
+            timeline.append({
+                "index": len(timeline), "text": str(item.get("text") or ""),
+                "start": start, "duration": span, "dialogues": [],
+                "mood": "neutral", "ambience": [], "effects": [],
+            })
+        timeline.sort(key=lambda item: item["start"])
+        if timeline:
+            cursor = 0.0
+            for item in timeline:
+                if abs(item["start"] - cursor) > 0.02:
+                    raise ValueError("Las indicaciones de audio de los segmentos tienen huecos o solapamientos.")
+                cursor += item["duration"]
+            if abs(cursor - duration) > 0.10:
+                raise ValueError("Las indicaciones de audio no cubren la duración completa de la película.")
+            scenes = timeline
     for scene in scenes:
         scene["sfx_events"] = []
         music_mood, explicit_ambience, explicit_events = _scene_audio_directives(scene["text"], scene["duration"])
@@ -820,7 +860,7 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
         scene_files.append(scene_mix)
         manifest.append({
             "scene": idx + 1, "start_seconds": round(scene["start"], 3),
-            "duration_seconds": round(scene_duration, 3), "mood": scene["mood"],
+            "duration_seconds": round(scene_duration, 3), "mood": scene.get("music_mood") or "none",
             "ambience": scene["ambience"], "effects": scene["effects"],
             "dialogues": dialogue_records, "timed_effects": event_records,
         })
