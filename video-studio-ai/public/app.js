@@ -790,7 +790,7 @@
       const durationLabel=durationSeconds<60?durationSeconds+" segundos":Math.floor(durationSeconds/60)+" minuto(s)"+(durationSeconds%60?" y "+(durationSeconds%60)+" segundos":"");
       const audioNote=result.speechify_dialogues
         ?" "+result.speechify_dialogues+" diálogos con voces Speechify aprobadas ("+result.speechify_characters+" caracteres) preparados y vinculados a sus tiempos."
-        :" No se detectaron diálogos; se conservarán música, ambientes y efectos.";
+        :" No se detectaron diálogos; solo se añadirán música y sonidos cuando estén indicados entre paréntesis.";
       const confirmation="Trabajo de "+durationLabel+" registrado correctamente. ID: "+result.job.id+"."+audioNote+" Estado: en espera de GPU. El notebook Kaggle debe estar activo para procesarlo.";
       message("wan-queue-message",confirmation);
       message("video-message",confirmation);
