@@ -250,7 +250,7 @@
       shots.forEach((shot,shotIndex)=>{
         const when=sceneStart+shotIndex*shotSpan;
         const len=Math.max(.1,Math.min(shotSpan,6));
-        const text=[shot?.title,shot?.description].filter(Boolean).join(" ");
+        const text=[scene?.title,scene?.description,shot?.title,shot?.description].filter(Boolean).join(" ");
         const directives=[...text.matchAll(/\(([^()]{2,500})\)/g)].map(match=>match[1].toLowerCase());
         const musicDirective=directives.find(value=>/(música|musica|banda sonora|score)/i.test(value)&&!/(sin música|sin musica|no music)/i.test(value));
         if(musicDirective){
