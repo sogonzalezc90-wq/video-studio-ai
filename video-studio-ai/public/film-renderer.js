@@ -19,52 +19,6 @@
     gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
     osc.connect(filter);filter.connect(gain);gain.connect(dest);osc.start(when);osc.stop(when+duration+.02);
   }
-  async function getDialogueBuffers(manifest,status){
-    const lines=manifest.segments.flatMap(segment=>segment.dialogues.map((line,index)=>({segmentId:segment.id,line,index,segment})));
-    const total=lines.reduce((n,item)=>n+Array.from(String(item.line.text||"")).length,0);
-    if(total>21000)throw new Error("La película supera el límite de 21,000 caracteres de voz por producción. Divide la historia en partes para mantener el control del consumo gratuito.");
-    if(!lines.length)return new Map();
-    let token="";
-    try{token=await window.VSAGetSessionToken();}catch(_){
-      throw new Error("No se pudo validar la sesión para generar las voces. No se creará una película sin diálogo.");
-    }
-    const ctx=new (window.AudioContext||window.webkitAudioContext)();
-    const buffers=new Map();
-    try{
-      const dialogues=lines.map(item=>({
-        segmentId:String(item.segmentId),index:item.index,
-        text:String(item.line.text||"").trim(),
-        voice:item.segment.voiceAssignments?.[item.line.character]||""
-      }));
-      const approvedVoices=new Set(window.VSAProductionEngine?.VOICES||[]);
-      if(dialogues.some(item=>!item.voice||!approvedVoices.has(item.voice)))throw new Error("Falta aprobar y asignar una voz Speechify aprobada a uno o más personajes antes del montaje.");
-      for(let offset=0;offset<dialogues.length;offset+=15){
-        if(offset)await sleep(1100);
-        const batch=dialogues.slice(offset,offset+15);
-        status.textContent="Generando voces Speechify · intervenciones "+(offset+1)+"–"+(offset+batch.length)+" de "+dialogues.length+" · Simba 3.0";
-        const response=await fetch("/api/jobs",{
-          method:"POST",
-          headers:{"content-type":"application/json","authorization":"Bearer "+token},
-          body:JSON.stringify({action:"generate_speech_batch",dialogues:batch})
-        });
-        let payload={};try{payload=await response.json();}catch(_){}
-        if(!response.ok||!payload.ok||!Array.isArray(payload.audio))
-          throw new Error(payload.message||(response.status===429
-            ?"Se alcanzó el límite gratuito o de solicitudes de Speechify. La película se detuvo para no generar un video sin diálogos."
-            :"Speechify no pudo generar todas las voces. La película se detuvo para evitar diálogos ausentes."));
-        for(const item of payload.audio){
-          if(typeof item.audio!=="string"||!item.audio)throw new Error("Speechify devolvió una intervención vacía.");
-          const binary=atob(item.audio),bytes=new Uint8Array(binary.length);
-          for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-          const decoded=await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
-          if(decoded.duration<.15)throw new Error("Una intervención de voz quedó vacía o demasiado corta.");
-          buffers.set(String(item.segmentId)+":"+item.index,decoded);
-        }
-      }
-      if(buffers.size!==lines.length)throw new Error("El motor de voz no devolvió todas las intervenciones. No se exportará una película incompleta.");
-    }finally{await ctx.close();}
-    return buffers;
-  }
   async function renderFilm(manifest,status){
     if(!window.VSAProductionEngine||!window.VSAMotionEngine)throw new Error("Los motores de producción no están disponibles.");
     const validation=window.VSAProductionEngine.validateManifest(manifest);
@@ -77,7 +31,10 @@
     }
     if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw new Error("Este navegador no permite ensamblar video. Usa Chrome o Edge actualizado.");
     status.textContent="Preparando voces y pistas de audio...";
-    const dialogueBuffers=await getDialogueBuffers(manifest,status);
+    if(segments.some(segment=>(segment.dialogues||[]).length)){
+      throw new Error("Este montaje manual no reutiliza los archivos Speechify aprobados. Para no regenerar ni sustituir tus voces, utiliza la producción neuronal Wan 2.2, que mezcla los audios Speechify ya guardados.");
+    }
+    const dialogueBuffers=new Map();
     const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
     await audioCtx.resume();
     if(!window.VSANaturalAudio)throw new Error("La biblioteca de ambientes naturales no está disponible. Actualiza la aplicación.");
