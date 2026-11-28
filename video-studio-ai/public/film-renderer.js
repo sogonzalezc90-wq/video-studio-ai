@@ -81,20 +81,19 @@
     const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
     await audioCtx.resume();
     if(!window.VSANaturalAudio)throw new Error("La biblioteca de ambientes naturales no está disponible. Actualiza la aplicación.");
-    const naturalCues=segments.flatMap(segment=>segment.audioCues||[]);
+    const naturalCues=segments.flatMap(segment=>Array.isArray(segment.audioSources)?(segment.audioCues||[]):[]);
     const natural=await window.VSANaturalAudio.load(audioCtx,naturalCues,message=>{status.textContent=message;});
     const destination=audioCtx.createMediaStreamDestination(),master=audioCtx.createGain(),limiter=audioCtx.createDynamicsCompressor();
     limiter.threshold.value=-10;limiter.knee.value=3;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.18;
     master.gain.value=.88;master.connect(limiter);limiter.connect(destination);
-    const music=audioCtx.createGain();music.gain.value=dialogueBuffers.size ? .22 : .42;music.connect(master);
-    // Short plucked notes create a changing score without the continuous low drone that resembled hum.
-    const score=[220,261.63,329.63,392,349.23,293.66,261.63,329.63];
-    const beat=.46,scoreStart=audioCtx.currentTime+.12;
-    for(let t=0,n=0;t<manifest.targetSeconds;t+=beat,n++){
-      const root=score[n%score.length];
-      cueMusicPluck(audioCtx,music,scoreStart+t,root,.34,.065);
-      if(n%3===1)cueMusicPluck(audioCtx,music,scoreStart+t+.13,root*2,.22,.014);
-    }
+    const music=audioCtx.createGain();music.gain.value=dialogueBuffers.size ? .16 : .24;music.connect(master);
+    // Music is opt-in too: render it only when a shot explicitly requests it in parentheses.
+    const scoreForDirective=directive=>/suspenso|suspense|misterio|tensión|tension/i.test(directive)
+      ?[146.83,174.61,220,293.66]
+      :/acción|accion|persecución|persecucion|adrenalina/i.test(directive)
+        ?[196,246.94,293.66,392]
+        :/romántica|romantica|romance/i.test(directive)
+          ?[261.63,329.63,392,523.25]:[220,261.63,329.63,392];
     const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=720;
     const ctx=canvas.getContext("2d",{alpha:false});
     const stream=canvas.captureStream(24);
@@ -125,6 +124,19 @@
           background=image;
         }
         const segmentStart=audioCtx.currentTime+.08;
+        (Array.isArray(segment.audioSources)?segment.audioSources:[]).forEach(source=>{
+          const offset=Math.max(0,Math.min(duration,Number(source.offsetSeconds)||0));
+          const span=Math.max(0,Math.min(duration-offset,Number(source.durationSeconds)||0));
+          const directives=[...String(source.text||"").matchAll(/\\(([^()]{2,500})\\)/g)].map(match=>match[1].toLowerCase());
+          const musicDirective=directives.find(value=>/(música|musica|banda sonora|score)/i.test(value)&&!/(sin música|sin musica|no music)/i.test(value));
+          if(!musicDirective||span<=0)return;
+          const score=scoreForDirective(musicDirective),beat=/acción|accion|persecución|persecucion/i.test(musicDirective)?.34:.48;
+          for(let t=0,n=0;t<span;t+=beat,n++){
+            const root=score[n%score.length],at=segmentStart+offset+t;
+            cueMusicPluck(audioCtx,music,at,root,.34,.035);
+            if(n%3===1)cueMusicPluck(audioCtx,music,at+.12,root*2,.22,.009);
+          }
+        });
         (segment.dialogues||[]).forEach((line,index)=>{
           const buffer=dialogueBuffers.get(segment.id+":"+index);if(!buffer)return;
           const voice=audioCtx.createBufferSource(),gain=audioCtx.createGain(),voiceFilter=audioCtx.createBiquadFilter(),voiceCompressor=audioCtx.createDynamicsCompressor();
@@ -144,7 +156,7 @@
           const at=Number.isFinite(line.atSeconds)?line.atSeconds:Math.min(duration-.5,.6+(index*duration/Math.max(1,segment.dialogues.length)));
           voice.start(segmentStart+Math.max(0,Math.min(duration-.1,at)));
         });
-        const cues=segment.audioCues||[];
+        const cues=Array.isArray(segment.audioSources)?(segment.audioCues||[]):[];
         cues.forEach(cue=>{
           if(window.VSANaturalAudio.assetKeys([cue]).length){
             const level=(segment.dialogues||[]).length ? .66 : .88;
@@ -193,7 +205,7 @@
       if(preview){preview.src=url;$("video-preview-wrap")?.classList.remove("hidden");}
       if(link){link.href=url;link.download="video-studio-ai-pelicula.webm";link.textContent="Descargar película WebM";}
       window.dispatchEvent(new CustomEvent("vsa-video-created",{detail:{blob,extension:"webm",mime:"video/webm"}}));
-      status.textContent="Película ensamblada: "+segments.length+" segmentos · "+Math.floor(manifest.targetSeconds/60)+" min · WebM. Música, ambientes, efectos y voces procesados.";
+      status.textContent="Película ensamblada: "+segments.length+" segmentos · "+Math.floor(manifest.targetSeconds/60)+" min · WebM. Voces aprobadas conservadas; música y efectos añadidos únicamente donde se indicaron entre paréntesis.";
       return blob;
     }catch(error){
       if(recorder.state!=="inactive"){try{recorder.stop();}catch(_){}}
