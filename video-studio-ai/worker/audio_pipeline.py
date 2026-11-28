@@ -244,7 +244,7 @@ def _scene_audio_directives(block, scene_duration):
                 music_mood = "adventure"
             else:
                 music_mood = "neutral"
-        if any(word in low for word in ("sin efectos", "sin sonido ambiental", "silencio ambiental")):
+        if any(word in low for word in ("sin efectos", "sin sonido", "sin sonidos", "silencio ambiental", "silencio total", "silencio absoluto")):
             continue
         for phrase, name in effect_map.items():
             if phrase in low and name not in ambience:
