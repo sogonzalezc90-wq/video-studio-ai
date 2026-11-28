@@ -251,7 +251,7 @@ async function createVideoJob(request,env,body,auth) {
     plannedDialogues.forEach((line,index)=>{line.audio_storage_path=speechAudioPaths[index];});
   }
   const audioScript=plannedDialogues.length
-    ? {source:"speechify_production_manifest",dialogues:plannedDialogues,effects:plannedEffects}
+    ? {source:"speechify_production_manifest",dialogues:plannedDialogues,effects:[]}
     : {source:"production_manifest_no_dialogue",dialogues:[],effects:[]};
   const payload={
     prompt,audio_script:audioScript,production_manifest:productionManifest,
