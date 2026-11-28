@@ -536,6 +536,7 @@ def make_video(job, job_dir):
             "text": str(segment.get("audioPrompt") or ""),
             "time_seconds": float(segment.get("startSeconds") or 0),
             "duration_seconds": float(segment.get("durationSeconds") or job.get("segment_seconds") or 15),
+            "sources": segment.get("audioSources") if isinstance(segment.get("audioSources"), list) else [],
         }
         for segment in sorted(production_segments, key=lambda item: float(item.get("startSeconds") or 0))
     ]
