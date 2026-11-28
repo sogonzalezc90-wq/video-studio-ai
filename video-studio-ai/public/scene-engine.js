@@ -389,7 +389,7 @@
       const audioSources=overlappingShots.map(({sceneRange,shotRange})=>({
         text:[sceneRange.scene.title,sceneRange.scene.description,shotRange.shot.title||"Toma",shotRange.shot.description||""].filter(Boolean).join(" "),
         offsetSeconds:Math.max(0,shotRange.start-startSeconds),
-        durationSeconds:Math.max(0.05,Math.min(endSeconds,shotRange.end)-Math.max(startSeconds,shotRange.start))
+        durationSeconds:Math.max(0,Math.min(endSeconds,shotRange.end)-Math.max(startSeconds,shotRange.start))
       })).filter(source=>source.text&&source.durationSeconds>0);
       const audioCues=[...new Set(overlappingShots.flatMap(({sceneRange,shotRange})=>
         audioCuesFor(sceneRange.scene,{title:shotRange.shot.title||"Toma",description:shotRange.shot.description||""})
