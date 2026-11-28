@@ -233,43 +233,47 @@
   }
   async function buildAudio(ctx,destination,duration,analysis){
     if(!window.VSANaturalAudio)throw new Error("La biblioteca de ambientes naturales no está disponible. Actualiza la aplicación.");
-    const cueRows=analysis.scenes.map(scene=>audioCuesFor(scene,scene.shots?.[0]));
-    const allCues=cueRows.flat();
-    const natural=await window.VSANaturalAudio.load(ctx,allCues);
+    const sceneRows=(analysis.scenes||[]).map(scene=>{
+      const shots=Array.isArray(scene.shots)&&scene.shots.length?scene.shots:[{title:scene.title,description:scene.description}];
+      return {scene,shots};
+    });
+    const allCues=sceneRows.flatMap(({scene,shots})=>shots.flatMap(shot=>audioCuesFor(scene,shot)));
+    const natural=await window.VSANaturalAudio.load(ctx,[...new Set(allCues)]);
     const start=ctx.currentTime+.15,master=ctx.createGain(),music=ctx.createGain(),compressor=ctx.createDynamicsCompressor();
     compressor.threshold.value=-12;compressor.knee.value=4;compressor.ratio.value=12;
     compressor.attack.value=.003;compressor.release.value=.24;
-    master.gain.value=.92;music.gain.value=analysis.hasDialogue?.22:.42;
+    master.gain.value=.92;music.gain.value=.20;
     music.connect(master);master.connect(compressor);compressor.connect(destination);
-    const mood=analysis.scenes.some(s=>s.mood==="suspenso")?"suspenso":analysis.scenes.some(s=>s.mood==="accion")?"accion":"drama";
-    const scale=mood==="suspenso"?[146.83,174.61,220,293.66,261.63,220]:mood==="accion"?[196,246.94,293.66,392,349.23,293.66]:[220,261.63,329.63,392,349.23,293.66];
-    const beat=mood==="accion"?.34:.48;
-    for(let t=0,n=0;t<duration;t+=beat,n++){
-      const at=start+t,root=scale[n%scale.length];
-      addMusicPluck(ctx,music,at,root,.34,.065);
-      if(n%3===1)addMusicPluck(ctx,music,at+.12,root*2,.22,.014);
-    }
-    const span=duration/Math.max(1,analysis.scenes.length);
-    analysis.scenes.forEach((scene,index)=>{
-      const when=start+index*span,len=Math.max(.5,Math.min(span*.8,6));
-      const cues=cueRows[index]||[];
-      const ambienceLevel=scene.dialogues.length?.66:.88;
-      cues.forEach(cue=>{
-        if(window.VSANaturalAudio.assetKeys([cue]).length)
-          natural.play(master,cue,when,len,ambienceLevel);
+    const span=duration/Math.max(1,sceneRows.length);
+    sceneRows.forEach(({scene,shots},sceneIndex)=>{
+      const sceneStart=start+sceneIndex*span,shotSpan=span/Math.max(1,shots.length);
+      shots.forEach((shot,shotIndex)=>{
+        const when=sceneStart+shotIndex*shotSpan;
+        const len=Math.max(.1,Math.min(shotSpan,6));
+        const text=[shot?.title,shot?.description].filter(Boolean).join(" ");
+        const directives=[...text.matchAll(/\(([^()]{2,500})\)/g)].map(match=>match[1].toLowerCase());
+        const musicDirective=directives.find(value=>/(música|musica|banda sonora|score)/i.test(value)&&!/(sin música|sin musica|no music)/i.test(value));
+        if(musicDirective){
+          const mood=/suspenso|suspense|misterio|tensión|tension/i.test(musicDirective)?"suspenso":
+            /acción|accion|persecución|persecucion|adrenalina/i.test(musicDirective)?"accion":
+            /romántica|romantica|romance/i.test(musicDirective)?"romantico":
+            /triste|melancólica|melancolica|dramática|dramatica/i.test(musicDirective)?"drama":"calido";
+          const scale=mood==="suspenso"?[146.83,174.61,220,293.66]:
+            mood==="accion"?[196,246.94,293.66,392]:
+            mood==="romantico"?[261.63,329.63,392,523.25]:[220,261.63,329.63,392];
+          const beat=mood==="accion"?.34:.48;
+          for(let t=0,n=0;t<len;t+=beat,n++){
+            const at=when+t;
+            addMusicPluck(ctx,music,at,scale[n%scale.length],.34,.035);
+            if(n%3===1)addMusicPluck(ctx,music,at+.12,scale[n%scale.length]*2,.22,.009);
+          }
+        }
+        const cues=audioCuesFor(scene,shot);
+        cues.forEach(cue=>{
+          if(window.VSANaturalAudio.assetKeys([cue]).length)
+            natural.play(master,cue,when,len,scene.dialogues?.length ? .55 : .72);
+        });
       });
-      if(scene.types.includes("cups"))addGlassClinks(ctx,master,when,3);
-      if(scene.types.includes("impact"))tone(ctx,master,when,105,.22,"triangle",.035,42);
-      if(scene.types.includes("alarm"))tone(ctx,master,when,880,.45,"sine",.012,660);
-      if(scene.types.includes("clinic")||scene.types.includes("medical")){
-        tone(ctx,master,when+1.2,880,.08,"sine",.006,880);
-        tone(ctx,master,when+3.1,880,.08,"sine",.006,880);
-      }
-      if(scene.dialogues.length){
-        music.gain.setValueAtTime(.075,when);
-        music.gain.setValueAtTime(.22,Math.min(start+duration-.05,when+Math.max(1,len*.7)));
-      }
-      if(scene.mood==="suspenso")tone(ctx,master,when,440,1.6,"sine",.014,330);
     });
     return ()=>{try{master.disconnect();music.disconnect();compressor.disconnect();}catch(_){}};
   }
@@ -305,7 +309,7 @@
 
   function audioDirectionsForSegment(scene,shot) {
     // Preserve the author's own instructions verbatim; do not infer music or effects.
-    const source=[shot?.title,shot?.description].filter(Boolean).join(" ");
+    const source=[scene?.title,scene?.description,shot?.title,shot?.description].filter(Boolean).join(" ");
     const directives=[...source.matchAll(/\(([^()]{2,500})\)/g)].map(match=>"("+match[1].trim()+").");
     return directives.length?directives.join(" "):
       "(Sin música ni efectos añadidos; conservar únicamente los diálogos aprobados).";
@@ -383,7 +387,7 @@
         }
       });
       const audioSources=overlappingShots.map(({shotRange})=>({
-        text:[shotRange.shot.title||"Toma",shotRange.shot.description||""].filter(Boolean).join(" "),
+        text:[sceneRange.scene.title,sceneRange.scene.description,shotRange.shot.title||"Toma",shotRange.shot.description||""].filter(Boolean).join(" "),
         offsetSeconds:Math.max(0,shotRange.start-startSeconds),
         durationSeconds:Math.max(0.05,Math.min(endSeconds,shotRange.end)-Math.max(startSeconds,shotRange.start))
       })).filter(source=>source.text&&source.durationSeconds>0);
@@ -398,7 +402,7 @@
         shotTitle:overlappingShots.length>1?promptTitle:(shot.title||"Toma "+(shot.number||1)),
         shotDescription:promptDescription,visualPrompt,
         dialogues,audioCues,sceneTypes,mood:scene.mood||"cinematografico",
-        audioPrompt:overlappingShots.map(({shotRange})=>audioDirectionsForSegment(scene,shotRange.shot)).filter(Boolean).join(" "),
+        audioPrompt:overlappingShots.map(({shotRange})=>audioDirectionsForSegment(sceneRange.scene,shotRange.shot)).filter(Boolean).join(" "),
         audioSources,
         part:1,durationSeconds:segmentDuration,startSeconds,endSeconds
       });
