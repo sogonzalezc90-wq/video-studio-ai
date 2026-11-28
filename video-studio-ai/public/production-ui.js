@@ -194,7 +194,11 @@
     const exportRow=document.createElement("div");exportRow.className="segment-generation-controls";
     const exportButton=document.createElement("button");exportButton.type="button";exportButton.className="secondary";exportButton.textContent="Montar fotogramas · movimiento de cámara 2D";
     const hasNeuralClips=manifest.segments.some(segment=>Boolean(segment.assets?.video?.url));
-    const exportStatus=addText(exportRow,"p",hasNeuralClips
+    const hasApprovedDialogue=manifest.segments.some(segment=>(segment.dialogues||[]).length>0);
+    if(hasApprovedDialogue)exportButton.disabled=true;
+    const exportStatus=addText(exportRow,"p",hasApprovedDialogue
+      ?"El montaje manual se desactiva cuando hay diálogos para evitar regenerar voces. Usa Wan 2.2: conservará los archivos Speechify aprobados."
+      :hasNeuralClips
       ?"Monta los clips asignados y conserva su movimiento. Las voces aprobadas se mantienen; música y efectos solo se añaden si están indicados entre paréntesis."
       :"Este montaje usa imágenes fijas con desplazamiento y zoom de cámara. No anima cuerpos, rostros ni vehículos; para movimiento real usa el botón Wan 2.2 de arriba.","hint");
     exportButton.addEventListener("click",async()=>{
