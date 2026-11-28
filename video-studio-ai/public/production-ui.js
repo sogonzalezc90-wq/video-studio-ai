@@ -195,11 +195,32 @@
     const exportButton=document.createElement("button");exportButton.type="button";exportButton.className="secondary";exportButton.textContent="Montar fotogramas · movimiento de cámara 2D";
     const hasNeuralClips=manifest.segments.some(segment=>Boolean(segment.assets?.video?.url));
     const exportStatus=addText(exportRow,"p",hasNeuralClips
-      ?"Monta los clips de video asignados, conserva su movimiento y mezcla voces, música y ambientes."
+      ?"Monta los clips asignados y conserva su movimiento. Las voces aprobadas se mantienen; música y efectos solo se añaden si están indicados entre paréntesis."
       :"Este montaje usa imágenes fijas con desplazamiento y zoom de cámara. No anima cuerpos, rostros ni vehículos; para movimiento real usa el botón Wan 2.2 de arriba.","hint");
     exportButton.addEventListener("click",async()=>{
       exportButton.disabled=true;
-      try{await window.VSAFilmRenderer.renderFilm(manifest,exportStatus);}
+      try{
+        if(manifest.audioVersion!==window.VSASceneEngine.audioVersion
+            ||!manifest.segments.every(segment=>Array.isArray(segment.audioSources)&&segment.audioSources.length)){
+          const story=manifest.storyText||$("video-story")?.value.trim()||"";
+          if(!story)throw new Error("No se encontró el guion original para actualizar el diseño sonoro. Vuelve a abrir o preparar la producción desde su historia.");
+          const refreshed=window.VSASceneEngine.buildProductionPlan(
+            window.VSASceneEngine.analyze(story),manifest.targetSeconds,manifest.maxSegmentSeconds
+          );
+          if(refreshed.segments.length!==manifest.segments.length)
+            throw new Error("El plan sonoro actualizado no coincide con los segmentos guardados. No se modificaron tus imágenes ni las voces aprobadas.");
+          manifest.segments.forEach((segment,index)=>{
+            const fresh=refreshed.segments[index];
+            segment.audioPrompt=fresh.audioPrompt;
+            segment.audioSources=fresh.audioSources;
+            segment.audioCues=fresh.audioCues;
+          });
+          manifest.audioVersion=window.VSASceneEngine.audioVersion;
+          await window.VSAProductionEngine.saveManifest(manifest);
+          window.VSAActiveManifest=manifest;
+        }
+        await window.VSAFilmRenderer.renderFilm(manifest,exportStatus);
+      }
       catch(error){exportStatus.textContent="No se pudo montar la película: "+error.message;}
       finally{exportButton.disabled=false;}
     });
