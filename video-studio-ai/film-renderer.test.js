@@ -18,16 +18,12 @@ test("manual film renderer never regenerates already approved Speechify dialogue
  assert.match(source,/segments\.some\(segment=>\(segment\.dialogues\|\|\[\]\)\.length\)/);
 });
 
-test("long-film renderer uses real recorded ambience and peak-safe normalized dialogue",()=>{
+test("long-film renderer only adds a score when a shot explicitly requests music",()=>{
  const source=require("node:fs").readFileSync("public/film-renderer.js","utf8");
  assert.match(source,/function cueMusicPluck/);
- assert.doesNotMatch(source,/function cueNoise/);
- assert.doesNotMatch(source,/function cueMurmur/);
- assert.doesNotMatch(source,/function cueBirds/);
- assert.doesNotMatch(source,/function cueEngine/);
- assert.match(source,/peak<\.002/);
+ assert.match(source,/const musicDirective=directives\.find/);
+ assert.doesNotMatch(source,/for\(let t=0,n=0;t<manifest\.targetSeconds/);
  assert.match(source,/limiter\.threshold\.value=-10/);
- assert.match(source,/voiceCompressor\.ratio\.value=4/);
 });
 
 
