@@ -308,7 +308,7 @@
     const source=[shot?.title,shot?.description].filter(Boolean).join(" ");
     const directives=[...source.matchAll(/\(([^()]{2,500})\)/g)].map(match=>"("+match[1].trim()+").");
     return directives.length?directives.join(" "):
-      "(Sin música de fondo ni efectos añadidos; conservar únicamente las voces aprobadas y el sonido original del video).";
+      "(Sin música ni efectos añadidos; conservar únicamente los diálogos aprobados).";
   }
 
   function buildProductionPlan(analysis,totalSeconds=1200,segmentSeconds=15) {
