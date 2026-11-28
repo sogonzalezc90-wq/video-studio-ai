@@ -294,7 +294,7 @@
       school:"ambiente_escuela",museum:"ambiente_museo",hotel:"ambiente_hotel",church:"ambiente_iglesia",
       park:"ambiente_parque",pool:"ambiente_piscina",bus:"ambiente_autobus",construction:"ambiente_construccion",
       theater:"ambiente_teatro",gym:"ambiente_gimnasio",pages:"paginas",school_bell:"timbre_escolar",
-      church_bell:"campanas_iglesia",elevator:"elevador",car:"motor_automovil",
+      church_bell:"campanas_iglesia",elevator:"elevador",
       rain:"lluvia",wind:"viento_ambiente",footsteps:"pasos",
       workshop:"herramientas_taller",door:"puerta",impact:"impacto",night:"ambiente_suspenso",
       birds:"aves",animal:"animales",dog:"perros",cat:"gatos",horse:"caballos",kitchen:"cocina",
