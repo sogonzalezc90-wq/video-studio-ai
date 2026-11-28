@@ -158,6 +158,92 @@ def _split_scenes(prompt, duration):
         cursor += scene_duration
     return result
 
+AUDIO_CUE_PATTERNS = {
+    "engine": ("motor", "motores", "encendido", "encender", "acelerando", "aceleración", "aceleracion", "revoluciones", "cambios de velocidad"),
+    "footsteps": ("pasos", "pisadas", "caminando", "corriendo"),
+    "door": ("puerta", "portazo"),
+    "impact": ("frenazo", "frenada", "impacto", "choque", "golpe"),
+    "tools": ("herramientas", "compresor", "soldadura", "taladro", "llave inglesa", "martillo"),
+    "crowd": ("multitud", "público", "publico", "gritos de espectadores", "ambiente de espectadores"),
+    "gunshot": ("disparos", "disparo"),
+    "explosion": ("explosión", "explosion", "detonación", "detonacion"),
+    "glass": ("cristales rompiéndose", "cristales rotos", "vidrios rompiéndose", "vidrio rompiéndose"),
+    "phone": ("teléfono sonando", "celular sonando", "timbre del teléfono"),
+    "alarm": ("sirenas", "sirena", "alarma"),
+    "water": ("agua salpicando", "chapoteo", "olas", "agua corriendo"),
+    "applause": ("aplausos", "ovación", "ovacion"),
+    "animal": ("rugido", "animales"),
+    "birds": ("pájaros", "pajaros", "aves cantando", "canto de aves"),
+    "dog": ("ladridos", "perro ladrando"),
+    "cat": ("maullido", "gato maullando"),
+    "horse": ("relincho", "caballo galopando", "galope"),
+    "cups": ("cubiertos", "platos", "tazas", "vasos chocando"),
+    "laughter": ("risas", "carcajadas"),
+    "cash_register": ("caja registradora", "cobro"),
+    "shopping_cart": ("carrito de compras",),
+    "medical_beep": ("monitor cardíaco", "monitor cardiaco", "pitidos médicos"),
+    "train": ("tren pasando", "tren frenando", "metro"),
+    "aircraft": ("avión", "helicóptero", "helicoptero"),
+    "cooking": ("freír", "freir", "cocinando", "hervir", "sartén", "sarten"),
+    "insects": ("grillos", "cigarras", "insectos"),
+    "fire": ("fuego crepitando", "fogata", "llamas"),
+    "pages": ("pasar páginas", "pasar paginas", "hojas"),
+    "school_bell": ("timbre escolar",),
+    "elevator": ("elevador", "ascensor"),
+    "bus": ("autobús", "autobus"),
+    "construction": ("maquinaria de construcción", "excavadora", "martillo neumático"),
+    "gym": ("pesas", "mancuernas"),
+    "church_bell": ("campanadas", "campanas de iglesia"),
+}
+
+def _scene_audio_directives(block, scene_duration):
+    """Read only parenthesized production directions; never infer a generic bed."""
+    directives = re.findall(r"\\(([^()]{2,500})\\)", block or "")
+    music_mood = None
+    ambience = []
+    events = []
+    effect_map = {
+        "lluvia": "rain", "llovizna": "rain", "tormenta": "rain",
+        "viento": "wind", "brisa": "wind", "pájaros": "birds", "pajaros": "birds",
+        "aves": "birds", "bosque": "forest", "viento suave": "wind",
+    }
+    for directive in directives:
+        low = directive.lower()
+        if any(word in low for word in ("sin música", "sin musica", "no music")):
+            music_mood = None
+        elif any(word in low for word in ("música", "musica", "banda sonora", "score")):
+            if any(word in low for word in ("suspenso", "suspense", "misterio", "tensión", "tension")):
+                music_mood = "suspense"
+            elif any(word in low for word in ("acción", "accion", "persecución", "persecucion", "adrenalina")):
+                music_mood = "action"
+            elif any(word in low for word in ("dramática", "dramatica", "triste", "melancólica", "melancolica")):
+                music_mood = "sad"
+            elif any(word in low for word in ("romántica", "romantica", "romance")):
+                music_mood = "romantic"
+            elif any(word in low for word in ("alegre", "comedia", "ligera", "divertida")):
+                music_mood = "warm"
+            elif any(word in low for word in ("aventura", "épica", "epica")):
+                music_mood = "adventure"
+            else:
+                music_mood = "neutral"
+        if any(word in low for word in ("sin efectos", "sin sonido ambiental", "silencio ambiental")):
+            continue
+        for phrase, name in effect_map.items():
+            if phrase in low and name not in ambience:
+                ambience.append(name)
+        for name, phrases in AUDIO_CUE_PATTERNS.items():
+            if any(phrase in low for phrase in phrases):
+                # Place distinct events at staggered positions within this scene.
+                if not any(event["name"] == name for event in events):
+                    events.append({"name": name, "local_position_seconds": 0.0,
+                                   "duration_seconds": min(3.5, max(0.5, scene_duration * 0.55))})
+    if events:
+        spacing = scene_duration / max(1, len(events) + 1)
+        for index, event in enumerate(events):
+            event["local_position_seconds"] = min(max(0.0, spacing * (index + 0.5)), max(0.0, scene_duration - 0.2))
+            event["duration_seconds"] = min(event["duration_seconds"], max(0.2, scene_duration - event["local_position_seconds"]))
+    return music_mood, ambience, events
+
 def _extract_dialogues(text):
     lines = []
     for match in SPEAKER_LINE.finditer(text):
@@ -573,6 +659,12 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
         script_effects = []
     for scene in scenes:
         scene["sfx_events"] = []
+        music_mood, explicit_ambience, explicit_events = _scene_audio_directives(scene["text"], scene["duration"])
+        scene["music_mood"] = music_mood
+        scene["explicit_ambience"] = explicit_ambience
+        scene["ambience"] = explicit_ambience
+        scene["effects"] = []
+        scene["sfx_events"].extend(explicit_events)
     for item in script_effects[:160]:
         if not isinstance(item, dict):
             continue
@@ -642,15 +734,17 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
         music = scene_dir / "music.wav"
         ambience = scene_dir / "ambience.wav"
         sfx = scene_dir / "effects.wav"
-        _write_music(scene["mood"], scene_duration, music)
+        if scene.get("music_mood"):
+            _write_music(scene["music_mood"], scene_duration, music)
+        else:
+            _run(["ffmpeg", "-y", "-f", "lavfi", "-i",
+                  f"anullsrc=r=48000:cl=stereo:d={scene_duration}", "-t", scene_duration, music])
         _write_ambience(scene["ambience"], scene_duration, ambience)
-        scheduled_names = {event["name"] for event in scene["sfx_events"]}
-        unscheduled_effects = [name for name in scene["effects"] if name not in scheduled_names]
-        _write_sfx(unscheduled_effects, scene_duration, sfx)
+        _write_sfx([], scene_duration, sfx)
         inputs = ["-i", str(music), "-i", str(ambience), "-i", str(sfx)]
         has_scene_dialogue = bool(scene["dialogues"])
-        music_gain = "0.38" if has_scene_dialogue else "0.55"
-        ambience_gain = "0.48" if has_scene_dialogue else "0.68"
+        music_gain = "0.20" if has_scene_dialogue else "0.30"
+        ambience_gain = "0.24" if has_scene_dialogue else "0.34"
         filters = [f"[0:a]volume={music_gain}[music]", f"[1:a]volume={ambience_gain}[amb]", "[2:a]volume=0.48[sfx]"]
         mix_labels = ["[music]", "[amb]", "[sfx]"]
         dialogue_records = []
