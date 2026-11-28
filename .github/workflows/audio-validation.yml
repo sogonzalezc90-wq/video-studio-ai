@@ -1,0 +1,28 @@
+name: Validate contextual audio pipeline
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "video-studio-ai/worker/**"
+      - "video-studio-ai/public/scene-engine.js"
+      - ".github/workflows/audio-validation.yml"
+
+jobs:
+  audio-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+      - name: Compile worker and audio pipeline
+        run: |
+          python -m py_compile video-studio-ai/worker/kaggle_supabase_worker.py
+          python -m py_compile video-studio-ai/worker/audio_pipeline.py
+      - name: Run audio pipeline tests
+        run: python -m unittest discover -s video-studio-ai/worker -p "test_audio_pipeline.py" -v
