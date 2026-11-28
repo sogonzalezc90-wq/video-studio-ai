@@ -130,6 +130,15 @@ class AudioPipelineTests(unittest.TestCase):
             self.assertAlmostEqual(manifest[1]["start_seconds"], 2.0, delta=0.01)
             self.assertAlmostEqual(sum(row["duration_seconds"] for row in manifest), 4.0, delta=0.01)
 
+    def test_multiple_effects_keep_their_written_order_inside_one_shot(self):
+        _, _, events = audio._scene_audio_directives(
+            "(Sirenas de patrulla. Motores acelerando. Neumáticos derrapando en curvas).", 12
+        )
+        self.assertEqual([event["name"] for event in events], ["alarm", "engine", "skid"])
+        positions = [event["local_position_seconds"] for event in events]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(len(set(positions)), len(positions))
+
     def test_environment_beds_are_loaded_only_from_parenthesized_directions(self):
         quiet = audio._scene_audio_directives("Un zoológico con leones y aves.", 8)
         self.assertEqual(quiet[1], [])
