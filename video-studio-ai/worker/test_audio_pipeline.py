@@ -130,6 +130,14 @@ class AudioPipelineTests(unittest.TestCase):
             self.assertAlmostEqual(manifest[1]["start_seconds"], 2.0, delta=0.01)
             self.assertAlmostEqual(sum(row["duration_seconds"] for row in manifest), 4.0, delta=0.01)
 
+    def test_environment_beds_are_loaded_only_from_parenthesized_directions(self):
+        quiet = audio._scene_audio_directives("Un zoológico con leones y aves.", 8)
+        self.assertEqual(quiet[1], [])
+        directed = audio._scene_audio_directives(
+            "Un zoológico con leones y aves. (Ambiente natural de zoológico con aves y animales a distancia).", 8
+        )
+        self.assertIn("zoo", directed[1])
+
     def test_parenthesized_audio_directions_are_scene_specific(self):
         action = audio._scene_audio_directives(
             "Persecución de autos. (Música instrumental original de suspenso y acción). "
