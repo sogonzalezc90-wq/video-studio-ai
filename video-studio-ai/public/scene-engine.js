@@ -289,7 +289,7 @@
       market:["ambiente natural de mercado","ambiente de mercado"],mall:["ambiente natural de plaza comercial","ambiente de plaza comercial"],
       school:["ambiente natural de escuela","ambiente de escuela"],hotel:["ambiente discreto de recepción de hotel","ambiente de hotel"],
       street:["ambiente urbano de calle","ambiente de calle"],racetrack:["ambiente de autódromo","ambiente de autodromo"],
-      bus:["ambiente de autobús","ambiente de autobus"],construction:["ambiente de obra","ambiente de construcción"],
+      ambiente_autobus:["ambiente de autobús","ambiente de autobus"],construction:["ambiente de obra","ambiente de construcción"],
       workshop:["herramientas de taller","compresor","taladro","llave inglesa","soldadura"],
       door:["puerta abriéndose","puerta cerrándose","portazo"],impact:["impacto","choque","golpe"],
       engine:["motor","motores","acelerando","revoluciones","cambios de velocidad"],
