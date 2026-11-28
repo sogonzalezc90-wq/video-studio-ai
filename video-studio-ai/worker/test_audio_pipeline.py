@@ -104,6 +104,32 @@ class AudioPipelineTests(unittest.TestCase):
             self.assertGreater(events[0]["duration_seconds"], 0)
             self.assertGreater(events[0]["scene_offset_seconds"], 0)
 
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg tools unavailable")
+    def test_production_segment_directions_keep_exact_timeline_and_silence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = audio.build_audio_track(
+                "Historia con diálogos aprobados que deben conservarse.",
+                4, folder,
+                {
+                    "dialogues": [], "effects": [],
+                    "scene_directives": [
+                        {"text": "(Música instrumental original de acción). (Puerta cerrándose).",
+                         "time_seconds": 0, "duration_seconds": 2},
+                        {"text": "(Sin música de fondo).",
+                         "time_seconds": 2, "duration_seconds": 2},
+                    ],
+                },
+                voice_choice="none",
+            )
+            self.assertTrue(output.exists())
+            manifest = json.loads((pathlib.Path(folder) / "audio_scene_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(manifest), 2)
+            self.assertEqual(manifest[0]["mood"], "action")
+            self.assertEqual(manifest[1]["mood"], "none")
+            self.assertEqual(manifest[0]["timed_effects"][0]["name"], "door")
+            self.assertAlmostEqual(manifest[1]["start_seconds"], 2.0, delta=0.01)
+            self.assertAlmostEqual(sum(row["duration_seconds"] for row in manifest), 4.0, delta=0.01)
+
     def test_parenthesized_audio_directions_are_scene_specific(self):
         action = audio._scene_audio_directives(
             "Persecución de autos. (Música instrumental original de suspenso y acción). "
