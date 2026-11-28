@@ -331,5 +331,40 @@ class AudioPipelineTests(unittest.TestCase):
                 self.assertIn(name, effects)
 
 
+    def test_production_audio_ignores_unparenthesized_story_actions(self):
+        music, ambience, events = audio._scene_audio_directives(
+            "El automóvil acelera, derrapa y la patrulla se aproxima con sirenas.", 5
+        )
+        self.assertIsNone(music)
+        self.assertEqual(ambience, [])
+        self.assertEqual(events, [])
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg tools unavailable")
+    def test_per_shot_audio_sources_keep_effects_inside_the_requested_shot(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = audio.build_audio_track(
+                "Diálogo aprobado de prueba.", 4, folder,
+                {
+                    "dialogues": [], "effects": [],
+                    "scene_directives": [{
+                        "text": "(Sin música ni efectos añadidos).",
+                        "time_seconds": 0, "duration_seconds": 4,
+                        "sources": [
+                            {"text": "Toma 1 (Puerta cerrándose).", "offset_seconds": 0, "duration_seconds": 2},
+                            {"text": "Toma 2: un personaje mira por la ventana.", "offset_seconds": 2, "duration_seconds": 2},
+                        ],
+                    }],
+                },
+                voice_choice="none",
+            )
+            self.assertTrue(output.is_file())
+            manifest = json.loads((pathlib.Path(folder) / "audio_scene_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(manifest), 2)
+            self.assertEqual([row["start_seconds"] for row in manifest], [0.0, 2.0])
+            self.assertEqual([event["name"] for event in manifest[0]["timed_effects"]], ["door"])
+            self.assertEqual(manifest[1]["timed_effects"], [])
+            self.assertEqual(manifest[1]["mood"], "none")
+
+
 if __name__ == "__main__":
     unittest.main()
