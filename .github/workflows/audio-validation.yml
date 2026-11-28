@@ -20,6 +20,14 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Validate JavaScript syntax
+        run: |
+          node --check video-studio-ai/public/scene-engine.js
+          node --check video-studio-ai/public/production-ui.js
+          node --input-type=module --check < video-studio-ai/functions/api/jobs.js
       - name: Compile worker and audio pipeline
         run: |
           python -m py_compile video-studio-ai/worker/kaggle_supabase_worker.py
