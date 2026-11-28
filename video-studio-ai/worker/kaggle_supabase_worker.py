@@ -523,6 +523,22 @@ def make_video(job, job_dir):
         raise RuntimeError("El MP4 final no alcanzó las dimensiones solicitadas.")
     ensure_not_cancelled(job["id"])
     speech_script = fetch_speechify_dialogue_audio(job,job_dir,payload.get("audio_script"))
+    # The production manifest carries one explicit parenthesized audio direction
+    # per 15/30-second segment. Pass those exact timeline ranges to the mixer;
+    # dialogue audio assets and their approved assignments remain untouched.
+    if not isinstance(speech_script, dict):
+        speech_script = {"dialogues": [], "effects": []}
+    else:
+        speech_script = dict(speech_script)
+    production_segments = ((payload.get("production_manifest") or {}).get("segments") or [])
+    speech_script["scene_directives"] = [
+        {
+            "text": str(segment.get("audioPrompt") or ""),
+            "time_seconds": float(segment.get("startSeconds") or 0),
+            "duration_seconds": float(segment.get("durationSeconds") or job.get("segment_seconds") or 15),
+        }
+        for segment in sorted(production_segments, key=lambda item: float(item.get("startSeconds") or 0))
+    ]
     audio_path = build_audio_track(
         prompt,duration,job_dir,speech_script,
         voice_choice=str(payload.get("voice") or "none")
