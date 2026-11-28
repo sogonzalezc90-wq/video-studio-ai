@@ -130,7 +130,7 @@
           const directives=[...String(source.text||"").matchAll(/\\(([^()]{2,500})\\)/g)].map(match=>match[1].toLowerCase());
           const musicDirective=directives.find(value=>/(música|musica|banda sonora|score)/i.test(value)&&!/(sin música|sin musica|no music)/i.test(value));
           if(!musicDirective||span<=0)return;
-          const score=scoreForDirective(musicDirective),beat=/acción|accion|persecución|persecucion/i.test(musicDirective)?.34:.48;
+          const score=scoreForDirective(musicDirective),beat=/acción|accion|persecución|persecucion/i.test(musicDirective) ? 0.34 : 0.48;
           for(let t=0,n=0;t<span;t+=beat,n++){
             const root=score[n%score.length],at=segmentStart+offset+t;
             cueMusicPluck(audioCtx,music,at,root,.34,.035);
