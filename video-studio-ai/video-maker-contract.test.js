@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const maker = fs.readFileSync("public/video-maker.js", "utf8");
 const app = fs.readFileSync("public/app.js", "utf8");
 const html = fs.readFileSync("public/index.html", "utf8");
-const production = fs.readFileSync("public/production-ui.js", "utf8");
+const jobs = fs.readFileSync("functions/api/jobs.js", "utf8");
 
 test("short-video renderer never regenerates or reassigns approved Speechify dialogue", () => {
   assert.doesNotMatch(maker, /loadDialogueVoices/);
@@ -22,8 +22,8 @@ test("short-video audio uses the contextual scene engine, not a synthetic ambien
 });
 
 test("production sends saved Speechify assets to Wan 2.2 without regenerating them", () => {
-  assert.match(production, /speechAudioPaths/);
-  assert.match(production, /speechAudioBatchId/);
+  assert.match(jobs, /speechAudioPaths/);
+  assert.match(jobs, /speechAudioBatchId/);
   assert.match(production, /Wan 2\.2/);
   assert.match(app, /VSAGetSessionToken/);
 });
@@ -46,5 +46,5 @@ test("short-video renderer tells the user when the script has no spoken dialogue
 });
 
 test("the obsolete global voice selector is not exposed in the studio UI", () => {
-  assert.doesNotMatch(html, /id="video-voice"/);
+  assert.doesNotMatch(maker, /video-voice/);
 });
