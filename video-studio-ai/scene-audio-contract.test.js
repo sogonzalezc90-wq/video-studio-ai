@@ -4,7 +4,7 @@ const fs=require("node:fs");
 const vm=require("node:vm");
 
 const context={window:{}};
-vm.runInNewContext(fs.readFileSync("public/scene-engine.js","utf8"),context);
+vm.runInNewContext(fs.readFileSync("video-studio-ai/public/scene-engine.js","utf8"),context);
 const engine=context.window.VSASceneEngine;
 
 test("production does not infer music or effects from unparenthesized story actions",()=>{
