@@ -185,7 +185,7 @@ AUDIO_CUE_PATTERNS = {
     "medical_beep": ("monitor cardíaco", "monitor cardiaco", "pitidos médicos"),
     "train": ("tren pasando", "tren frenando", "metro"),
     "aircraft": ("avión", "helicóptero", "helicoptero"),
-    "cooking": ("freír", "freir", "cocinando", "hervir", "sartén", "sarten"),
+    "cooking": ("freír", "freir", "friendo", "cocinando", "hervir", "sartén", "sarten"),
     "insects": ("grillos", "cigarras", "insectos"),
     "fire": ("fuego crepitando", "fogata", "llamas"),
     "pages": ("pasar páginas", "pasar paginas", "hojas"),
