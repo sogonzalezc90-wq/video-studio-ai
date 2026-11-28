@@ -10,29 +10,6 @@
     return types.find(type=>window.MediaRecorder?.isTypeSupported(type))||"";
   }
 
-  async function makeAmbientAudio(context, destination){
-    const master=context.createGain();
-    master.gain.value=0.045;
-    master.connect(destination);
-    const filter=context.createBiquadFilter();
-    filter.type="lowpass";
-    filter.frequency.value=850;
-    filter.connect(master);
-    const oscillators=[];
-    [110,164.81,220].forEach((frequency,index)=>{
-      const osc=context.createOscillator();
-      const gain=context.createGain();
-      osc.type=index===1?"triangle":"sine";
-      osc.frequency.value=frequency;
-      gain.gain.value=index===0?0.45:0.2;
-      osc.connect(gain);
-      gain.connect(filter);
-      osc.start();
-      oscillators.push(osc);
-    });
-    return ()=>{oscillators.forEach(o=>{try{o.stop();}catch(_){}});master.disconnect();};
-  }
-
   function drawCinematicFrame(ctx, canvas, image, progress){
     const cw=canvas.width,ch=canvas.height;
     const scale=Math.max(cw/image.width,ch/image.height);
@@ -69,73 +46,6 @@
     return new Blob([data],{type:"video/mp4"});
   }
 
-  async function loadDialogueVoices(context,destination,analysis,duration,storyText){
-    const manifest=window.VSAActiveManifest;
-    const sameStory=Boolean(manifest&&manifest.storyText===String(storyText||"").trim());
-    const manifestRows=sameStory&&Array.isArray(manifest.segments)
-      ? manifest.segments.flatMap(segment=>(segment.dialogues||[]).map(dialogue=>({
-          character:String(dialogue.character||"").trim(),
-          text:String(dialogue.text||"").trim(),
-          voice:String(segment.voiceAssignments?.[dialogue.character]||"").trim()
-        })))
-      : [];
-    const parsedRows=(Array.isArray(analysis?.scenes)?analysis.scenes:[])
-      .flatMap(scene=>(scene.dialogues||[]).map(dialogue=>({
-        character:String(dialogue.character||"").trim(),
-        text:String(dialogue.text||"").trim(),
-        voice:""
-      })));
-    // Prefer the freshly parsed script when a saved manifest was created by an older parser.
-    const dialogueRows=parsedRows.length>manifestRows.length?parsedRows:(manifestRows.length?manifestRows:parsedRows);
-    if(!dialogueRows.length)return ()=>{};
-    const totalCharacters=dialogueRows.reduce((sum,item)=>sum+Array.from(item.text).length,0);
-    if(dialogueRows.length>20||totalCharacters>1200)throw new Error("El diálogo supera el límite de esta prueba 2D (20 intervenciones y 1,200 caracteres). Para películas largas utiliza Wan 2.2, que conserva las voces por personaje.");
-    if(typeof window.VSAGetSessionToken!=="function")throw new Error("No se pudo validar la sesión para generar las voces.");
-    const token=await window.VSAGetSessionToken(),fallbackVoice=$("video-voice")?.value||"";
-    const characterVoices=new Map((manifest?.characters||[]).map(character=>[String(character.name||"").trim().toLocaleLowerCase(),String(character.voice||"").trim()]));
-    const approved=new Set(window.VSAApprovedSpeechifyVoices||[]),prepared=[];
-    const resolvedRows=dialogueRows.map(line=>{
-      const key=line.character.toLocaleLowerCase();
-      const assigned=line.voice||characterVoices.get(key)||"";
-      const isNarration=/^(narrador|narradora|voz en off|locutor|locutora)$/i.test(line.character);
-      return {...line,speaker:assigned||(isNarration?fallbackVoice:"")};
-    });
-    const missingVoice=resolvedRows.find(line=>!line.speaker||!approved.has(line.speaker));
-    if(missingVoice)throw new Error("Falta una voz aprobada asignada individualmente a «"+(missingVoice.character||"Personaje sin nombre")+"». El selector general inferior no sustituye las voces de los personajes. No se consumieron caracteres de Speechify.");
-    for(let index=0;index<resolvedRows.length;index++){
-      const line=resolvedRows[index],speaker=line.speaker;
-      setMessage("Speechify · preparando diálogo "+(index+1)+" de "+dialogueRows.length+" · "+line.character+"…");
-      const response=await fetch("/api/jobs",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({action:"generate_speech",text:line.text,voice:speaker})});
-      if(!response.ok){const detail=await response.json().catch(()=>({}));throw new Error(detail.message||(response.status===429?"Se alcanzó el límite gratuito de voz. No se realizó ningún cargo.":"Speechify no pudo generar el diálogo "+(index+1)+"."));}
-      const bytes=await response.arrayBuffer();
-      if(bytes.byteLength<512)throw new Error("Speechify devolvió un audio vacío para "+line.character+".");
-      const decoded=await context.decodeAudioData(bytes.slice(0));
-      let sumSquares=0,samples=0,peak=0;
-      for(let channel=0;channel<decoded.numberOfChannels;channel++){const data=decoded.getChannelData(channel),stride=Math.max(1,Math.floor(data.length/16000));for(let i=0;i<data.length;i+=stride){const sample=Math.abs(data[i]);sumSquares+=sample*sample;samples++;peak=Math.max(peak,sample);}}
-      const rms=Math.sqrt(sumSquares/Math.max(1,samples));
-      if(decoded.duration<.15||rms<.0005||peak<.002)throw new Error("Speechify devolvió audio silencioso para "+line.character+". Se canceló la exportación.");
-      prepared.push({decoded,character:line.character});
-      if(index<dialogueRows.length-1)await new Promise(resolve=>setTimeout(resolve,1100));
-    }
-    const scheduledSeconds=prepared.reduce((sum,item)=>sum+item.decoded.duration+.12,0);
-    if(scheduledSeconds>duration)throw new Error("Los diálogos necesitan "+Math.ceil(scheduledSeconds)+" s y el clip solo dura "+duration+" s. Reduce el texto o aumenta la duración.");
-    const sources=[];
-    let cursor=context.currentTime+1.1;
-    try{
-      for(const item of prepared){
-        const source=context.createBufferSource(),gain=context.createGain(),filter=context.createBiquadFilter(),compressor=context.createDynamicsCompressor();
-        source.buffer=item.decoded;
-        let sumSquares=0,samples=0,peak=0;
-        for(let channel=0;channel<item.decoded.numberOfChannels;channel++){const data=item.decoded.getChannelData(channel),stride=Math.max(1,Math.floor(data.length/16000));for(let i=0;i<data.length;i+=stride){const sample=Math.abs(data[i]);sumSquares+=sample*sample;samples++;peak=Math.max(peak,sample);}}
-        const rms=Math.sqrt(sumSquares/Math.max(1,samples));
-        gain.gain.value=Math.max(.75,Math.min(8,.24/Math.max(.0001,rms),.92/Math.max(.0001,peak)));
-        filter.type="highpass";filter.frequency.value=85;compressor.threshold.value=-20;compressor.knee.value=10;compressor.ratio.value=4;compressor.attack.value=.003;compressor.release.value=.2;
-        source.connect(gain);gain.connect(filter);filter.connect(compressor);compressor.connect(destination);
-        source.start(cursor);sources.push({source,gain,filter,compressor});cursor+=item.decoded.duration+.12;
-      }
-      return ()=>sources.forEach(({source,gain,filter,compressor})=>{try{source.stop();}catch(_){}try{source.disconnect();gain.disconnect();filter.disconnect();compressor.disconnect();}catch(_){}});
-    }catch(error){sources.forEach(({source,gain,filter,compressor})=>{try{source.stop();}catch(_){}try{source.disconnect();gain.disconnect();filter.disconnect();compressor.disconnect();}catch(_){}});throw error;}
-  }
   async function createVideo(){
     const button=$("create-video-btn");
     let recorder=null,stream=null,audioContext=null,stopAudio=null,stopVoices=null,raf=0,hasDialogue=false;
@@ -180,7 +90,7 @@
         if(!window.VSASceneEngine?.buildAudio)
           throw new Error("El motor de sonido no está disponible. Actualiza la página con Ctrl+F5; no se generará un video con zumbido de sustitución.");
         stopAudio=await window.VSASceneEngine.buildAudio(audioContext,destination,duration,analysis);
-        if(analysis.hasDialogue) stopVoices=await loadDialogueVoices(audioContext,destination,analysis,duration,story);
+        if(analysis.hasDialogue) throw new Error("Este montaje corto no puede regenerar ni sustituir diálogos Speechify aprobados. Para conservar exactamente las voces y sus audios, prepara el segmento en Estudio de producción y envíalo por Wan 2.2.");
         destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
       }
       const mimeType=chooseRecorderType();
