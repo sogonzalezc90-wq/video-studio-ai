@@ -248,6 +248,8 @@ def _scene_audio_directives(block, scene_duration):
         for name, phrases in AUDIO_CUE_PATTERNS.items():
             if any(phrase in low for phrase in phrases):
                 # Place distinct events at staggered positions within this scene.
+                if name == "birds" and "birds" in ambience:
+                    continue
                 if not any(event["name"] == name for event in events):
                     events.append({"name": name, "local_position_seconds": 0.0,
                                    "duration_seconds": min(3.5, max(0.5, scene_duration * 0.55))})
@@ -759,12 +761,12 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
             )
             local_seconds = max(0.0, absolute_time - scenes[scene_index]["start"])
             scenes[scene_index]["dialogues"].append({
-                "speaker": speaker, "text": utterance, "voice": str(item.get("voice") or ""), "local_position_seconds": local_seconds
+                "speaker": speaker, "text": utterance, "voice": str(item.get("voice") or ""), "audio_path": item.get("audio_path"), "local_position_seconds": local_seconds
             })
         else:
             scene_index = min(len(scenes) - 1, int(round(position * max(0, len(scenes) - 1))))
             scenes[scene_index]["dialogues"].append({
-                "speaker": speaker, "text": utterance, "voice": str(item.get("voice") or ""), "global_position": position
+                "speaker": speaker, "text": utterance, "voice": str(item.get("voice") or ""), "audio_path": item.get("audio_path"), "global_position": position
             })
     speakers = {}
     voice_choice = str(voice_choice or "female").lower()
