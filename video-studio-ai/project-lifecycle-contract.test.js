@@ -38,5 +38,5 @@ test("production SQL limits project and asset metadata to authenticated users", 
 });
 
 test("production HTML points to the project lifecycle assets", () => {
-  assert.match(html, /src="\\/app\\.js(?:\\?v=[^"]+)?"/);
+  assert.ok(html.includes('src="/app.js'));
 });
