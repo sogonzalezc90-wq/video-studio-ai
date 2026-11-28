@@ -280,7 +280,7 @@
 
   function audioCuesFor(scene,shot) {
     // Only explicit parenthesized instructions may activate additional sound.
-    const text=[shot?.title,shot?.description].filter(Boolean).join(" ");
+    const text=[scene?.title,scene?.description,shot?.title,shot?.description].filter(Boolean).join(" ");
     const directives=[...text.matchAll(/\(([^()]{2,500})\)/g)].map(match=>match[1].toLowerCase());
     const rules={
       rain:["lluvia","llovizna","tormenta"],wind:["viento","brisa"],footsteps:["pasos","pisadas"],
@@ -386,7 +386,7 @@
           });
         }
       });
-      const audioSources=overlappingShots.map(({shotRange})=>({
+      const audioSources=overlappingShots.map(({sceneRange,shotRange})=>({
         text:[sceneRange.scene.title,sceneRange.scene.description,shotRange.shot.title||"Toma",shotRange.shot.description||""].filter(Boolean).join(" "),
         offsetSeconds:Math.max(0,shotRange.start-startSeconds),
         durationSeconds:Math.max(0.05,Math.min(endSeconds,shotRange.end)-Math.max(startSeconds,shotRange.start))
