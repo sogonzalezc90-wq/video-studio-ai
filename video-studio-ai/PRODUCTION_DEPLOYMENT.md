@@ -68,6 +68,6 @@ El sistema rechaza el envío a Wan si falta una imagen maestra. Los fotogramas g
 
 - Wan 2.2 genera en esta configuración a 640×352. 720p/1080p se obtiene por reescalado y no equivale a resolución neuronal nativa.
 - El audio local usa dos voces base Piper en español latino, asignación estable y variación de tono. No son diez actores distintos.
-- La música, ambientes y efectos se sintetizan proceduralmente con FFmpeg; no son grabaciones de campo ni una biblioteca profesional de efectos.
+- El diseño sonoro de producción es opt-in: solo se procesa música, ambiente o efecto indicado explícitamente entre paréntesis en la toma correspondiente. Los ambientes compatibles usan grabaciones naturales disponibles; los efectos especiales sin grabación dedicada todavía usan aproximaciones sintetizadas y deben aprobarse escuchando un MP4 de prueba antes de una película completa.
 - La continuidad visual mejora con FLUX.2 multirreferencia, imágenes maestras por segmento y encadenamiento Wan I2V, pero los modelos generativos no garantizan identidad perfecta en todos los fotogramas.
 - No se debe iniciar una película de 20 minutos hasta validar una producción corta completa con imagen, video, diálogo, ambiente, mezcla, subida y reproducción desde Supabase.
