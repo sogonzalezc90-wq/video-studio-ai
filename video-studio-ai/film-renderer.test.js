@@ -10,13 +10,12 @@ test("registers the browser motion compositor and film renderer without invoking
 });
 
 
-test("film renderer requests all character dialogue voices in one quota-safe batch",()=>{
+test("manual film renderer never regenerates already approved Speechify dialogue",()=>{
  const source=require("node:fs").readFileSync("public/film-renderer.js","utf8");
- assert.match(source,/action:"generate_speech_batch"/);
- assert.match(source,/item\.segment\.voiceAssignments\?\.\[item\.line\.character\]/);
- assert.match(source,/total>3500/);
- assert.match(source,/buffers\.size!==lines\.length/);
- assert.doesNotMatch(source,/action:"generate_speech"/);
+ assert.doesNotMatch(source,/generate_speech_batch/);
+ assert.doesNotMatch(source,/getDialogueBuffers/);
+ assert.match(source,/no reutiliza los archivos Speechify aprobados/);
+ assert.match(source,/segments\.some\(segment=>\(segment\.dialogues\|\|\[\]\)\.length\)/);
 });
 
 test("long-film renderer uses real recorded ambience and peak-safe normalized dialogue",()=>{
