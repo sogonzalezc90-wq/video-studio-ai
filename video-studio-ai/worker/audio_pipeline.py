@@ -160,6 +160,7 @@ def _split_scenes(prompt, duration):
 
 AUDIO_CUE_PATTERNS = {
     "engine": ("motor", "motores", "encendido", "encender", "acelerando", "aceleración", "aceleracion", "revoluciones", "cambios de velocidad"),
+    "skid": ("neumáticos derrapando", "neumaticos derrapando", "llantas derrapando", "derrape", "derrapando"),
     "footsteps": ("pasos", "pisadas", "caminando", "corriendo"),
     "door": ("puerta", "portazo"),
     "impact": ("frenazo", "frenada", "impacto", "choque", "golpe"),
@@ -536,6 +537,9 @@ def _write_sfx(names, duration, target):
         elif name == "door":
             src = f"aevalsrc=0.22*(exp(-35*abs(t-0.35))+0.7*exp(-30*abs(t-0.48)))*sin(2*PI*85*t):s=48000:d={duration}"
             filt = "lowpass=f=800,volume=0.7"
+        elif name == "skid":
+            src = f"anoisesrc=color=white:amplitude=0.055:sample_rate=48000:duration={duration}"
+            filt = "highpass=f=900,lowpass=f=6500,tremolo=f=18:d=0.75,volume=0.38"
         elif name == "impact":
             src = f"anoisesrc=color=brown:amplitude=0.15:sample_rate=48000:duration={duration}"
             filt = "highpass=f=90,lowpass=f=500,agate=threshold=0.04:ratio=8,volume=0.55"
@@ -665,11 +669,11 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
         scene["ambience"] = explicit_ambience
         scene["effects"] = []
         scene["sfx_events"].extend(explicit_events)
-    for item in script_effects[:160]:
+    for item in []:  # Sound cues must come from explicit parenthesized scene directions.
         if not isinstance(item, dict):
             continue
         name = str(item.get("name") or "").strip().lower()
-        if name not in {"engine", "footsteps", "door", "impact", "tools", "crowd", "gunshot", "explosion", "glass", "phone", "alarm", "water", "applause", "animal", "birds", "dog", "cat", "horse", "cups", "laughter", "cash_register", "shopping_cart", "medical_beep", "train", "aircraft", "cooking", "insects", "fire", "pages", "school_bell", "elevator", "bus", "construction", "gym", "church_bell"}:
+        if name not in {"engine", "skid", "footsteps", "door", "impact", "tools", "crowd", "gunshot", "explosion", "glass", "phone", "alarm", "water", "applause", "animal", "birds", "dog", "cat", "horse", "cups", "laughter", "cash_register", "shopping_cart", "medical_beep", "train", "aircraft", "cooking", "insects", "fire", "pages", "school_bell", "elevator", "bus", "construction", "gym", "church_bell"}:
             continue
         try:
             absolute_time = max(0.0, min(duration, float(item.get("time_seconds", 0))))
