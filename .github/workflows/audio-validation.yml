@@ -6,6 +6,7 @@ on:
     paths:
       - "video-studio-ai/worker/**"
       - "video-studio-ai/public/scene-engine.js"
+      - "video-studio-ai/scene-audio-contract.test.js"
       - ".github/workflows/audio-validation.yml"
 
 jobs:
@@ -28,6 +29,8 @@ jobs:
           node --check video-studio-ai/public/scene-engine.js
           node --check video-studio-ai/public/production-ui.js
           node --input-type=module --check < video-studio-ai/functions/api/jobs.js
+      - name: Test explicit per-shot audio contract
+        run: node --test video-studio-ai/scene-audio-contract.test.js
       - name: Compile worker and audio pipeline
         run: |
           python -m py_compile video-studio-ai/worker/kaggle_supabase_worker.py
