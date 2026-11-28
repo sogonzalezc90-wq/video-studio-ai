@@ -1,10 +1,11 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
+const path=require("node:path");
 const vm=require("node:vm");
 
 const context={window:{}};
-vm.runInNewContext(fs.readFileSync("video-studio-ai/public/scene-engine.js","utf8"),context);
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,"public/scene-engine.js"),"utf8"),context);
 const engine=context.window.VSASceneEngine;
 
 test("production does not infer music or effects from unparenthesized story actions",()=>{
@@ -54,7 +55,7 @@ test("per-shot audio source ranges cover the segment without moving a cue into a
   assert.ok(Math.abs(sources.reduce((sum,row)=>sum+row.durationSeconds,0)-15)<0.001);
 });\n
 test("long-film renderer does not add a global score or reuse legacy inferred cues",()=>{
-  const renderer=fs.readFileSync("video-studio-ai/public/film-renderer.js","utf8");
+  const renderer=fs.readFileSync(path.join(__dirname,"public/film-renderer.js"),"utf8");
   assert.match(renderer,/const musicDirective=directives\.find/);
   assert.match(renderer,/Array\.isArray\(segment\.audioSources\)/);
   assert.doesNotMatch(renderer,/for\(let t=0,n=0;t<manifest\.targetSeconds/);
