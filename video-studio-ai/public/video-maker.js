@@ -176,7 +176,7 @@
         const story=$("video-story")?.value.trim()||"";
         const analysis=window.VSASceneEngine?.analyze(story)||{scenes:[],counts:{}};
         hasDialogue=Boolean(analysis.hasDialogue);
-        if(!hasDialogue)setMessage("No se detectaron líneas de diálogo. Este clip tendrá música y efectos, pero no voz hablada. Para incluir voces, escribe las intervenciones como: Personaje: texto.");
+        if(!hasDialogue)setMessage("No se detectaron líneas de diálogo. Solo se añadirá música o sonido ambiental cuando lo indiques expresamente entre paréntesis. Para incluir voces, escribe las intervenciones como: Personaje: texto.");
         if(!window.VSASceneEngine?.buildAudio)
           throw new Error("El motor de sonido no está disponible. Actualiza la página con Ctrl+F5; no se generará un video con zumbido de sustitución.");
         stopAudio=await window.VSASceneEngine.buildAudio(audioContext,destination,duration,analysis);
