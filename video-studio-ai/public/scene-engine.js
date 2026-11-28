@@ -275,118 +275,40 @@
   }
 
   function audioCuesFor(scene,shot) {
-    const shotText=[shot?.title,shot?.description,shot?.semanticDescription].filter(Boolean).join(" ");
-    const shotTypes=classify(shotText).types;
-    // Classify each scene and shot independently; never reuse whole-story tags.
-    const sceneContextTypes=classify(scene.semanticDescription||[scene.title,scene.description].filter(Boolean).join(" ")).types;
-    const types=new Set([...sceneContextTypes,...shotTypes]);
-    const cueMap={
-      rain:"lluvia",
-      wind:"viento_ambiente",
-      footsteps:"pasos",
-      workshop:"herramientas_taller",
-      door:"puerta",
-      impact:"impacto",
-      night:"ambiente_suspenso",
-      zoo:"ambiente_zoologico",clinic:"ambiente_consultorio",market:"ambiente_mercado",
-      mall:"ambiente_plaza_comercial",restaurant:"ambiente_restaurante",cafe:"ambiente_cafeteria",
-      racetrack:"ambiente_autodromo",street:"ambiente_calle",library:"ambiente_biblioteca",
-      school:"ambiente_escuela",museum:"ambiente_museo",hotel:"ambiente_hotel",church:"ambiente_iglesia",
-      park:"ambiente_parque",pool:"ambiente_piscina",bus:"ambiente_autobus",construction:"ambiente_construccion",
-      theater:"ambiente_teatro",gym:"ambiente_gimnasio",pages:"paginas",school_bell:"timbre_escolar",
-      church_bell:"campanas_iglesia",elevator:"elevador",
-      rain:"lluvia",wind:"viento_ambiente",footsteps:"pasos",
-      workshop:"herramientas_taller",door:"puerta",impact:"impacto",night:"ambiente_suspenso",
-      birds:"aves",animal:"animales",dog:"perros",cat:"gatos",horse:"caballos",kitchen:"cocina",
-      crowd:"multitud",chatter:"conversaciones_fondo",cups:"tazas_vasos",cash:"caja_registradora",
-      shopping:"carritos_compras",medical:"equipo_medico",alarm:"alarma",train:"tren_metro",
-      airport:"aeropuerto",water:"agua",fire:"fuego",insects:"insectos",laughter:"risas"
+    // Only explicit parenthesized instructions may activate additional sound.
+    const text=[shot?.title,shot?.description].filter(Boolean).join(" ");
+    const directives=[...text.matchAll(/\(([^()]{2,500})\)/g)].map(match=>match[1].toLowerCase());
+    const rules={
+      rain:["lluvia","llovizna","tormenta"],wind:["viento","brisa"],footsteps:["pasos","pisadas"],
+      workshop:["herramientas de taller","compresor","taladro","llave inglesa","soldadura"],
+      door:["puerta abriéndose","puerta cerrándose","portazo"],impact:["impacto","choque","golpe"],
+      engine:["motor","motores","acelerando","revoluciones","cambios de velocidad"],
+      skid:["neumáticos derrapando","llantas derrapando","derrape"],alarm:["sirenas","sirena","alarma"],
+      birds:["pájaros","pajaros","aves cantando"],animal:["rugido","animales"],dog:["ladridos"],cat:["maullido"],
+      horse:["relincho","galope"],water:["agua salpicando","agua corriendo","olas"],
+      crowd:["multitud","espectadores","aplausos"],chatter:["conversaciones de fondo","murmullos"],
+      cups:["tazas","vasos","cubiertos"],cash:["caja registradora"],shopping:["carrito de compras"],
+      medical:["monitor cardíaco","pitidos médicos"],train:["tren pasando","metro"],aircraft:["avión","helicóptero"],
+      cooking:["freír","cocinando","hervir"],insects:["grillos","cigarras"],fire:["fuego crepitando","fogata"],
+      pages:["pasar páginas","pasar paginas"],school_bell:["timbre escolar"],elevator:["elevador","ascensor"],
+      bus:["autobús"],construction:["maquinaria de construcción","excavadora"],gym:["pesas","mancuernas"],
+      church_bell:["campanadas","campanas de iglesia"],laughter:["risas","carcajadas"],
+      phone:["teléfono sonando","celular sonando"],gunshot:["disparo","disparos"],
+      explosion:["explosión","detonación"],glass:["cristales rompiéndose","vidrio rompiéndose"],applause:["aplausos","ovación"]
     };
-    const cues=[...types].map(type=>cueMap[type]).filter(Boolean);
-    const actionText=[scene?.semanticDescription,shot?.title,shot?.description].filter(Boolean).join(" ");
-    if(/\b(arranca|enciende|acelera|aceleraci[oó]n|revoluciones|derrap|persecuci[oó]n|motor en marcha)\b/i.test(actionText)){
-      if(/motocicleta|moto\b/i.test(actionText))cues.push("motor_motocicleta");
-      else if(/auto|autom[oó]vil|coche|carro|veh[ií]culo/i.test(actionText))cues.push("motor_automovil");
-    }
-    return [...new Set(cues)];
+    const cues=[];
+    directives.forEach(directive=>Object.entries(rules).forEach(([name,phrases])=>{
+      if(phrases.some(phrase=>directive.includes(phrase))&&!cues.includes(name))cues.push(name);
+    }));
+    return cues;
   }
 
-  function audioDirectionsForSegment(scene,shot,cues) {
-    const lines=[];
-    const mood=String(scene?.mood||"").toLowerCase();
-    const music={
-      suspenso:"Música instrumental original de suspenso, progresiva y a bajo volumen",
-      accion:"Música instrumental original de acción y tensión rítmica, aumentando durante la acción",
-      drama:"Música instrumental original dramática y emotiva, discreta",
-      calido:"Música instrumental original cálida y ligera, discreta",
-      melancolia:"Música instrumental original melancólica y emotiva, suave",
-      romantico:"Música instrumental original romántica y suave",
-      comedia:"Música instrumental original ligera y alegre",
-      aventura:"Música instrumental original de aventura y expectativa"
-    };
-    if(music[mood])lines.push("("+music[mood]+").");
-    const directions={
-      motor_automovil:"Motores de automóviles acelerando y cambios de velocidad",
-      motor_motocicleta:"Motor de motocicleta acelerando",
-      herramientas_taller:"Herramientas de taller, compresor y motor encendiéndose",
-      lluvia:"Lluvia ambiental natural",
-      viento_ambiente:"Viento ambiental suave",
-      ambiente_zoologico:"Ambiente natural de zoológico, aves y animales a distancia",
-      ambiente_consultorio:"Ambiente discreto de consultorio médico",
-      ambiente_mercado:"Ambiente natural de mercado con actividad de vendedores",
-      ambiente_plaza_comercial:"Ambiente natural de plaza comercial con personas a distancia",
-      ambiente_restaurante:"Ambiente natural de restaurante con vajilla y murmullos discretos",
-      ambiente_cafeteria:"Ambiente natural de cafetería con conversaciones lejanas y vajilla",
-      ambiente_autodromo:"Ambiente de autódromo con motores de autos a distancia",
-      ambiente_calle:"Ambiente urbano de calle y tráfico",
-      ambiente_biblioteca:"Silencio ambiental de biblioteca",
-      ambiente_escuela:"Ambiente natural de escuela con actividad a distancia",
-      ambiente_museo:"Ambiente discreto de museo",
-      ambiente_hotel:"Ambiente discreto de recepción de hotel",
-      ambiente_iglesia:"Ambiente natural de iglesia con reverberación suave",
-      ambiente_parque:"Ambiente natural de parque con aves y viento suave",
-      ambiente_piscina:"Ambiente de alberca con agua en movimiento",
-      ambiente_autobus:"Ambiente de autobús y tráfico urbano",
-      ambiente_construccion:"Ambiente de obra con maquinaria y herramientas",
-      ambiente_teatro:"Ambiente discreto de teatro y público",
-      ambiente_gimnasio:"Ambiente natural de gimnasio y equipo deportivo",
-      pasos:"Pasos y pisadas sincronizados con el movimiento",
-      puerta:"Puerta abriéndose o cerrándose según la acción",
-      impacto:"Frenazo brusco e impacto sincronizado",
-      alarma:"Sirenas de patrulla o alarma según la escena",
-      aves:"Pájaros cantando y ambiente natural",
-      animales:"Sonidos naturales de los animales visibles",
-      perros:"Ladridos de perros",
-      gatos:"Maullidos de gatos",
-      caballos:"Relinchos y pasos de caballos",
-      cocina:"Sonidos reales de cocina y utensilios",
-      multitud:"Ambiente de multitud y espectadores",
-      conversaciones_fondo:"Conversaciones ambientales lejanas y discretas",
-      tazas_vasos:"Tazas, vasos y cubiertos en uso",
-      caja_registradora:"Caja registradora y cobro",
-      carritos_compras:"Carrito de compras en movimiento",
-      equipo_medico:"Pitidos discretos de monitor médico",
-      ambiente_teatro:"Ambiente de teatro con público a distancia",
-      tren_metro:"Tren o metro en movimiento",
-      aeropuerto:"Avión o aeronave en movimiento",
-      agua:"Agua corriendo o salpicando",
-      fuego:"Fuego crepitando",
-      insectos:"Grillos e insectos del entorno",
-      risas:"Risas naturales de fondo",
-      paginas:"Hojas o páginas al pasar",
-      timbre_escolar:"Timbre escolar",
-      campanas_iglesia:"Campanas de iglesia",
-      elevador:"Puertas y mecanismo de elevador",
-      autobus:"Motor y frenos de autobús",
-      construccion:"Maquinaria y herramientas de construcción",
-      gimnasio:"Pesas y equipo de gimnasio"
-    };
-    [...new Set(cues||[])].forEach(cue=>{if(directions[cue])lines.push("("+directions[cue]+").");});
-    const text=String((shot?.semanticDescription||shot?.description||scene?.semanticDescription||"")).toLowerCase();
-    if(/derrap|patina|neum[aá]ticos/.test(text))lines.push("(Neumáticos derrapando en curvas).");
-    if(/persecuci[oó]n/.test(text)&&/polic[ií]a|patrulla/.test(text)&&!lines.some(line=>line.includes("Sirenas")))lines.push("(Sirenas de patrulla policial).");
-    if(!lines.length)lines.push("(Sin música de fondo ni efectos añadidos; conservar únicamente el ambiente natural real de la escena).");
-    return lines.join(" ");
+  function audioDirectionsForSegment(scene,shot) {
+    // Preserve the author's own instructions verbatim; do not infer music or effects.
+    const source=[shot?.title,shot?.description].filter(Boolean).join(" ");
+    const directives=[...source.matchAll(/\(([^()]{2,500})\)/g)].map(match=>"("+match[1].trim()+").");
+    return directives.length?directives.join(" "):
+      "(Sin música de fondo ni efectos añadidos; conservar únicamente las voces aprobadas y el sonido original del video).";
   }
 
   function buildProductionPlan(analysis,totalSeconds=1200,segmentSeconds=15) {
@@ -460,8 +382,13 @@
           });
         }
       });
+      const audioSources=overlappingShots.map(({shotRange})=>({
+        text:[shotRange.shot.title||"Toma",shotRange.shot.description||""].filter(Boolean).join(" "),
+        offsetSeconds:Math.max(0,shotRange.start-startSeconds),
+        durationSeconds:Math.max(0.05,Math.min(endSeconds,shotRange.end)-Math.max(startSeconds,shotRange.start))
+      })).filter(source=>source.text&&source.durationSeconds>0);
       const audioCues=[...new Set(overlappingShots.flatMap(({sceneRange,shotRange})=>
-        audioCuesFor(sceneRange.scene,{title:shotRange.shot.title||"Toma",description:shotRange.shot.description||sceneRange.scene.description||""})
+        audioCuesFor(sceneRange.scene,{title:shotRange.shot.title||"Toma",description:shotRange.shot.description||""})
       ))];
       const sceneTypes=[...new Set(overlappingScenes.flatMap(range=>range.scene.types||[]))];
       segments.push({
@@ -471,7 +398,8 @@
         shotTitle:overlappingShots.length>1?promptTitle:(shot.title||"Toma "+(shot.number||1)),
         shotDescription:promptDescription,visualPrompt,
         dialogues,audioCues,sceneTypes,mood:scene.mood||"cinematografico",
-        audioPrompt:audioDirectionsForSegment(scene,shot,audioCues),
+        audioPrompt:overlappingShots.map(({shotRange})=>audioDirectionsForSegment(scene,shotRange.shot)).filter(Boolean).join(" "),
+        audioSources,
         part:1,durationSeconds:segmentDuration,startSeconds,endSeconds
       });
     }
