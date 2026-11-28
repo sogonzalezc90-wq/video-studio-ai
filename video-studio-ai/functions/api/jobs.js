@@ -215,20 +215,7 @@ async function createVideoJob(request,env,body,auth) {
     voice:String(segment.voiceAssignments?.[line.character]||""),
     time_seconds:Number(segment.startSeconds||0)+Math.max(0,Number(line.atSeconds)||0)
   }))).filter(line=>line.speaker&&line.text.length>1);
-  const effectMap={
-    motor_automovil:"engine",motor_motocicleta:"engine",pasos:"footsteps",herramientas_taller:"tools",
-    puerta:"door",impacto:"impact",tazas_vasos:"cups",risas:"laughter",conversaciones_fondo:"crowd",
-    aves:"birds",animales:"animal",perros:"dog",gatos:"cat",caballos:"horse",cocina:"cooking",
-    caja_registradora:"cash_register",carritos_compras:"shopping_cart",equipo_medico:"medical_beep",
-    alarma:"alarm",tren_metro:"train",aeropuerto:"aircraft",agua:"water",fuego:"fire",insectos:"insects",
-    paginas:"pages",timbre_escolar:"school_bell",elevador:"elevator",autobus:"bus",
-    construccion:"construction",gimnasio:"gym",campanas_iglesia:"church_bell"
-  };
-  const plannedEffects=manifestSegments.flatMap(segment=>(segment.audioCues||[])
-    .map(cue=>effectMap[cue]).filter(Boolean).map(name=>({
-      name,time_seconds:Number(segment.startSeconds||0)+0.25,
-      duration_seconds:Math.min(2,Number(segment.durationSeconds)||2)
-    })));
+  // Effects are parsed only from explicit parenthesized per-shot audio directions.
   const totalDialogueCharacters=plannedDialogues.reduce((sum,line)=>sum+Array.from(line.text).length,0);
   if(totalDialogueCharacters>MAX_SPEECH_BATCH_CHARS)
     return json({ok:false,error:"speechify_story_too_long",message:"Los diálogos superan el límite gratuito de 21,000 caracteres por película. Divide la historia en partes."},413);
@@ -248,7 +235,7 @@ async function createVideoJob(request,env,body,auth) {
       return json({ok:false,error:"speechify_audio_path_invalid",message:"Uno o más archivos de voz no pertenecen al proyecto y lote de audio actual."},403);
     plannedDialogues.forEach((line,index)=>{line.audio_storage_path=speechAudioPaths[index];});
   }
-  const audioScript=(plannedDialogues.length||plannedEffects.length)
+  const audioScript=plannedDialogues.length
     ? {source:"speechify_production_manifest",dialogues:plannedDialogues,effects:plannedEffects}
     : {source:"production_manifest_no_dialogue",dialogues:[],effects:[]};
   const payload={
