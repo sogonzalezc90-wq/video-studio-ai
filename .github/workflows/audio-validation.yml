@@ -33,6 +33,8 @@ jobs:
           node --input-type=module --check < video-studio-ai/functions/api/jobs.js
       - name: Test explicit per-shot audio contract
         run: node --test video-studio-ai/scene-audio-contract.test.js
+      - name: Test manual film renderer audio contract
+        run: cd video-studio-ai && node --test film-renderer.test.js
       - name: Compile worker and audio pipeline
         run: |
           python -m py_compile video-studio-ai/worker/kaggle_supabase_worker.py
