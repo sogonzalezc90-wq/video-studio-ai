@@ -169,7 +169,7 @@ test("recognizes screenplay dialogue with em dash and narrated quotation forms",
 });
 
 test("exposes the current audio engine version", () => {
-  assert.equal(engine.audioVersion, "20261128-contextual-audio2");
+  assert.equal(engine.audioVersion, "20261128-contextual-audio3");
 });
 
 test("short-video engine loads recorded ambience and does not synthesize environmental noise", () => {
@@ -179,7 +179,7 @@ test("short-video engine loads recorded ambience and does not synthesize environ
   assert.match(source, /await window\.VSANaturalAudio\.load/);
   assert.match(source, /natural\.play\(master,cue,when,len,scene\.dialogues\?\.length \? \.55 : \.72\)/);
   assert.match(source, /compressor\.threshold\.value=-12/);
-  assert.match(source, /audioVersion:"20261128-contextual-audio2"/);
+  assert.match(source, /audioVersion:"20261128-contextual-audio3"/);
   assert.doesNotMatch(source, /if\(s\.types\.includes\("rain"\)\)noise/);
 });
 
