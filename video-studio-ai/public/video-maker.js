@@ -48,7 +48,7 @@
 
   async function createVideo(){
     const button=$("create-video-btn");
-    let recorder=null,stream=null,audioContext=null,stopAudio=null,stopVoices=null,raf=0,hasDialogue=false;
+    let recorder=null,stream=null,audioContext=null,stopAudio=null,raf=0,hasDialogue=false;
     try{
       const duration=Number($("video-duration").value)||30;
       if(duration>30){
