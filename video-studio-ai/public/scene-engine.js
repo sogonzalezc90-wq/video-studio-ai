@@ -261,7 +261,7 @@
           const scale=mood==="suspenso"?[146.83,174.61,220,293.66]:
             mood==="accion"?[196,246.94,293.66,392]:
             mood==="romantico"?[261.63,329.63,392,523.25]:[220,261.63,329.63,392];
-          const beat=mood==="accion"?.34:.48;
+          const beat=mood==="accion" ? 0.34 : 0.48;
           for(let t=0,n=0;t<len;t+=beat,n++){
             const at=when+t;
             addMusicPluck(ctx,music,at,scale[n%scale.length],.34,.035);
