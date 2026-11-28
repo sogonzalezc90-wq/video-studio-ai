@@ -175,9 +175,9 @@
     scenes.forEach(s=>{
       const shotText=s.shots.map(x=>x.title+"\n"+x.description).join("\n\n");
       const text=[s.title,s.description,shotText].filter(Boolean).join("\n\n");
-      s.semanticDescription=semanticText||s.title;
-      s.shots.forEach(item=>{item.semanticDescription=semanticText||item.title;});
-      const c=classify(semanticText||s.title);s.types=c.types;s.labels=c.labels;s.mood=c.mood;
+      s.semanticDescription=[s.title,s.description,shotText].filter(Boolean).join(" ");
+      s.shots.forEach(item=>{item.semanticDescription=[s.title,item.title,item.description].filter(Boolean).join(" ");});
+      const c=classify(s.semanticDescription||s.title);s.types=c.types;s.labels=c.labels;s.mood=c.mood;
       if(s.duration===null&&s.shots.length&&s.shots.every(x=>x.duration!==null))
         s.duration=s.shots.reduce((n,x)=>n+x.duration,0);
       if(!s.shots.length) s.shots=[{number:s.number+".1",title:s.title,description:s.description,duration:s.duration,dialogues:s.dialogues.slice()}];
@@ -275,9 +275,10 @@
   }
 
   function audioCuesFor(scene,shot) {
-    const shotTypes=classify(shot.semanticDescription||"").types;
-    // Classify only story content; technical audio/synchronization instructions are not scene cues.
-    const sceneContextTypes=classify(scene.semanticDescription||scene.title||"").types;
+    const shotText=[shot?.title,shot?.description,shot?.semanticDescription].filter(Boolean).join(" ");
+    const shotTypes=classify(shotText).types;
+    // Classify each scene and shot independently; never reuse whole-story tags.
+    const sceneContextTypes=classify(scene.semanticDescription||[scene.title,scene.description].filter(Boolean).join(" ")).types;
     const types=new Set([...sceneContextTypes,...shotTypes]);
     const cueMap={
       car:"motor_automovil",
