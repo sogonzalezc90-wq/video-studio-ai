@@ -91,20 +91,35 @@ class AudioPipelineTests(unittest.TestCase):
         self.assertEqual(audio._extract_dialogues(text), [])
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg tools unavailable")
-    def test_screenplay_effects_are_scheduled_at_their_segment_time(self):
+    def test_parenthesized_scene_effects_are_scheduled_and_rendered(self):
         with tempfile.TemporaryDirectory() as folder:
             output = audio.build_audio_track(
-                "ESCENA 1: INT. CASA - NOCHE\\nUna puerta se cierra.",
-                8,
-                folder,
-                {"dialogues": [], "effects": [{"name": "door", "time_seconds": 3.0, "duration_seconds": 1.2}]},
+                "ESCENA 1: INT. CASA - NOCHE\\nUna puerta se cierra. (Efecto de puerta cerrándose).",
+                8, folder, {"dialogues": [], "effects": []}, voice_choice="none"
             )
             self.assertTrue(output.exists())
-            import json
             manifest = json.loads((pathlib.Path(folder) / "audio_scene_manifest.json").read_text(encoding="utf-8"))
             events = manifest[0]["timed_effects"]
             self.assertEqual(events[0]["name"], "door")
-            self.assertAlmostEqual(events[0]["scene_offset_seconds"], 3.0, delta=0.1)
+            self.assertGreater(events[0]["duration_seconds"], 0)
+            self.assertGreater(events[0]["scene_offset_seconds"], 0)
+
+    def test_parenthesized_audio_directions_are_scene_specific(self):
+        action = audio._scene_audio_directives(
+            "Persecución de autos. (Música instrumental original de suspenso y acción). "
+            "(Sirenas de patrulla). (Motores acelerando y cambios de velocidad). "
+            "(Neumáticos derrapando en curvas).", 15
+        )
+        self.assertEqual(action[0], "suspense")
+        self.assertEqual({event["name"] for event in action[2]}, {"alarm", "engine", "skid"})
+        quiet = audio._scene_audio_directives("Un bosque tranquilo. (Sin música de fondo). (Pájaros cantando, viento suave).", 15)
+        self.assertIsNone(quiet[0])
+        self.assertEqual(set(quiet[1]), {"birds", "wind"})
+        self.assertEqual(quiet[2], [])
+        silent = audio._scene_audio_directives("Un diálogo en una habitación.", 15)
+        self.assertIsNone(silent[0])
+        self.assertEqual(silent[1], [])
+        self.assertEqual(silent[2], [])
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg tools unavailable")
     def test_procedural_music_ambience_and_sfx_render(self):
@@ -216,8 +231,9 @@ class AudioPipelineTests(unittest.TestCase):
         self.assertIn('equalizer=f=3200:t=q:w=1.0:g=2.5', source)
         self.assertIn('volume=2.0,acompressor=threshold=-22dB:ratio=3.0', source)
         self.assertIn('loudnorm=I=-14:LRA=9:TP=-1.5', source)
-        self.assertIn('music_gain = "0.38" if has_scene_dialogue else "0.55"', source)
-        self.assertIn('ambience_gain = "0.48" if has_scene_dialogue else "0.68"', source)
+        self.assertIn('music_gain = "0.20" if has_scene_dialogue else "0.30"', source)
+        self.assertIn('ambience_gain = "0.24" if has_scene_dialogue else "0.34"', source)
+        self.assertIn("_scene_audio_directives(scene[\"text\"]", source)
         self.assertIn("0.52*exp(-4.2", source)
         self.assertIn("fade = min(0.08", source)
         self.assertIn("scene_fade = min(0.04", source)
@@ -227,7 +243,8 @@ class AudioPipelineTests(unittest.TestCase):
     def test_final_audio_is_rendered_with_audible_normalized_level(self):
         with tempfile.TemporaryDirectory() as folder:
             output = audio.build_audio_track(
-                "ESCENA 1: INT. CAFETERÍA - TARDE. Dos amigos conversan y chocan sus tazas.",
+                "ESCENA 1: INT. CAFETERÍA - TARDE. Dos amigos conversan y chocan sus tazas. "
+                "(Música instrumental original ligera). (Ambiente natural de cafetería).",
                 3.0,
                 folder,
             )
