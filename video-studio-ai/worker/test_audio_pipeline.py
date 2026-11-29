@@ -140,7 +140,7 @@ class AudioPipelineTests(unittest.TestCase):
             "(Sirenas de patrulla circulando por la calle).", 10
         )
         self.assertNotIn("city", ambience)
-        self.assertIn("alarm", [event["name"] for event in events])
+        self.assertIn("siren", [event["name"] for event in events])
         _, directed_ambience, _ = audio._scene_audio_directives(
             "(Ambiente urbano de calle con tráfico distante).", 10
         )
@@ -150,7 +150,7 @@ class AudioPipelineTests(unittest.TestCase):
         _, _, events = audio._scene_audio_directives(
             "(Sirenas de patrulla. Motores acelerando. Neumáticos derrapando en curvas).", 12
         )
-        self.assertEqual([event["name"] for event in events], ["alarm", "engine", "skid"])
+        self.assertEqual([event["name"] for event in events], ["siren", "engine", "skid"])
         positions = [event["local_position_seconds"] for event in events]
         self.assertEqual(positions, sorted(positions))
         self.assertEqual(len(set(positions)), len(positions))
@@ -170,7 +170,7 @@ class AudioPipelineTests(unittest.TestCase):
             "(Neumáticos derrapando en curvas).", 15
         )
         self.assertEqual(action[0], "suspense")
-        self.assertEqual({event["name"] for event in action[2]}, {"alarm", "engine", "skid"})
+        self.assertEqual({event["name"] for event in action[2]}, {"siren", "engine", "skid"})
         quiet = audio._scene_audio_directives("Un bosque tranquilo. (Sin música de fondo). (Pájaros cantando, viento suave).", 15)
         self.assertIsNone(quiet[0])
         self.assertEqual(set(quiet[1]), {"birds", "wind"})
@@ -187,18 +187,25 @@ class AudioPipelineTests(unittest.TestCase):
             music = root / "music.wav"
             ambience = root / "ambience.wav"
             effects = root / "effects.wav"
+            fixture = root / "recorded_fixture.ogg"
+            subprocess.run([
+                "ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=420:duration=3",
+                "-c:a", "libvorbis", str(fixture)
+            ], check=True, capture_output=True)
             audio._write_music("action", 1.5, str(music))
-            audio._write_ambience(
-                ["rain", "race", "night", "zoo", "clinic", "market", "mall",
-                 "restaurant", "cafe", "city", "airport", "kitchen"], 1.5, str(ambience)
-            )
-            audio._write_sfx(
-                ["engine", "footsteps", "door", "impact", "tools", "crowd",
-                 "birds", "animal", "dog", "cat", "horse", "cash_register",
-                 "shopping_cart", "medical_beep", "train", "aircraft", "cooking",
-                 "insects", "fire", "pages", "school_bell", "elevator", "bus",
-                 "construction", "gym", "church_bell"], 1.5, str(effects)
-            )
+            # Keep the render test deterministic and independent of Wikimedia rate limits.
+            with patch.object(audio, "_natural_audio_file", return_value=fixture):
+                audio._write_ambience(
+                    ["rain", "race", "night", "zoo", "clinic", "market", "mall",
+                     "restaurant", "cafe", "city", "airport", "kitchen", "factory"], 1.5, str(ambience)
+                )
+                audio._write_sfx(
+                    ["engine", "plant_motor", "honk", "siren", "pots", "cutlery", "coffee",
+                     "footsteps", "door", "impact", "tools", "crowd", "birds", "animal",
+                     "dog", "cat", "horse", "cash_register", "shopping_cart", "medical_beep",
+                     "train", "aircraft", "cooking", "insects", "fire", "pages", "school_bell",
+                     "elevator", "bus", "construction", "gym", "church_bell"], 1.5, str(effects)
+                )
             for path in (music, ambience, effects):
                 self.assertTrue(path.exists())
                 self.assertGreater(path.stat().st_size, 1000)
