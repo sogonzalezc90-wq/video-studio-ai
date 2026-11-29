@@ -247,11 +247,11 @@ test("short-video engine loads recorded ambience and does not synthesize environ
 
 test("natural sound library exposes real recorded files for expanded scene cues", () => {
   const library = fs.readFileSync("public/natural-audio.js", "utf8");
-  ["rain", "cafe", "engine", "city", "footsteps", "factory",
+  ["rain", "cafe", "engine", "city", "footsteps", "factory", "plant_engine",
    "pots", "cutlery", "car_horn", "coffee", "boiling", "frying", "chopping", "siren", "alarm", "medical"].forEach(asset => {
     assert.ok(library.includes(asset + ": \"/audio/"), asset + " recording should be available");
   });
-  ["plant_motor", "honk", "siren", "ollas", "cubiertos",
+  ["plant_motor", "plant_engine", "honk", "siren", "ollas", "cubiertos",
    "cafetera", "boiling", "frying", "chopping", "monitor_cardiaco", "alarm"].forEach(cue => {
     assert.ok(library.includes(cue + ":"), cue + " should map to a recorded asset");
   });
