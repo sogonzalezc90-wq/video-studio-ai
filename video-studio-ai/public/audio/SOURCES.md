@@ -22,7 +22,7 @@ Los archivos de audio se descargan durante el despliegue desde Wikimedia Commons
 | boiling.ogg | Agua y alimentos hirviendo en una olla | hugh | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Boiling_lentils.ogg |
 | frying.ogg | Alimentos friéndose en aceite | ezwa | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Frying_fries_going_in_and_out_of_oil.ogg |
 | chopping.ogg | Cuchillo picando verduras sobre tabla | hugh | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Chopping_leeks.ogg |
-| siren.ogg | Sirena real de vehículo de emergencia | Konrad Gutkowski / Jonathan Nicolai / Work With Sounds | CC BY 4.0: https://commons.wikimedia.org/wiki/File:WWS_Fireenginesiren.ogg |
+| siren.ogg | Sirena real de patrulla policial | lezer | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:American_police_siren_i.ogg |
 | medical.ogg | Pitidos de monitor cardíaco hospitalario | samfk360 | CC0 1.0: https://commons.wikimedia.org/wiki/File:Heart_Monitor_Beep--freesound.org.oga |
 
 Los audios se utilizan como grabaciones originales, con ajuste de nivel, recorte, repetición en bucle y fundidos para integrarlos a las escenas. Los archivos CC BY y CC BY-SA conservan su atribución y enlace a la licencia. No se generan ambientes sustitutos con ruido blanco, rosa o marrón cuando falta una grabación.
