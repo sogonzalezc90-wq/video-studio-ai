@@ -66,6 +66,7 @@ jobs:
           curl --fail --location --retry 3 --silent --show-error "https://upload.wikimedia.org/wikipedia/commons/7/74/Door_handle_creaking.ogg" -o public/audio/door.ogg
           curl --fail --location --retry 3 --silent --show-error "https://upload.wikimedia.org/wikipedia/commons/2/26/Flowing-water-100019.ogg" -o public/audio/water.ogg
           curl --fail --location --retry 3 --silent --show-error "https://upload.wikimedia.org/wikipedia/commons/4/40/WWS_Conveyorbelt.ogg" -o public/audio/factory.ogg
+          curl --fail --location --retry 3 --silent --show-error "https://upload.wikimedia.org/wikipedia/commons/3/31/WWS_H.C.rstedenginerunning.ogg" -o public/audio/plant_engine.ogg
           curl --fail --location --retry 3 --silent --show-error "https://upload.wikimedia.org/wikipedia/commons/e/e1/Metal_pot_and_lid_percu.ogg" -o public/audio/pots.ogg
           curl --fail --location --retry 3 --silent --show-error "https://upload.wikimedia.org/wikipedia/commons/8/87/Cutlery_on_table.ogg" -o public/audio/cutlery.ogg
           curl --fail --location --retry 3 --silent --show-error "https://upload.wikimedia.org/wikipedia/commons/8/8c/Car_Horn.wav" -o public/audio/car_horn.wav
