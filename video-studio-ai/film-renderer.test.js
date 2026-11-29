@@ -12,14 +12,14 @@ test("registers the browser motion compositor and film renderer without invoking
 
 test("2D film renderer prepares and caches approved Speechify dialogue without changing voice assignments",()=>{
  const source=require("node:fs").readFileSync("public/film-renderer.js","utf8");
- assert.match(source,/async function prepareApprovedDialogue/);
- assert.match(source,/action:"generate_speech_batch"/);
- assert.match(source,/window\\.VSAProductionEngine\\?\\.VOICES/);
- assert.match(source,/character\\?\\.voice/);
- assert.match(source,/manifest\\.speechifyAudio/);
- assert.match(source,/audioCtx\\.decodeAudioData/);
- assert.match(source,/No se sustituirá automáticamente/);
- assert.doesNotMatch(source,/action:"generate_speech"/);
+ assert.ok(source.includes("async function prepareApprovedDialogue"));
+ assert.ok(source.includes('action:"generate_speech_batch"'));
+ assert.ok(source.includes("window.VSAProductionEngine?.VOICES"));
+ assert.ok(source.includes("character?.voice"));
+ assert.ok(source.includes("manifest.speechifyAudio"));
+ assert.ok(source.includes("audioCtx.decodeAudioData"));
+ assert.ok(source.includes("No se sustituirá automáticamente"));
+ assert.ok(!source.includes('action:"generate_speech"'));
 });
 test("long-film renderer only adds a score when a shot explicitly requests music",()=>{
  const source=require("node:fs").readFileSync("public/film-renderer.js","utf8");
