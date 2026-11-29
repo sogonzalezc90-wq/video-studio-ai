@@ -168,8 +168,49 @@ test("recognizes screenplay dialogue with em dash and narrated quotation forms",
   assert.equal(result.scenes[0].dialogues[1].character, "Kashymoto");
 });
 
+test("recognizes factory, home, office and transport scene locations", () => {
+  const examples = [
+    ["PLANTA INDUSTRIAL", "La fábrica opera con una línea de producción.", "factory"],
+    ["CASA FAMILIAR", "Dos hermanos conversan en la sala de estar de su casa.", "home"],
+    ["OFICINA", "Los empleados se reúnen en la sala de juntas de la oficina.", "office"],
+    ["AEROPUERTO", "Los pasajeros esperan en la terminal aérea.", "airport"],
+    ["ESTACIÓN", "El tren llega al andén de la estación.", "station"]
+  ];
+  examples.forEach(([title, description, expected], index) => {
+    const result = engine.analyze([
+      `ESCENA ${index + 1} — ${title}`,
+      `TOMA ${index + 1}.1 — Entorno`,
+      description
+    ].join("\\n"));
+    assert.ok(result.scenes[0].types.includes(expected), expected + " location should be recognized");
+  });
+});
+
+test("routes new explicit industrial, street, kitchen and hospital effects", () => {
+  const result = engine.analyze([
+    "ESCENA 1 — PLANTA INDUSTRIAL",
+    "TOMA 1.1 — Producción",
+    "La planta trabaja. (Ambiente de fábrica). (Motores de plantas de producción y banda transportadora).",
+    "ESCENA 2 — CALLE",
+    "TOMA 2.1 — Tráfico",
+    "Los coches pasan. (Claxon de coche). (Sirenas de patrulla).",
+    "ESCENA 3 — CAFETERÍA",
+    "TOMA 3.1 — Cocina",
+    "El barista prepara café. (Ambiente de cocina). (Cafetera, ollas y cucharas, cubiertos).",
+    "ESCENA 4 — HOSPITAL",
+    "TOMA 4.1 — Monitor",
+    "La paciente descansa. (Monitor cardíaco emitiendo pitidos)."
+  ].join("\\n"));
+  const cues = result.scenes.flatMap(scene =>
+    engine.buildProductionPlan({ scenes: [scene], globalInstructions: "" }, 15, 15).segments[0].audioCues
+  );
+  ["factory", "plant_motor", "honk", "siren", "kitchen", "coffee", "pots", "cutlery", "medical"].forEach(cue => {
+    assert.ok(cues.includes(cue), cue + " should be generated from explicit parenthesized directions");
+  });
+});
+
 test("exposes the current audio engine version", () => {
-  assert.equal(engine.audioVersion, "20261128-contextual-audio5");
+  assert.equal(engine.audioVersion, "20261129-contextual-audio6");
 });
 
 test("short-video engine loads recorded ambience and does not synthesize environmental noise", () => {
