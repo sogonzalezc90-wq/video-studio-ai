@@ -181,7 +181,7 @@ test("recognizes factory, home, office and transport scene locations", () => {
       `ESCENA ${index + 1} — ${title}`,
       `TOMA ${index + 1}.1 — Entorno`,
       description
-    ].join("\\n"));
+    ].join("\n"));
     assert.ok(result.scenes[0].types.includes(expected), expected + " location should be recognized");
   });
 });
@@ -200,7 +200,7 @@ test("routes new explicit industrial, street, kitchen and hospital effects", () 
     "ESCENA 4 — HOSPITAL",
     "TOMA 4.1 — Monitor",
     "La paciente descansa. (Monitor cardíaco emitiendo pitidos)."
-  ].join("\\n"));
+  ].join("\n"));
   const cues = result.scenes.flatMap(scene =>
     engine.buildProductionPlan({ scenes: [scene], globalInstructions: "" }, 15, 15).segments[0].audioCues
   );
@@ -220,16 +220,19 @@ test("short-video engine loads recorded ambience and does not synthesize environ
   assert.match(source, /await window\.VSANaturalAudio\.load/);
   assert.match(source, /natural\.play\(master,cue,when,len,scene\.dialogues\?\.length \? \.55 : \.72\)/);
   assert.match(source, /compressor\.threshold\.value=-12/);
-  assert.match(source, /audioVersion:"20261128-contextual-audio5"/);
+  assert.match(source, /audioVersion:"20261129-contextual-audio6"/);
   assert.doesNotMatch(source, /if\(s\.types\.includes\("rain"\)\)noise/);
 });
 
-test("natural sound library exposes real recorded files for core scene cues", () => {
+test("natural sound library exposes real recorded files for expanded scene cues", () => {
   const library = fs.readFileSync("public/natural-audio.js", "utf8");
-  assert.match(library, /rain: "\/audio\/rain\.ogg\?v=20261127-natural2"/);
-  assert.match(library, /cafe: "\/audio\/cafe\.ogg\?v=20261127-natural2"/);
-  assert.match(library, /engine: "\/audio\/engine\.ogg\?v=20261127-natural2"/);
-  assert.match(library, /city: "\/audio\/city\.ogg\?v=20261127-natural2"/);
-  assert.match(library, /footsteps: "\/audio\/footsteps\.ogg\?v=20261127-natural2"/);
+  ["rain", "cafe", "engine", "city", "footsteps", "factory", "kitchen",
+   "pots", "cutlery", "car_horn", "coffee", "siren", "medical"].forEach(asset => {
+    assert.ok(library.includes(asset + ": \"/audio/"), asset + " recording should be available");
+  });
+  ["plant_motor", "honk", "siren_patrulla", "ollas", "cubiertos",
+   "cafetera", "monitor_cardiaco"].forEach(cue => {
+    assert.ok(library.includes(cue + ":"), cue + " should map to a recorded asset");
+  });
   assert.match(library, /decodeAudioData/);
 });
