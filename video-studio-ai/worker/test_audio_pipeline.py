@@ -364,6 +364,33 @@ class AudioPipelineTests(unittest.TestCase):
                 self.assertIn(name, effects)
 
 
+    def test_expanded_factory_kitchen_traffic_and_hospital_sound_cues(self):
+        mood, ambience, events = audio._scene_audio_directives(
+            "La escena muestra una planta industrial y luego una cafetería. "
+            "(Ambiente de planta industrial con banda transportadora y motores industriales). "
+            "(Claxon de coche y sirenas de patrulla). "
+            "(Ollas y cucharas golpeando, cubiertos sobre la mesa). "
+            "(Ambiente de cocina con cafetera).",
+            18,
+        )
+        names = [event["name"] for event in events]
+        self.assertIn("factory", ambience)
+        self.assertIn("kitchen", ambience)
+        for expected in ("plant_motor", "honk", "siren", "pots", "cutlery"):
+            self.assertIn(expected, names)
+        self.assertNotIn("engine", names, "Industrial motors must not be misclassified as car engines")
+        self.assertNotIn("alarm", names, "Patrol sirens must not duplicate as generic alarms")
+        self.assertEqual(mood, None)
+
+    def test_new_real_audio_assets_have_explicit_reuse_credits(self):
+        self.assertEqual(audio.AMBIENCE_ASSETS["factory"], ("factory",))
+        self.assertEqual(audio.AMBIENCE_ASSETS["kitchen"], ("kitchen",))
+        for name in ("factory", "kitchen", "pots", "cutlery", "car_horn"):
+            self.assertIn(name, audio.NATURAL_AUDIO_SOURCES)
+            self.assertIn(name, audio.NATURAL_AUDIO_CREDITS)
+            self.assertTrue(audio.NATURAL_AUDIO_CREDITS[name]["source"].startswith("https://commons.wikimedia.org/"))
+            self.assertTrue(audio.NATURAL_AUDIO_CREDITS[name]["license"])
+
     def test_production_audio_ignores_unparenthesized_story_actions(self):
         music, ambience, events = audio._scene_audio_directives(
             "El automóvil acelera, derrapa y la patrulla se aproxima con sirenas.", 5
