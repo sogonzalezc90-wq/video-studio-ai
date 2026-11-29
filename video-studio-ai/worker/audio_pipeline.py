@@ -39,11 +39,23 @@ NATURAL_AUDIO_SOURCES = {
     "workshop": "https://upload.wikimedia.org/wikipedia/commons/d/d2/Mowing_and_sawing_etc.ogg",
     "door": "https://upload.wikimedia.org/wikipedia/commons/7/74/Door_handle_creaking.ogg",
     "water": "https://upload.wikimedia.org/wikipedia/commons/2/26/Flowing-water-100019.ogg",
+    "factory": "https://upload.wikimedia.org/wikipedia/commons/4/40/WWS_Conveyorbelt.ogg",
+    "kitchen": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Kitchen_sounds_recorded_while_cooking.ogg",
+    "pots": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Metal_pot_and_lid_percu.ogg",
+    "cutlery": "https://upload.wikimedia.org/wikipedia/commons/8/87/Cutlery_on_table.ogg",
+    "car_horn": "https://upload.wikimedia.org/wikipedia/commons/8/8c/Car_Horn.wav",
 }
 NATURAL_AUDIO_FILES = {name: name + ".ogg" for name in NATURAL_AUDIO_SOURCES}
-NATURAL_AUDIO_BASE_URL = os.environ.get(
-    "VSA_NATURAL_AUDIO_BASE_URL", "https://video-studio-ai.pages.dev/audio"
-)
+NATURAL_AUDIO_FILES["car_horn"] = "car_horn.wav"
+NATURAL_AUDIO_CREDITS = {
+    "factory": {"title": "WWS Conveyorbelt", "author": "Konrad Gutkowski / Work With Sounds", "license": "CC BY 4.0", "source": "https://commons.wikimedia.org/wiki/File:WWS_Conveyorbelt.ogg"},
+    "kitchen": {"title": "Kitchen sounds recorded while cooking", "author": "Akum20", "license": "CC BY-SA 4.0", "source": "https://commons.wikimedia.org/wiki/File:Kitchen_sounds_recorded_while_cooking.ogg"},
+    "pots": {"title": "Metal pot and lid percu", "author": "stilgar", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Metal_pot_and_lid_percu.ogg"},
+    "cutlery": {"title": "Cutlery on table", "author": "thore", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Cutlery_on_table.ogg"},
+    "car_horn": {"title": "Car Horn", "author": "15HPanska_Ruttner_Jan", "license": "CC0 1.0", "source": "https://commons.wikimedia.org/wiki/File:Car_Horn.wav"},
+}
+NATURAL_AUDIO_BASE_URL = os.environ.get("VSA_NATURAL_AUDIO_BASE_URL", "https://video-studio-ai.pages.dev/audio")
+USED_AUDIO_ASSETS = set()
 AMBIENCE_ASSETS = {
     "rain": ("rain",), "wind": ("forest",), "forest": ("forest", "birds"),
     "footsteps": ("footsteps",),
@@ -54,7 +66,10 @@ AMBIENCE_ASSETS = {
     "crowd": ("cafe",), "zoo": ("forest", "birds"), "park": ("forest", "birds"),
     "farm": ("forest", "birds"),
     "construction": ("workshop",), "workshop": ("workshop",),
-    "river": ("water",), "water": ("water",),
+    "factory": ("factory",), "plant": ("factory",), "industrial": ("factory",),
+    "kitchen": ("kitchen",), "river": ("water",), "water": ("water",),
+    "factory": ("factory",), "plant": ("factory",), "industrial": ("factory",),
+    "kitchen": ("kitchen",), "home_kitchen": ("kitchen",),
 }
 
 def _natural_audio_file(name):
@@ -64,19 +79,36 @@ def _natural_audio_file(name):
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / (name + ".ogg")
     if not target.exists() or target.stat().st_size < 2048:
-        try:
-            source_url = NATURAL_AUDIO_BASE_URL.rstrip("/") + "/" + NATURAL_AUDIO_FILES[name]
-            request = urllib.request.Request(
-                source_url,
-                headers={"User-Agent": "Mozilla/5.0 (compatible; VIDEO-STUDIO-AI/1.0)", "Accept": "audio/ogg,*/*"},
-            )
-            with urllib.request.urlopen(request, timeout=60) as response:
-                target.write_bytes(response.read())
-        except Exception as exc:
-            target.unlink(missing_ok=True)
-            raise RuntimeError("No se pudo descargar el ambiente natural " + name + ". No se sustituirá por ruido sintético.") from exc
+        urls = []
+        if NATURAL_AUDIO_BASE_URL:
+            urls.append(NATURAL_AUDIO_BASE_URL.rstrip("/") + "/" + NATURAL_AUDIO_FILES[name])
+        if name in NATURAL_AUDIO_SOURCES and NATURAL_AUDIO_SOURCES[name] not in urls:
+            urls.append(NATURAL_AUDIO_SOURCES[name])
+        last_error = None
+        for source_url in urls:
+            try:
+                request = urllib.request.Request(
+                    source_url,
+                    headers={"User-Agent": "Mozilla/5.0 (compatible; VIDEO-STUDIO-AI/1.0)", "Accept": "audio/ogg,audio/wav,application/octet-stream,*/*"},
+                )
+                with urllib.request.urlopen(request, timeout=90) as response:
+                    data = response.read()
+                    content_type = response.headers.get_content_type().lower()
+                if content_type in ("text/html", "application/json") or data[:64].lstrip().lower().startswith((b"<!doctype html", b"<html")):
+                    raise ValueError("El servidor devolvió una página web, no un archivo de audio.")
+                if len(data) < 2048:
+                    raise ValueError("El archivo de audio descargado está incompleto.")
+                target.write_bytes(data)
+                last_error = None
+                break
+            except Exception as exc:
+                last_error = exc
+                target.unlink(missing_ok=True)
+        if last_error is not None:
+            raise RuntimeError("No se pudo descargar el audio natural " + name + ". No se sustituirá por ruido sintético.") from last_error
     if target.stat().st_size < 2048:
         raise RuntimeError("La grabación natural " + name + " está incompleta.")
+    USED_AUDIO_ASSETS.add(name)
     return target
 
 SCENE_HEADING = re.compile(
@@ -159,7 +191,10 @@ def _split_scenes(prompt, duration):
     return result
 
 AUDIO_CUE_PATTERNS = {
-    "engine": ("motor", "motores", "encendido", "encender", "acelerando", "aceleración", "aceleracion", "revoluciones", "cambios de velocidad"),
+    "engine": ("motor", "motores", "motor de coche", "motor de automóvil", "motor de automovil", "encendido", "encender", "acelerando", "aceleración", "aceleracion", "revoluciones", "cambios de velocidad"),
+    "plant_motor": ("motor industrial", "motores industriales", "motor de planta", "motores de planta", "maquinaria industrial", "banda transportadora", "línea de producción", "linea de produccion"),
+    "honk": ("claxon", "cláxon", "bocina", "bocina de coche", "bocina de automóvil", "bocina de automovil"),
+    "siren": ("sirenas de patrulla", "sirena de patrulla", "sirenas de ambulancia", "sirena de ambulancia"),
     "skid": ("neumáticos derrapando", "neumaticos derrapando", "llantas derrapando", "derrape", "derrapando"),
     "footsteps": ("pasos", "pisadas", "caminando", "corriendo"),
     "door": ("puerta", "portazo"),
@@ -179,6 +214,9 @@ AUDIO_CUE_PATTERNS = {
     "cat": ("maullido", "gato maullando"),
     "horse": ("relincho", "caballo galopando", "galope"),
     "cups": ("cubiertos", "platos", "tazas", "vasos chocando"),
+    "pots": ("ollas", "olla", "cacerola", "tapa de olla", "golpes de olla", "ollas y cucharas"),
+    "cutlery": ("cucharas", "cuchara", "cubiertos", "tenedores", "cuchillo", "platos y cubiertos"),
+    "coffee": ("cafetera", "máquina de café", "maquina de cafe", "espresso", "molino de café", "molino de cafe"),
     "laughter": ("risas", "carcajadas"),
     "cash_register": ("caja registradora", "cobro"),
     "shopping_cart": ("carrito de compras",),
@@ -224,6 +262,12 @@ def _scene_audio_directives(block, scene_duration):
         "ambiente discreto de recepción de hotel": "hotel", "ambiente de hotel": "hotel",
         "ambiente de autobús": "bus", "ambiente de autobus": "bus",
         "ambiente de obra": "construction",
+        "ambiente de fábrica": "factory", "ambiente de fabrica": "factory",
+        "ambiente de planta industrial": "factory", "ambiente de planta de producción": "factory",
+        "ambiente de planta de produccion": "factory", "ambiente de línea de producción": "factory",
+        "ambiente de linea de produccion": "factory",
+        "ambiente de cocina": "kitchen", "ambiente de casa": "kitchen",
+        "ambiente doméstico": "kitchen", "ambiente domestico": "kitchen",
     }
     for directive_index, directive in enumerate(directives):
         low = directive.lower()
@@ -531,6 +575,11 @@ def _write_sfx(names, duration, target):
     inputs, labels = [], []
     recorded_effects = {
         "engine": ("engine", True, 0.58),
+        "plant_motor": ("factory", True, 0.52),
+        "honk": ("car_horn", False, 0.82),
+        "pots": ("pots", False, 0.78),
+        "cutlery": ("cutlery", False, 0.78),
+        "cooking": ("kitchen", True, 0.42),
         "footsteps": ("footsteps", True, 0.72),
         "door": ("door", False, 0.72),
         "tools": ("workshop", True, 0.48),
@@ -739,6 +788,7 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
             if abs(cursor - duration) > 0.10:
                 raise ValueError("Las indicaciones de audio no cubren la duración completa de la película.")
             scenes = timeline
+    USED_AUDIO_ASSETS.clear()
     for scene in scenes:
         scene["sfx_events"] = []
         music_mood, explicit_ambience, explicit_events = _scene_audio_directives(scene["text"], scene["duration"])
@@ -924,5 +974,9 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
         raise RuntimeError(f"Audio duration mismatch: expected {duration:.2f}s, got {actual:.2f}s")
     (work_dir / "audio_scene_manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    credits = [NATURAL_AUDIO_CREDITS[name] for name in sorted(USED_AUDIO_ASSETS) if name in NATURAL_AUDIO_CREDITS]
+    (work_dir / "audio_asset_credits.json").write_text(
+        json.dumps(credits, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     return output
