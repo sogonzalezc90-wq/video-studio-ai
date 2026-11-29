@@ -23,6 +23,7 @@ Los archivos de audio se descargan durante el despliegue desde Wikimedia Commons
 | frying.ogg | Alimentos friéndose en aceite | ezwa | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Frying_fries_going_in_and_out_of_oil.ogg |
 | chopping.ogg | Cuchillo picando verduras sobre tabla | hugh | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Chopping_leeks.ogg |
 | siren.ogg | Sirena real de patrulla policial | lezer | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:American_police_siren_i.ogg |
+| alarm.ogg | Alarma electrónica de pitidos | stephan | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Alarm_or_siren.ogg |
 | medical.ogg | Pitidos de monitor cardíaco hospitalario | samfk360 | CC0 1.0: https://commons.wikimedia.org/wiki/File:Heart_Monitor_Beep--freesound.org.oga |
 
 Los audios se utilizan como grabaciones originales, con ajuste de nivel, recorte, repetición en bucle y fundidos para integrarlos a las escenas. Los archivos CC BY conservan su atribución y enlace a la licencia; los demás son CC0 o de dominio público. No se agregaron nuevas fuentes CC BY-SA. No se generan ambientes sustitutos con ruido blanco, rosa o marrón cuando falta una grabación.
