@@ -47,7 +47,8 @@
     cafetera:["coffee"], maquina_de_cafe:["coffee"], espresso:["coffee"], coffee:["coffee"],
     claxon:["car_horn"], cláxon:["car_horn"], bocina:["car_horn"], honk:["car_horn"],
     sirena_patrulla:["siren"], sirenas_patrulla:["siren"], sirena_ambulancia:["siren"], siren:["siren"],
-    monitor_cardiaco:["medical"], equipo_medico:["medical"], medical:["medical"]
+    monitor_cardiaco:["medical"], equipo_medico:["medical"], medical:["medical"],
+    sirena:["siren"], alarm:["siren"]
   };
   const ONE_SHOT = new Set(["door", "car_horn", "pots", "cutlery", "coffee", "siren"]);
   const decoded = new WeakMap();
