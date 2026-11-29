@@ -545,12 +545,30 @@ def make_video(job, job_dir):
         voice_choice=str(payload.get("voice") or "none")
     )
     muxed = job_dir / "VIDEO_STUDIO_AI_with_audio.mp4"
-    subprocess.run([
+    mux_command = [
         "ffmpeg","-y","-i",str(output),"-i",str(audio_path),
         "-map","0:v:0","-map","1:a:0","-c:v","copy",
         "-c:a","aac","-b:a","256k","-ar","48000",
-        "-t",str(duration),"-movflags","+faststart",str(muxed)
-    ],check=True,capture_output=True,text=True)
+    ]
+    # Preserve required attribution with the delivered MP4, not only in a worker-side file.
+    credits_path = job_dir / "audio_asset_credits.json"
+    if credits_path.exists():
+        try:
+            credits = json.loads(credits_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            credits = []
+        if isinstance(credits, list) and credits:
+            entries = [
+                f"{item.get('title', 'Audio')}, {item.get('author', 'Unknown author')}, "
+                f"{item.get('license', 'License information')}, {item.get('source', '')}"
+                for item in credits if isinstance(item, dict)
+            ]
+            if entries:
+                credit_comment = "Audio asset credits: " + " | ".join(entries)
+                credit_comment += " | Audio was trimmed/looped and mixed for scene timing."
+                mux_command.extend(["-metadata", "comment=" + credit_comment])
+    mux_command.extend(["-t",str(duration),"-movflags","+faststart",str(muxed)])
+    subprocess.run(mux_command,check=True,capture_output=True,text=True)
     final_probe = subprocess.run([
         "ffprobe","-v","error","-show_entries",
         "format=duration:stream=codec_type,codec_name,width,height,sample_rate,channels",
