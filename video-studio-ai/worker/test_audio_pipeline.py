@@ -398,6 +398,7 @@ class AudioPipelineTests(unittest.TestCase):
             self.assertIn(name, audio.NATURAL_AUDIO_CREDITS)
             self.assertTrue(audio.NATURAL_AUDIO_CREDITS[name]["source"].startswith("https://commons.wikimedia.org/"))
             self.assertTrue(audio.NATURAL_AUDIO_CREDITS[name]["license"])
+            self.assertNotEqual(audio.NATURAL_AUDIO_CREDITS[name]["license"], "CC BY-SA 4.0")
 
     def test_production_audio_ignores_unparenthesized_story_actions(self):
         music, ambience, events = audio._scene_audio_directives(
