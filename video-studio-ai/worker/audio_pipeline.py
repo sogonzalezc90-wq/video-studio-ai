@@ -48,6 +48,7 @@ NATURAL_AUDIO_SOURCES = {
     "frying": "https://upload.wikimedia.org/wikipedia/commons/4/4e/Frying_fries_going_in_and_out_of_oil.ogg",
     "chopping": "https://upload.wikimedia.org/wikipedia/commons/4/4f/Chopping_leeks.ogg",
     "siren": "https://upload.wikimedia.org/wikipedia/commons/a/ae/American_police_siren_i.ogg",
+    "alarm": "https://upload.wikimedia.org/wikipedia/commons/8/81/Alarm_or_siren.ogg",
     "medical": "https://upload.wikimedia.org/wikipedia/commons/8/81/Heart_Monitor_Beep--freesound.org.oga",
 }
 NATURAL_AUDIO_FILES = {name: name + ".ogg" for name in NATURAL_AUDIO_SOURCES}
@@ -64,6 +65,7 @@ NATURAL_AUDIO_CREDITS = {
     "frying": {"title": "Frying fries going in and out of oil", "author": "ezwa", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Frying_fries_going_in_and_out_of_oil.ogg"},
     "chopping": {"title": "Chopping leeks", "author": "hugh", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Chopping_leeks.ogg"},
     "siren": {"title": "American police siren in Washington DC", "author": "lezer", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:American_police_siren_i.ogg"},
+    "alarm": {"title": "Alarm or siren", "author": "stephan", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Alarm_or_siren.ogg"},
     "medical": {"title": "Heart Monitor Beep", "author": "samfk360", "license": "CC0 1.0", "source": "https://commons.wikimedia.org/wiki/File:Heart_Monitor_Beep--freesound.org.oga"},
 }
 NATURAL_AUDIO_BASE_URL = os.environ.get("VSA_NATURAL_AUDIO_BASE_URL", "https://video-studio-ai.pages.dev/audio")
@@ -602,6 +604,7 @@ def _write_sfx(names, duration, target):
         "frying": ("frying", False, 0.72),
         "chopping": ("chopping", False, 0.72),
         "siren": ("siren", False, 0.78),
+        "alarm": ("alarm", False, 0.68),
         "medical_beep": ("medical", True, 0.62),
         "footsteps": ("footsteps", True, 0.72),
         "door": ("door", False, 0.72),
