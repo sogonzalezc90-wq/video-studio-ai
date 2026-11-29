@@ -548,6 +548,20 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
         scenes[scene_index]["sfx_events"].append({
             "name": name, "local_position_seconds": local_time, "duration_seconds": event_length
         })
+    # Convert parenthesized scene effects into short, localized events instead of
+    # looping every impact, horn, utensil or alarm continuously for the whole scene.
+    for scene in scenes:
+        scheduled = {event["name"] for event in scene["sfx_events"]}
+        for name in scene["effects"]:
+            if name in scheduled:
+                continue
+            event_length = min(2.2, max(0.35, scene["duration"] * 0.22))
+            local_time = min(max(0.0, scene["duration"] - event_length), scene["duration"] * 0.30)
+            scene["sfx_events"].append({
+                "name": name,
+                "local_position_seconds": local_time,
+                "duration_seconds": event_length,
+            })
     for item in script_lines[:40]:
         if not isinstance(item, dict):
             continue
