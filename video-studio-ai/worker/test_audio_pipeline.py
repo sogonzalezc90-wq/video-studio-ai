@@ -379,7 +379,8 @@ class AudioPipelineTests(unittest.TestCase):
             "(Ambiente de planta industrial con banda transportadora y motores de plantas de producción). "
             "(Claxon de coche y sirenas de patrulla). "
             "(Ollas y cucharas golpeando, cubiertos sobre la mesa). "
-            "(Ambiente de cocina con cafetera).",
+            "(Cafetera, ollas y cucharas, cubiertos, agua hirviendo, "
+            "friendo alimentos en una sartén y picar verduras).",
             18,
         )
         names = [event["name"] for event in events]
