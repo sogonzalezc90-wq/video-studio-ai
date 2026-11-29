@@ -34,7 +34,7 @@ NATURAL_AUDIO_SOURCES = {
     "birds": "https://upload.wikimedia.org/wikipedia/commons/3/38/Birds_forest.ogg",
     "footsteps": "https://upload.wikimedia.org/wikipedia/commons/1/10/Forest_track.ogg",
     "cafe": "https://upload.wikimedia.org/wikipedia/commons/5/54/Cafe_ambiance.ogg",
-    "city": "https://upload.wikimedia.org/wikipedia/commons/8/88/Sonido_del_centro_de_la_ciudad_a_las_8_de_la_ma%C3%B1ana.ogg",
+    "city": "https://upload.wikimedia.org/wikipedia/commons/5/5d/Sunday_in_the_city_street_noise1.ogg",
     "engine": "https://upload.wikimedia.org/wikipedia/commons/9/98/Maserati_GranTurismo_S_Exhaust.ogg",
     "workshop": "https://upload.wikimedia.org/wikipedia/commons/d/d2/Mowing_and_sawing_etc.ogg",
     "door": "https://upload.wikimedia.org/wikipedia/commons/7/74/Door_handle_creaking.ogg",
