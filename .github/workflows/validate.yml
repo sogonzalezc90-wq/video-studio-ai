@@ -25,6 +25,7 @@ jobs:
         run: |
           node --check video-studio-ai/public/app.js
           node --check video-studio-ai/public/scene-engine.js
+          node --check video-studio-ai/public/natural-audio.js
           node --check video-studio-ai/public/production-engine.js
           node --check video-studio-ai/public/motion-engine.js
           node --check video-studio-ai/public/film-renderer.js
