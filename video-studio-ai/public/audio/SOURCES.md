@@ -14,5 +14,11 @@ Los archivos de audio se descargan durante el despliegue desde Wikimedia Commons
 | workshop.ogg | Herramientas, motor y trabajos de construcción | ezwa | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Mowing_and_sawing_etc.ogg |
 | door.ogg | Apertura de puerta con manija | stephan | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Door_handle_creaking.ogg |
 | water.ogg | Agua corriente | Fg2 | Dominio público: https://commons.wikimedia.org/wiki/File:Flowing-water-100019.ogg |
+| factory.ogg | Banda transportadora y motor eléctrico industrial | Konrad Gutkowski / Work With Sounds | CC BY 4.0: https://commons.wikimedia.org/wiki/File:WWS_Conveyorbelt.ogg |
+| kitchen.ogg | Ambiente real de cocina mientras se preparan alimentos | Akum20 | CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Kitchen_sounds_recorded_while_cooking.ogg |
+| pots.ogg | Golpes y percusión de olla y tapa metálicas | stilgar | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Metal_pot_and_lid_percu.ogg |
+| cutlery.ogg | Cubiertos colocándose sobre una mesa | thore | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Cutlery_on_table.ogg |
+| car_horn.wav | Claxon real de automóvil | 15HPanska_Ruttner_Jan | CC0 1.0: https://commons.wikimedia.org/wiki/File:Car_Horn.wav |
+| coffee.ogg | Máquina de café preparando una taza | Mathieu Kappler | CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Coffee_machine_making_long_coffee.ogg |
 
 Los audios se utilizan como grabaciones originales, con ajuste de nivel, recorte, repetición en bucle y fundidos para integrarlos a las escenas. Los archivos CC BY y CC BY-SA conservan su atribución y enlace a la licencia. No se generan ambientes sustitutos con ruido blanco, rosa o marrón cuando falta una grabación.
