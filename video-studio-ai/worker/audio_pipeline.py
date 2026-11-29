@@ -40,11 +40,13 @@ NATURAL_AUDIO_SOURCES = {
     "door": "https://upload.wikimedia.org/wikipedia/commons/7/74/Door_handle_creaking.ogg",
     "water": "https://upload.wikimedia.org/wikipedia/commons/2/26/Flowing-water-100019.ogg",
     "factory": "https://upload.wikimedia.org/wikipedia/commons/4/40/WWS_Conveyorbelt.ogg",
-    "kitchen": "https://upload.wikimedia.org/wikipedia/commons/b/b6/Kitchen_sounds_recorded_while_cooking.ogg",
     "pots": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Metal_pot_and_lid_percu.ogg",
     "cutlery": "https://upload.wikimedia.org/wikipedia/commons/8/87/Cutlery_on_table.ogg",
     "car_horn": "https://upload.wikimedia.org/wikipedia/commons/8/8c/Car_Horn.wav",
-    "coffee": "https://upload.wikimedia.org/wikipedia/commons/5/56/Coffee_machine_making_long_coffee.ogg",
+    "coffee": "https://upload.wikimedia.org/wikipedia/commons/d/d7/Espresso_machine.ogg",
+    "boiling": "https://upload.wikimedia.org/wikipedia/commons/9/9c/Boiling_lentils.ogg",
+    "frying": "https://upload.wikimedia.org/wikipedia/commons/4/4e/Frying_fries_going_in_and_out_of_oil.ogg",
+    "chopping": "https://upload.wikimedia.org/wikipedia/commons/4/4f/Chopping_leeks.ogg",
     "siren": "https://upload.wikimedia.org/wikipedia/commons/4/47/WWS_Fireenginesiren.ogg",
     "medical": "https://upload.wikimedia.org/wikipedia/commons/8/81/Heart_Monitor_Beep--freesound.org.oga",
 }
@@ -52,11 +54,13 @@ NATURAL_AUDIO_FILES = {name: name + ".ogg" for name in NATURAL_AUDIO_SOURCES}
 NATURAL_AUDIO_FILES["car_horn"] = "car_horn.wav"
 NATURAL_AUDIO_CREDITS = {
     "factory": {"title": "WWS Conveyorbelt", "author": "Konrad Gutkowski / Work With Sounds", "license": "CC BY 4.0", "source": "https://commons.wikimedia.org/wiki/File:WWS_Conveyorbelt.ogg"},
-    "kitchen": {"title": "Kitchen sounds recorded while cooking", "author": "Akum20", "license": "CC BY-SA 4.0", "source": "https://commons.wikimedia.org/wiki/File:Kitchen_sounds_recorded_while_cooking.ogg"},
     "pots": {"title": "Metal pot and lid percu", "author": "stilgar", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Metal_pot_and_lid_percu.ogg"},
     "cutlery": {"title": "Cutlery on table", "author": "thore", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Cutlery_on_table.ogg"},
     "car_horn": {"title": "Car Horn", "author": "15HPanska_Ruttner_Jan", "license": "CC0 1.0", "source": "https://commons.wikimedia.org/wiki/File:Car_Horn.wav"},
-    "coffee": {"title": "Coffee machine making long coffee", "author": "Mathieu Kappler", "license": "CC BY-SA 4.0", "source": "https://commons.wikimedia.org/wiki/File:Coffee_machine_making_long_coffee.ogg"},
+    "coffee": {"title": "Espresso machine", "author": "hugh", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Espresso_machine.ogg"},
+    "boiling": {"title": "Boiling lentils", "author": "hugh", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Boiling_lentils.ogg"},
+    "frying": {"title": "Frying fries going in and out of oil", "author": "ezwa", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Frying_fries_going_in_and_out_of_oil.ogg"},
+    "chopping": {"title": "Chopping leeks", "author": "hugh", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Chopping_leeks.ogg"},
     "siren": {"title": "WWS Fireenginesiren", "author": "Konrad Gutkowski / Jonathan Nicolai / Work With Sounds", "license": "CC BY 4.0", "source": "https://commons.wikimedia.org/wiki/File:WWS_Fireenginesiren.ogg"},
     "medical": {"title": "Heart Monitor Beep", "author": "samfk360", "license": "CC0 1.0", "source": "https://commons.wikimedia.org/wiki/File:Heart_Monitor_Beep--freesound.org.oga"},
 }
@@ -73,7 +77,6 @@ AMBIENCE_ASSETS = {
     "farm": ("forest", "birds"),
     "construction": ("workshop",), "workshop": ("workshop",),
     "factory": ("factory",), "plant": ("factory",), "industrial": ("factory",),
-    "kitchen": ("kitchen",), "home_kitchen": ("kitchen",),
     "river": ("water",), "water": ("water",),
 }
 
@@ -222,13 +225,16 @@ AUDIO_CUE_PATTERNS = {
     "pots": ("ollas", "olla", "cacerola", "tapa de olla", "golpes de olla", "ollas y cucharas"),
     "cutlery": ("cucharas", "cuchara", "cubiertos", "tenedores", "cuchillo", "platos y cubiertos"),
     "coffee": ("cafetera", "máquina de café", "maquina de cafe", "espresso", "molino de café", "molino de cafe"),
+    "boiling": ("agua hirviendo", "hervir agua", "agua en ebullición", "agua en ebullicion", "hervir"),
+    "frying": ("freír", "freir", "friendo", "sartén", "sarten", "aceite hirviendo", "freidora"),
+    "chopping": ("picar verduras", "cortar verduras", "cortar cebolla", "picar cebolla", "cuchillo cortando", "tabla de cortar"),
     "laughter": ("risas", "carcajadas"),
     "cash_register": ("caja registradora", "cobro"),
     "shopping_cart": ("carrito de compras",),
     "medical_beep": ("monitor cardíaco", "monitor cardiaco", "pitidos médicos"),
     "train": ("tren pasando", "tren frenando", "metro"),
     "aircraft": ("avión", "helicóptero", "helicoptero"),
-    "cooking": ("freír", "freir", "friendo", "cocinando", "hervir", "sartén", "sarten"),
+    "cooking": ("cocinando", "preparando alimentos", "preparando la comida"),
     "insects": ("grillos", "cigarras", "insectos"),
     "fire": ("fuego crepitando", "fogata", "llamas"),
     "pages": ("pasar páginas", "pasar paginas", "hojas"),
@@ -271,7 +277,6 @@ def _scene_audio_directives(block, scene_duration):
         "ambiente de planta industrial": "factory", "ambiente de planta de producción": "factory",
         "ambiente de planta de produccion": "factory", "ambiente de línea de producción": "factory",
         "ambiente de linea de produccion": "factory",
-        "ambiente de cocina": "kitchen",
     }
     for directive_index, directive in enumerate(directives):
         low = directive.lower()
@@ -592,6 +597,9 @@ def _write_sfx(names, duration, target):
         "cutlery": ("cutlery", False, 0.78),
         "cooking": ("kitchen", True, 0.42),
         "coffee": ("coffee", False, 0.78),
+        "boiling": ("boiling", False, 0.72),
+        "frying": ("frying", False, 0.72),
+        "chopping": ("chopping", False, 0.72),
         "siren": ("siren", False, 0.78),
         "medical_beep": ("medical", True, 0.62),
         "footsteps": ("footsteps", True, 0.72),
