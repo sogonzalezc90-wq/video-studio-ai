@@ -115,7 +115,7 @@ class AudioPipelineTests(unittest.TestCase):
             effects = root / "effects.wav"
             audio._write_music("action", 1.5, str(music))
             audio._write_ambience(["rain", "race", "night"], 1.5, str(ambience))
-            audio._write_sfx(["engine", "footsteps", "door", "impact", "tools", "crowd"], 1.5, str(effects))
+            audio._write_sfx(["engine", "plant_motor", "honk", "siren", "footsteps", "door", "impact", "tools", "crowd", "pots", "cutlery", "coffee", "medical"], 1.5, str(effects))
             for path in (music, ambience, effects):
                 self.assertTrue(path.exists())
                 self.assertGreater(path.stat().st_size, 1000)
