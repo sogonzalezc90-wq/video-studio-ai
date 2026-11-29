@@ -1,27 +1,27 @@
 (() => {
   "use strict";
   const ASSETS = {
-    rain: "/audio/rain.ogg?v=20261129-natural3",
-    forest: "/audio/forest.ogg?v=20261129-natural3",
-    birds: "/audio/birds.ogg?v=20261129-natural3",
-    footsteps: "/audio/footsteps.ogg?v=20261129-natural3",
-    cafe: "/audio/cafe.ogg?v=20261129-natural3",
-    city: "/audio/city.ogg?v=20261129-natural3",
-    engine: "/audio/engine.ogg?v=20261129-natural3",
-    workshop: "/audio/workshop.ogg?v=20261129-natural3",
-    door: "/audio/door.ogg?v=20261129-natural3",
-    water: "/audio/water.ogg?v=20261129-natural3",
-    factory: "/audio/factory.ogg?v=20261129-natural3",
-    pots: "/audio/pots.ogg?v=20261129-natural3",
-    cutlery: "/audio/cutlery.ogg?v=20261129-natural3",
-    car_horn: "/audio/car_horn.wav?v=20261129-natural3",
-    coffee: "/audio/coffee.ogg?v=20261129-natural3",
-    boiling: "/audio/boiling.ogg?v=20261129-natural3",
-    frying: "/audio/frying.ogg?v=20261129-natural3",
-    chopping: "/audio/chopping.ogg?v=20261129-natural3",
-    siren: "/audio/siren.ogg?v=20261129-natural3",
-    alarm: "/audio/alarm.ogg?v=20261129-natural3",
-    medical: "/audio/medical.ogg?v=20261129-natural3"
+    rain: "/audio/rain.ogg?v=20261129-natural4",
+    forest: "/audio/forest.ogg?v=20261129-natural4",
+    birds: "/audio/birds.ogg?v=20261129-natural4",
+    footsteps: "/audio/footsteps.ogg?v=20261129-natural4",
+    cafe: "/audio/cafe.ogg?v=20261129-natural4",
+    city: "/audio/city.ogg?v=20261129-natural4",
+    engine: "/audio/engine.ogg?v=20261129-natural4",
+    workshop: "/audio/workshop.ogg?v=20261129-natural4",
+    door: "/audio/door.ogg?v=20261129-natural4",
+    water: "/audio/water.ogg?v=20261129-natural4",
+    factory: "/audio/factory.ogg?v=20261129-natural4",
+    pots: "/audio/pots.ogg?v=20261129-natural4",
+    cutlery: "/audio/cutlery.ogg?v=20261129-natural4",
+    car_horn: "/audio/car_horn.wav?v=20261129-natural4",
+    coffee: "/audio/coffee.ogg?v=20261129-natural4",
+    boiling: "/audio/boiling.ogg?v=20261129-natural4",
+    frying: "/audio/frying.ogg?v=20261129-natural4",
+    chopping: "/audio/chopping.ogg?v=20261129-natural4",
+    siren: "/audio/siren.ogg?v=20261129-natural4",
+    alarm: "/audio/alarm.ogg?v=20261129-natural4",
+    medical: "/audio/medical.ogg?v=20261129-natural4"
   };
   const CUES = {
     lluvia:["rain"], rain:["rain"],
@@ -114,5 +114,5 @@
       }
     };
   }
-  window.VSANaturalAudio = { load, assetKeys, sources: ASSETS, version: "natural3" };
+  window.VSANaturalAudio = { load, assetKeys, sources: ASSETS, version: "natural4" };
 })();
