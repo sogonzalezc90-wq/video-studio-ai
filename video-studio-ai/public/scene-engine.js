@@ -21,7 +21,6 @@
     {type:"park",label:"Parque / jardín",re:/\b(parque|jard[ií]n p[uú]blico|columpio|juegos infantiles)\b/i},
     {type:"pool",label:"Alberca / piscina",re:/\b(alberca|piscina|chapoteadero|nataci[oó]n)\b/i},
     {type:"bus",label:"Autobús / terminal",re:/\b(autob[uú]s|cami[oó]n urbano|terminal de autobuses|parada de autob[uú]s)\b/i},
-    {type:"airport",label:"Aeropuerto / terminal aérea",re:/\b(aeropuerto|terminal a[eé]rea|sala de abordaje|pista de aterrizaje|avi[oó]n)\b/i},
     {type:"station",label:"Estación / transporte ferroviario",re:/\b(estaci[oó]n de tren|estaci[oó]n de metro|and[eé]n|ferrocarril|vag[oó]n)\b/i},
     {type:"construction",label:"Construcción / obra",re:/\b(construcci[oó]n|obra|maquinaria pesada|excavadora|taladro|demolici[oó]n)\b/i},
     {type:"theater",label:"Teatro / cine",re:/\b(teatro|cine|sala de cine|escenario|butacas|proyecci[oó]n)\b/i},
