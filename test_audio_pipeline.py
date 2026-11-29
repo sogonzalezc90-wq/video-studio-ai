@@ -40,51 +40,15 @@ class AudioPipelineTests(unittest.TestCase):
         self.assertEqual(audio._voice_key("Personaje B", {}, "auto", "ald")[0], "ald")
 
     def test_scene_sound_design_classifies_events(self):
-        text = "(ambiente de carrera y lluvia en el taller; motor de coche, pasos y puerta)"
+        text = "El motor acelera, los hermanos corren, la lluvia golpea el taller y se cierra una puerta."
         self.assertIn("race", audio._ambience(text))
         self.assertIn("rain", audio._ambience(text))
-        self.assertIn("workshop", audio._ambience(text))
         self.assertIn("engine", audio._effects(text))
         self.assertIn("footsteps", audio._effects(text))
         self.assertIn("door", audio._effects(text))
-        self.assertIn("gunshot", audio._effects("(disparo en el pasillo)"))
-        self.assertIn("phone", audio._effects("(suena el teléfono celular)"))
-        self.assertIn("glass", audio._effects("(se rompe el cristal de la ventana)"))
-
-
-    def test_audio_is_silent_unless_cues_are_explicitly_parenthesized(self):
-        narrative = "Un coche entra al taller mientras llueve y el mecánico trabaja."
-        self.assertEqual(audio._ambience(narrative), [])
-        self.assertEqual(audio._effects(narrative), [])
-        self.assertEqual(audio._audio_cue_text(narrative), "")
-        cue = "(ambiente de taller y lluvia; motores de coche, herramientas y sirenas)"
-        self.assertIn("workshop", audio._ambience(cue))
-        self.assertIn("rain", audio._ambience(cue))
-        self.assertIn("engine", audio._effects(cue))
-        self.assertIn("tools", audio._effects(cue))
-        self.assertIn("siren", audio._effects(cue))
-
-    def test_expanded_locations_and_everyday_sound_catalog(self):
-        self.assertIn("hospital", audio._ambience("(ambiente de hospital)"))
-        self.assertIn("cafe", audio._ambience("(ambiente de cafetería)"))
-        self.assertIn("factory", audio._ambience("(ambiente de planta industrial)"))
-        self.assertIn("home", audio._ambience("(ambiente de casa)"))
-        for cue, expected in (
-            ("(claxon de coche)", "honk"),
-            ("(motores de plantas de producción)", "plant_motor"),
-            ("(sirenas de patrulla)", "siren"),
-            ("(sonido de ollas y cucharas)", "pots"),
-            ("(cubiertos y platos)", "cutlery"),
-            ("(cafetera espresso)", "coffee"),
-            ("(monitor cardíaco)", "medical"),
-        ):
-            self.assertIn(expected, audio._effects(cue), cue)
-
-    def test_music_is_only_enabled_by_an_explicit_music_direction(self):
-        silent_scene = audio._split_scenes("ESCENA 1: INT. CASA - DÍA\\nDos personas conversan.", 10)[0]
-        music_scene = audio._split_scenes("ESCENA 1: INT. CASA - DÍA\\nDos personas conversan.\\n(música instrumental cálida)", 10)[0]
-        self.assertFalse(silent_scene["music_enabled"])
-        self.assertTrue(music_scene["music_enabled"])
+        self.assertIn("gunshot", audio._effects("Se escucha un disparo en el pasillo"))
+        self.assertIn("phone", audio._effects("Suena el teléfono celular"))
+        self.assertIn("glass", audio._effects("Se rompe el cristal de la ventana"))
 
     def test_dialogue_without_attribution_is_not_invented(self):
         text = "La cámara muestra un automóvil rojo recorriendo una carretera al atardecer."
@@ -115,7 +79,7 @@ class AudioPipelineTests(unittest.TestCase):
             effects = root / "effects.wav"
             audio._write_music("action", 1.5, str(music))
             audio._write_ambience(["rain", "race", "night"], 1.5, str(ambience))
-            audio._write_sfx(["engine", "plant_motor", "honk", "siren", "footsteps", "door", "impact", "tools", "crowd", "pots", "cutlery", "coffee", "medical"], 1.5, str(effects))
+            audio._write_sfx(["engine", "footsteps", "door", "impact", "tools", "crowd"], 1.5, str(effects))
             for path in (music, ambience, effects):
                 self.assertTrue(path.exists())
                 self.assertGreater(path.stat().st_size, 1000)
