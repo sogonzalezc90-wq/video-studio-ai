@@ -19,6 +19,73 @@
     gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
     osc.connect(filter);filter.connect(gain);gain.connect(dest);osc.start(when);osc.stop(when+duration+.02);
   }
+  async function prepareApprovedDialogue(manifest,segments,audioCtx,status){
+    const lines=segments.flatMap(segment=>(segment.dialogues||[]).map((line,index)=>({segment,line,index})));
+    const buffers=new Map();
+    if(!lines.length)return buffers;
+    if(typeof window.VSASupabaseClient!=="function"||typeof window.VSAGetSessionToken!=="function")
+      throw new Error("Inicia sesión para reutilizar y guardar los diálogos Speechify aprobados.");
+    const sb=window.VSASupabaseClient();
+    const {data:{user},error:userError}=await sb.auth.getUser();
+    if(userError)throw userError;
+    if(!user)throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");
+    const approved=new Set(window.VSAProductionEngine?.VOICES||window.VSAApprovedSpeechifyVoices||[]);
+    const characters=new Map((manifest.characters||[]).map(character=>[String(character.name||"").toLowerCase(),character]));
+    const cached=Array.isArray(manifest.speechifyAudio)?manifest.speechifyAudio:[];
+    const missing=[];
+    for(const item of lines){
+      const key=item.segment.id+":"+item.index;
+      const stored=cached.find(entry=>entry.key===key&&entry.storagePath);
+      if(stored){
+        const {data,error}=await sb.storage.from("video-assets").createSignedUrl(stored.storagePath,3600);
+        if(error||!data?.signedUrl)throw new Error("No se pudo recuperar el diálogo Speechify guardado para "+item.line.character+".");
+        const response=await fetch(data.signedUrl);
+        if(!response.ok)throw new Error("No se pudo descargar el diálogo Speechify de "+item.line.character+".");
+        buffers.set(key,await audioCtx.decodeAudioData(await response.arrayBuffer()));
+        continue;
+      }
+      const character=characters.get(String(item.line.character||"").toLowerCase());
+      const voice=String(item.line.voice||character?.voice||"").trim();
+      if(!voice||!approved.has(voice))
+        throw new Error("Falta una voz Speechify aprobada para "+(item.line.character||"un personaje")+". Asigna una voz aprobada en el reparto; no se sustituirá automáticamente.");
+      missing.push({...item,key,voice});
+    }
+    if(missing.length){
+      const token=await window.VSAGetSessionToken();
+      const batchId=crypto.randomUUID();
+      const saved=[];
+      for(let offset=0;offset<missing.length;offset+=15){
+        const batch=missing.slice(offset,offset+15);
+        status.textContent="Generando diálogos con las voces Speechify aprobadas · "+Math.min(offset+batch.length,missing.length)+" de "+missing.length+"…";
+        const response=await fetch("/api/jobs",{
+          method:"POST",
+          headers:{"content-type":"application/json",authorization:"Bearer "+token},
+          body:JSON.stringify({action:"generate_speech_batch",dialogues:batch.map((item,index)=>({
+            index:offset+index,segmentId:item.segment.id,text:item.line.text,voice:item.voice
+          }))})
+        });
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok||!result.ok||!Array.isArray(result.audio))
+          throw new Error(result.message||"Speechify no pudo generar los diálogos aprobados.");
+        const returned=new Map(result.audio.map(item=>[Number(item.index),item]));
+        for(let n=0;n<batch.length;n++){
+          const item=batch[n],audio=returned.get(offset+n)?.audio;
+          if(!audio)throw new Error("Speechify no devolvió el audio de "+item.line.character+".");
+          const binary=atob(audio),bytes=new Uint8Array(binary.length);
+          for(let j=0;j<binary.length;j++)bytes[j]=binary.charCodeAt(j);
+          const storagePath=user.id+"/"+manifest.projectId+"/speechify/"+batchId+"/2d_"+String(offset+n+1).padStart(4,"0")+".mp3";
+          const blob=new Blob([bytes],{type:"audio/mpeg"});
+          const {error:uploadError}=await sb.storage.from("video-assets").upload(storagePath,blob,{contentType:"audio/mpeg",upsert:false});
+          if(uploadError)throw new Error("No se pudo guardar el diálogo aprobado: "+uploadError.message);
+          saved.push({key:item.key,storagePath,segmentId:item.segment.id,character:item.line.character});
+          buffers.set(item.key,await audioCtx.decodeAudioData(bytes.buffer.slice(0)));
+        }
+      }
+      manifest.speechifyAudio=[...cached.filter(entry=>!saved.some(item=>item.key===entry.key)),...saved];
+      await window.VSAProductionEngine.saveManifest(manifest);
+    }
+    return buffers;
+  }
   async function renderFilm(manifest,status){
     if(!window.VSAProductionEngine||!window.VSAMotionEngine)throw new Error("Los motores de producción no están disponibles.");
     const validation=window.VSAProductionEngine.validateManifest(manifest);
@@ -30,13 +97,10 @@
       if(layers.some(layer=>!layer.url))throw new Error(segment.id+": hay una capa de personaje/objeto sin URL. Vuelve a seleccionar el recurso.");
     }
     if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw new Error("Este navegador no permite ensamblar video. Usa Chrome o Edge actualizado.");
-    status.textContent="Preparando voces y pistas de audio...";
-    if(segments.some(segment=>(segment.dialogues||[]).length)){
-      throw new Error("Este montaje manual no reutiliza los archivos Speechify aprobados. Para no regenerar ni sustituir tus voces, utiliza la producción neuronal Wan 2.2, que mezcla los audios Speechify ya guardados.");
-    }
-    const dialogueBuffers=new Map();
+    status.textContent="Preparando voces Speechify aprobadas y pistas de audio...";
     const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
     await audioCtx.resume();
+    const dialogueBuffers=await prepareApprovedDialogue(manifest,segments,audioCtx,status);
     if(!window.VSANaturalAudio)throw new Error("La biblioteca de ambientes naturales no está disponible. Actualiza la aplicación.");
     const naturalCues=segments.flatMap(segment=>Array.isArray(segment.audioSources)?(segment.audioCues||[]):[]);
     const natural=await window.VSANaturalAudio.load(audioCtx,naturalCues,message=>{status.textContent=message;});
@@ -95,7 +159,7 @@
           }
         });
         (segment.dialogues||[]).forEach((line,index)=>{
-          const buffer=dialogueBuffers.get(segment.id+":"+index);if(!buffer)return;
+          const buffer=dialogueBuffers.get(segment.id+":"+index);if(!buffer)throw new Error("Falta el audio Speechify aprobado de "+line.character+" en "+segment.id+".");
           const voice=audioCtx.createBufferSource(),gain=audioCtx.createGain(),voiceFilter=audioCtx.createBiquadFilter(),voiceCompressor=audioCtx.createDynamicsCompressor();
           voice.buffer=buffer;
           let energy=0,count=0,peak=0;
