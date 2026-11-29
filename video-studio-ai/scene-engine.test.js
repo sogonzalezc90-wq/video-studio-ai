@@ -252,7 +252,7 @@ test("natural sound library exposes real recorded files for expanded scene cues"
     assert.ok(library.includes(asset + ": \"/audio/"), asset + " recording should be available");
   });
   ["plant_motor", "honk", "siren", "ollas", "cubiertos",
-   "cafetera", "agua_hirviendo", "frying", "chopping", "monitor_cardiaco"].forEach(cue => {
+   "cafetera", "boiling", "frying", "chopping", "monitor_cardiaco"].forEach(cue => {
     assert.ok(library.includes(cue + ":"), cue + " should map to a recorded asset");
   });
   assert.match(library, /decodeAudioData/);
