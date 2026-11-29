@@ -46,6 +46,7 @@ NATURAL_AUDIO_SOURCES = {
     "car_horn": "https://upload.wikimedia.org/wikipedia/commons/8/8c/Car_Horn.wav",
     "coffee": "https://upload.wikimedia.org/wikipedia/commons/5/56/Coffee_machine_making_long_coffee.ogg",
     "siren": "https://upload.wikimedia.org/wikipedia/commons/4/47/WWS_Fireenginesiren.ogg",
+    "medical": "https://upload.wikimedia.org/wikipedia/commons/8/81/Heart_Monitor_Beep--freesound.org.oga",
 }
 NATURAL_AUDIO_FILES = {name: name + ".ogg" for name in NATURAL_AUDIO_SOURCES}
 NATURAL_AUDIO_FILES["car_horn"] = "car_horn.wav"
@@ -57,6 +58,7 @@ NATURAL_AUDIO_CREDITS = {
     "car_horn": {"title": "Car Horn", "author": "15HPanska_Ruttner_Jan", "license": "CC0 1.0", "source": "https://commons.wikimedia.org/wiki/File:Car_Horn.wav"},
     "coffee": {"title": "Coffee machine making long coffee", "author": "Mathieu Kappler", "license": "CC BY-SA 4.0", "source": "https://commons.wikimedia.org/wiki/File:Coffee_machine_making_long_coffee.ogg"},
     "siren": {"title": "WWS Fireenginesiren", "author": "Konrad Gutkowski / Jonathan Nicolai / Work With Sounds", "license": "CC BY 4.0", "source": "https://commons.wikimedia.org/wiki/File:WWS_Fireenginesiren.ogg"},
+    "medical": {"title": "Heart Monitor Beep", "author": "samfk360", "license": "CC0 1.0", "source": "https://commons.wikimedia.org/wiki/File:Heart_Monitor_Beep--freesound.org.oga"},
 }
 NATURAL_AUDIO_BASE_URL = os.environ.get("VSA_NATURAL_AUDIO_BASE_URL", "https://video-studio-ai.pages.dev/audio")
 USED_AUDIO_ASSETS = set()
@@ -591,6 +593,7 @@ def _write_sfx(names, duration, target):
         "cooking": ("kitchen", True, 0.42),
         "coffee": ("coffee", False, 0.78),
         "siren": ("siren", False, 0.78),
+        "medical_beep": ("medical", True, 0.62),
         "footsteps": ("footsteps", True, 0.72),
         "door": ("door", False, 0.72),
         "tools": ("workshop", True, 0.48),
