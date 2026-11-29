@@ -194,7 +194,7 @@ def _split_scenes(prompt, duration):
 
 AUDIO_CUE_PATTERNS = {
     "engine": ("motor", "motores", "motor de coche", "motor de automóvil", "motor de automovil", "encendido", "encender", "acelerando", "aceleración", "aceleracion", "revoluciones", "cambios de velocidad"),
-    "plant_motor": ("motor industrial", "motores industriales", "motor de planta", "motores de planta", "maquinaria industrial", "banda transportadora", "línea de producción", "linea de produccion"),
+    "plant_motor": ("motor industrial", "motores industriales", "motor de planta", "motores de planta", "motores de plantas", "motores de plantas de producción", "motores de plantas de produccion", "maquinaria industrial", "banda transportadora", "línea de producción", "linea de produccion"),
     "honk": ("claxon", "cláxon", "bocina", "bocina de coche", "bocina de automóvil", "bocina de automovil"),
     "siren": ("sirenas de patrulla", "sirena de patrulla", "sirenas de ambulancia", "sirena de ambulancia"),
     "skid": ("neumáticos derrapando", "neumaticos derrapando", "llantas derrapando", "derrape", "derrapando"),
@@ -268,8 +268,7 @@ def _scene_audio_directives(block, scene_duration):
         "ambiente de planta industrial": "factory", "ambiente de planta de producción": "factory",
         "ambiente de planta de produccion": "factory", "ambiente de línea de producción": "factory",
         "ambiente de linea de produccion": "factory",
-        "ambiente de cocina": "kitchen", "ambiente de casa": "kitchen",
-        "ambiente doméstico": "kitchen", "ambiente domestico": "kitchen",
+        "ambiente de cocina": "kitchen",
     }
     for directive_index, directive in enumerate(directives):
         low = directive.lower()
@@ -390,6 +389,8 @@ def _ambience(text):
         "wind": ("viento", "ventoso", "ráfaga", "rafaga", "brisa", "ventisca", "wind"),
         "zoo": ("zoológico", "zoologico", "zoo", "safari", "aviario", "recinto animal", "fauna silvestre", "jaula"),
         "clinic": ("consultorio", "clínica", "clinica", "hospital", "urgencias", "enfermería", "enfermeria", "sala de espera", "quirófano", "quirofano"),
+        "home": ("casa", "hogar", "sala de estar", "sala familiar", "dormitorio", "vivienda", "cocina doméstica", "cocina domestica"),
+        "factory": ("fábrica", "fabrica", "planta industrial", "planta de producción", "planta de produccion", "línea de producción", "linea de produccion", "nave industrial"),
         "market": ("mercado", "tianguis", "puesto", "vendedor", "vendedora", "central de abasto", "pasillo de mercado"),
         "mall": ("plaza comercial", "centro comercial", "mall", "tienda departamental", "patio de comidas", "escaleras eléctricas", "escaleras electricas"),
         "restaurant": ("restaurante", "comensales", "mesero", "mesera", "chef", "comedor"),
