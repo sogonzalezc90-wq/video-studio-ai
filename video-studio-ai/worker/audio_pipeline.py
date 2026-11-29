@@ -567,7 +567,6 @@ def _write_ambience(names, duration, target):
         "city": (55, 11000, 0.48), "engine": (35, 7000, 0.50),
         "workshop": (75, 9000, 0.46), "door": (100, 7500, 0.60),
         "water": (80, 10000, 0.55), "factory": (45, 9000, 0.48),
-        "kitchen": (100, 10000, 0.42),
     }
     for index, name in enumerate(selected):
         path = _natural_audio_file(name)
@@ -595,7 +594,7 @@ def _write_sfx(names, duration, target):
         "honk": ("car_horn", False, 0.82),
         "pots": ("pots", False, 0.78),
         "cutlery": ("cutlery", False, 0.78),
-        "cooking": ("kitchen", True, 0.42),
+        "cooking": ("frying", False, 0.62),
         "coffee": ("coffee", False, 0.78),
         "boiling": ("boiling", False, 0.72),
         "frying": ("frying", False, 0.72),
