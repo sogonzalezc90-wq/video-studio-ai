@@ -6,6 +6,9 @@ on:
     paths:
       - "video-studio-ai/worker/**"
       - "video-studio-ai/public/scene-engine.js"
+      - "video-studio-ai/public/film-renderer.js"
+      - "video-studio-ai/film-renderer.test.js"
+      - "video-studio-ai/public/production-ui.js"
       - "video-studio-ai/scene-audio-contract.test.js"
       - ".github/workflows/audio-validation.yml"
 
