@@ -43,7 +43,7 @@
     ambiente_produccion:["factory"], factory:["factory"], industrial:["factory"],
     motor_industrial:["factory"], motores_industriales:["factory"], motor_planta:["factory"],
     motores_planta:["factory"], plant_motor:["factory"], banda_transportadora:["factory"],
-    cooking:["frying"], frying:["frying"], boiling:["boiling"], chopping:["chopping"],
+    cooking:["pots"], frying:["frying"], boiling:["boiling"], chopping:["chopping"],
     ollas:["pots"], olla:["pots"], cacerola:["pots"], pots:["pots"],
     cucharas:["cutlery"], cubiertos:["cutlery"], cutlery:["cutlery"],
     cafetera:["coffee"], maquina_de_cafe:["coffee"], espresso:["coffee"], coffee:["coffee"],
