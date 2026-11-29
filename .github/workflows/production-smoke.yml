@@ -20,7 +20,7 @@ jobs:
       - name: Verify natural audio assets deployed and wired to all renderers
         env:
           PRODUCTION_URL: https://video-studio-ai.pages.dev
-          ASSET_VERSION: "20261127-natural2"
+          ASSET_VERSION: "20261129-natural3"
         run: |
           set -euo pipefail
           has() { grep -Fq -- "$1" <<< "$2"; }
@@ -35,10 +35,10 @@ jobs:
               renderer=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/film-renderer.js?v=$ASSET_VERSION")
               maker=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/video-maker.js?v=$ASSET_VERSION")
               ok=true
-              for token in '/audio/rain.ogg' '/audio/forest.ogg' '/audio/birds.ogg' '/audio/footsteps.ogg' '/audio/cafe.ogg' '/audio/city.ogg' '/audio/engine.ogg' '/audio/workshop.ogg' '/audio/door.ogg' '/audio/water.ogg' 'decodeAudioData' 'same-origin'; do
+              for token in '/audio/rain.ogg' '/audio/forest.ogg' '/audio/birds.ogg' '/audio/footsteps.ogg' '/audio/cafe.ogg' '/audio/city.ogg' '/audio/engine.ogg' '/audio/workshop.ogg' '/audio/door.ogg' '/audio/water.ogg' '/audio/factory.ogg' '/audio/kitchen.ogg' '/audio/pots.ogg' '/audio/cutlery.ogg' '/audio/car_horn.wav' '/audio/coffee.ogg' '/audio/siren.ogg' '/audio/medical.ogg' 'plant_motor' 'honk' 'pots' 'cutlery' 'coffee' 'siren' 'medical' 'decodeAudioData' 'same-origin'; do
                 if ! has "$token" "$library"; then echo "Missing natural library token: $token"; ok=false; fi
               done
-              for token in 'await window.VSANaturalAudio.load' 'natural.play(master,cue,when,len,ambienceLevel)' 'audioVersion:"20261127-natural2"'; do
+              for token in 'await window.VSANaturalAudio.load' 'natural.play(master,cue,when,len,scene.dialogues?.length ? .55 : .72)' 'audioVersion:"20261129-contextual-audio6"'; do
                 if ! has "$token" "$scene"; then echo "Missing short-video natural audio token: $token"; ok=false; fi
               done
               for token in 'window.VSANaturalAudio.load' 'natural.play(master,cue,segmentStart,duration,level)' 'action:"generate_speech_batch"' 'peak<.002'; do
@@ -47,10 +47,12 @@ jobs:
               if ! has 'stopAudio=await window.VSASceneEngine.buildAudio' "$maker"; then
                 echo "Short-video renderer does not await natural audio loading"; ok=false
               fi
-              for file in rain forest birds footsteps cafe city engine workshop door water; do
+              for file in rain forest birds footsteps cafe city engine workshop door water factory kitchen pots cutlery coffee siren medical; do
                 bytes=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/audio/$file.ogg" | wc -c)
                 if [ "$bytes" -lt 2048 ]; then echo "Missing or incomplete deployed audio: $file.ogg"; ok=false; fi
               done
+              horn_bytes=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/audio/car_horn.wav" | wc -c)
+              if [ "$horn_bytes" -lt 2048 ]; then echo "Missing or incomplete deployed audio: car_horn.wav"; ok=false; fi
               forest_bytes=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/audio/forest.ogg" | wc -c)
               if [ "$forest_bytes" -lt 900000 ] || [ "$forest_bytes" -gt 1300000 ]; then
                 echo "Deployed forest ambience is not the verified clean woodland recording"; ok=false
@@ -59,7 +61,7 @@ jobs:
                 api=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/api/jobs")
                 if has 'free-allocation-only-no-provider-fallback' "$api" && has 'speechBatchMaxCharacters' "$api"; then
                   echo "PRODUCTION NATURAL AUDIO LIBRARY VERIFIED"
-                  echo "Recorded rain, forest, birds, footsteps, cafe, city, engine, workshop, door and water are deployed and connected to the short and long video renderers."
+                  echo "Recorded rain, forest, birds, footsteps, cafe, city, engine, workshop, door, water, factory, kitchen, pots, cutlery, car horn, coffee, siren and hospital monitor are deployed and connected to the short and long video renderers."
                   exit 0
                 fi
               fi
