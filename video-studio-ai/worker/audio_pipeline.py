@@ -53,6 +53,7 @@ NATURAL_AUDIO_SOURCES = {
 NATURAL_AUDIO_FILES = {name: name + ".ogg" for name in NATURAL_AUDIO_SOURCES}
 NATURAL_AUDIO_FILES["car_horn"] = "car_horn.wav"
 NATURAL_AUDIO_CREDITS = {
+    "city": {"title": "Sunday in the city street noise", "author": "cori", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Sunday_in_the_city_street_noise1.ogg"},
     "factory": {"title": "WWS Conveyorbelt", "author": "Konrad Gutkowski / Work With Sounds", "license": "CC BY 4.0", "source": "https://commons.wikimedia.org/wiki/File:WWS_Conveyorbelt.ogg"},
     "pots": {"title": "Metal pot and lid percu", "author": "stilgar", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Metal_pot_and_lid_percu.ogg"},
     "cutlery": {"title": "Cutlery on table", "author": "thore", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Cutlery_on_table.ogg"},
