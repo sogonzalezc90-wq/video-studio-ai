@@ -152,7 +152,7 @@ test("recognizes explicit animal, medical, shopping, kitchen and transport sound
     "(Avión despegando y tren pasando)."
   ].join("\n"));
   const cues=result.scenes.flatMap(scene=>engine.buildProductionPlan({scenes:[scene],globalInstructions:""},15,15).segments[0].audioCues);
-  ["animal","birds","medical","alarm","cash","shopping","cooking","aircraft","train"].forEach(cue=>assert.ok(cues.includes(cue),cue+" should be available when explicitly directed"));
+  ["animal","birds","medical","alarm","cash","shopping","frying","aircraft","train"].forEach(cue=>assert.ok(cues.includes(cue),cue+" should be available when explicitly directed"));
 });
 
 test("recognizes screenplay dialogue with em dash and narrated quotation forms", () => {
