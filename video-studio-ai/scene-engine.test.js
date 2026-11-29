@@ -216,7 +216,8 @@ test("routes new explicit industrial, street, kitchen and hospital effects", () 
     "Los coches pasan. (Claxon de coche). (Sirenas de patrulla).",
     "ESCENA 3 — CAFETERÍA",
     "TOMA 3.1 — Cocina",
-    "El barista prepara café. (Ambiente de cocina). (Cafetera, ollas y cucharas, cubiertos).",
+    "El barista prepara café. (Cafetera, ollas y cucharas, cubiertos, agua hirviendo, "
+    + "friendo alimentos en una sartén, picar verduras).",
     "ESCENA 4 — HOSPITAL",
     "TOMA 4.1 — Monitor",
     "La paciente descansa. (Monitor cardíaco emitiendo pitidos)."
@@ -224,7 +225,7 @@ test("routes new explicit industrial, street, kitchen and hospital effects", () 
   const cues = result.scenes.flatMap(scene =>
     engine.buildProductionPlan({ scenes: [scene], globalInstructions: "" }, 15, 15).segments[0].audioCues
   );
-  ["factory", "plant_motor", "honk", "siren", "kitchen", "coffee", "pots", "cutlery", "medical"].forEach(cue => {
+  ["factory", "plant_motor", "honk", "siren", "coffee", "pots", "cutlery", "boiling", "frying", "chopping", "medical"].forEach(cue => {
     assert.ok(cues.includes(cue), cue + " should be generated from explicit parenthesized directions");
   });
 });
@@ -246,12 +247,12 @@ test("short-video engine loads recorded ambience and does not synthesize environ
 
 test("natural sound library exposes real recorded files for expanded scene cues", () => {
   const library = fs.readFileSync("public/natural-audio.js", "utf8");
-  ["rain", "cafe", "engine", "city", "footsteps", "factory", "kitchen",
-   "pots", "cutlery", "car_horn", "coffee", "siren", "medical"].forEach(asset => {
+  ["rain", "cafe", "engine", "city", "footsteps", "factory",
+   "pots", "cutlery", "car_horn", "coffee", "boiling", "frying", "chopping", "siren", "medical"].forEach(asset => {
     assert.ok(library.includes(asset + ": \"/audio/"), asset + " recording should be available");
   });
   ["plant_motor", "honk", "siren", "ollas", "cubiertos",
-   "cafetera", "monitor_cardiaco"].forEach(cue => {
+   "cafetera", "agua_hirviendo", "frying", "chopping", "monitor_cardiaco"].forEach(cue => {
     assert.ok(library.includes(cue + ":"), cue + " should map to a recorded asset");
   });
   assert.match(library, /decodeAudioData/);
