@@ -37,7 +37,7 @@
     if(userError)throw userError;
     if(!user)throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");
     const token=await window.VSAGetSessionToken();
-    const pending=manifest.segments.filter(segment=>!segment.assets?.image);
+    const pending=manifest.segments.filter(segment=>!segment.assets?.image&&!segment.assets?.video);
     if(!pending.length){status.textContent="Todos los segmentos ya tienen una imagen asignada.";return;}
     let completed=0;
     button.disabled=true;
@@ -195,12 +195,11 @@
     const exportButton=document.createElement("button");exportButton.type="button";exportButton.className="secondary";exportButton.textContent="Montar fotogramas · movimiento de cámara 2D";
     const hasNeuralClips=manifest.segments.some(segment=>Boolean(segment.assets?.video?.url));
     const hasApprovedDialogue=manifest.segments.some(segment=>(segment.dialogues||[]).length>0);
-    if(hasApprovedDialogue)exportButton.disabled=true;
-    const exportStatus=addText(exportRow,"p",hasApprovedDialogue
-      ?"El montaje manual se desactiva cuando hay diálogos para evitar regenerar voces. Usa Wan 2.2: conservará los archivos Speechify aprobados."
-      :hasNeuralClips
-      ?"Monta los clips asignados y conserva su movimiento; música y efectos solo se añaden si están indicados entre paréntesis."
-      :"Este montaje usa imágenes fijas con desplazamiento y zoom de cámara. No anima cuerpos, rostros ni vehículos; para movimiento real usa el botón Wan 2.2 de arriba.","hint");
+    const exportStatus=addText(exportRow, "p", hasApprovedDialogue
+      ? "El montaje 2D reutiliza las voces Speechify aprobadas y guarda sus audios para no volver a generarlos en futuras exportaciones. Se crearán automáticamente los fotogramas que falten."
+      : hasNeuralClips
+      ? "Monta los clips asignados y conserva su movimiento; música y efectos solo se añaden si están indicados entre paréntesis."
+      : "Si faltan imágenes, se generan automáticamente. Las imágenes fijas reciben movimiento de cámara y las capas separadas pueden animarse; para movimiento neuronal de cuerpos y vehículos utiliza Wan 2.2.", "hint");
     exportButton.addEventListener("click",async()=>{
       exportButton.disabled=true;
       try{
@@ -223,6 +222,13 @@
           await window.VSAProductionEngine.saveManifest(manifest);
           window.VSAActiveManifest=manifest;
         }
+        const missingFrames=manifest.segments.filter(segment=>!segment.assets?.video?.url&&!segment.assets?.image?.storagePath);
+        if(missingFrames.length){
+          exportStatus.textContent="Generando automáticamente "+missingFrames.length+" fotogramas maestros para el montaje 2D…";
+          await generateSegmentImages(manifest,exportButton,exportStatus);
+        }
+        const stillMissing=manifest.segments.filter(segment=>!segment.assets?.video?.url&&!segment.assets?.image?.url);
+        if(stillMissing.length)throw new Error("No se pudieron generar los fotogramas de "+stillMissing.map(segment=>segment.id).join(", ")+". La exportación se detuvo para no entregar segmentos vacíos.");
         await window.VSAFilmRenderer.renderFilm(manifest,exportStatus);
       }
       catch(error){exportStatus.textContent="No se pudo montar la película: "+error.message;}
