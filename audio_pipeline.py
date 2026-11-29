@@ -97,9 +97,10 @@ def _split_scenes(prompt, duration):
             "start": cursor,
             "duration": max(0.05, scene_duration),
             "dialogues": _extract_dialogues(block),
-            "mood": _mood(block),
-            "ambience": _ambience(block),
-            "effects": _effects(block),
+            "mood": _mood(_audio_cue_text(block)),
+            "music_enabled": bool(re.search(r"\b(música|musica|banda sonora|soundtrack|instrumental)\b", _audio_cue_text(block))),
+            "ambience": _ambience(_audio_cue_text(block)),
+            "effects": _effects(_audio_cue_text(block)),
         })
         cursor += scene_duration
     return result
@@ -165,17 +166,22 @@ def _mood(text):
         return "warm"
     return "neutral"
 
+def _audio_cue_text(text):
+    """Only parenthesized audio directions may activate music, ambience or SFX."""
+    return " ".join(re.findall(r"\(([^()]*)\)", str(text or ""))).strip().lower()
+
 def _ambience(text):
-    t = text.lower()
-    found = []
+    t = _audio_cue_text(text) if "(" in str(text or "") else str(text or "").lower()
+    if not t.strip():
+        return []
     rules = {
-        "rain": ("lluvia", "llueve", "tormenta", "charcos", "rain"),
-        "wind": ("viento", "ventoso", "ráfaga", "brisa", "wind"),
-        "forest": ("bosque", "árboles", "selva", "pájaros", "birds"),
-        "city": ("ciudad", "calle", "tráfico", "trafico", "avenida"),
+        "rain": ("lluvia", "llueve", "tormenta", "charcos", "rain", "aguacero", "granizo"),
+        "wind": ("viento", "ventoso", "ráfaga", "brisa", "wind", "vendaval"),
+        "forest": ("bosque", "árboles", "selva", "pájaros", "birds", "selva", "hojas"),
+        "city": ("ciudad", "calle", "tráfico", "trafico", "avenida", "carretera", "claxon", "cláxon"),
         "workshop": ("taller", "mecánico", "mecanico", "herramientas", "garaje", "garage"),
         "race": ("carrera", "circuito", "pista", "motor", "automóvil", "automovil", "auto", "coche", "carro"),
-        "indoor": ("habitación", "habitacion", "oficina", "cocina", "interior", "sala"),
+        "indoor": ("habitación", "habitacion", "interior", "sala", "pasillo"),
         "night": ("noche", "madrugada", "medianoche"),
         "ocean": ("mar", "océano", "oceano", "olas", "playa", "costa", "marea"),
         "river": ("río", "rio", "arroyo", "cascada", "catarata", "corriente de agua"),
@@ -186,35 +192,52 @@ def _ambience(text):
         "farm": ("granja", "rancho", "corral", "caballos", "vacas", "gallinas"),
         "space": ("espacio exterior", "nave espacial", "estación espacial", "estacion espacial", "planeta"),
         "insects": ("grillos", "cigarras", "insectos", "chicharras"),
+        "hospital": ("hospital", "clínica", "clinica", "urgencias", "quirófano", "quirofano", "monitor cardíaco", "monitor cardiaco"),
+        "home": ("casa", "hogar", "sala de estar", "dormitorio", "vivienda"),
+        "cafe": ("cafetería", "cafeteria", "restaurante", "comedor", "bar", "cocina"),
+        "factory": ("fábrica", "fabrica", "planta de producción", "planta industrial", "nave industrial", "línea de producción", "linea de produccion"),
+        "school": ("escuela", "colegio", "universidad", "salón de clases", "salon de clases"),
+        "airport": ("aeropuerto", "terminal aérea", "terminal aerea", "avión", "avion"),
+        "station": ("estación de autobús", "terminal de autobuses", "estación de tren", "estacion de tren"),
+        "construction": ("construcción", "construccion", "obra", "excavadora", "grúa", "grua"),
     }
-    for name, words in rules.items():
-        if any(word in t for word in words):
-            found.append(name)
-    return found or ["quiet"]
+    return [name for name, words in rules.items() if any(word in t for word in words)]
 
 def _effects(text):
-    t = text.lower()
-    found = []
+    t = _audio_cue_text(text) if "(" in str(text or "") else str(text or "").lower()
+    if not t.strip():
+        return []
     rules = {
-        "engine": ("motor", "acelera", "aceleración", "aceleracion", "arranca el auto", "arranca el coche", "revoluciones"),
-        "footsteps": ("camina", "corre", "pasos", "pisadas", "huye"),
+        "engine": ("motor de coche", "motor del coche", "motor de auto", "motor del auto", "motor de automóvil", "motor de automovil", "motor", "acelera", "aceleración", "aceleracion", "arranca el auto", "arranca el coche", "revoluciones", "motocicleta", "camión", "camion"),
+        "plant_motor": ("motor industrial", "motores industriales", "motor de planta", "motores de planta", "planta de producción", "planta de produccion", "maquinaria industrial"),
+        "honk": ("claxon", "cláxon", "bocina", "claxon de coche", "horn", "pitido de tráfico", "pitido de trafico"),
+        "siren": ("sirena", "sirenas", "ambulancia", "patrulla", "policía", "policia"),
+        "footsteps": ("camina", "corre", "pasos", "pisadas", "huye", "tacones"),
         "door": ("abre la puerta", "cierra la puerta", "portazo", "puerta se abre", "puerta se cierra", "se cierra una puerta"),
-        "impact": ("golpe", "choque", "impacto", "cae al suelo", "explosión", "explosion"),
-        "tools": ("soldar", "llave inglesa", "martillo", "herramienta", "repara el motor"),
-        "crowd": ("público", "publico", "multitud", "aplausos", "gradas", "estadio lleno"),
+        "impact": ("golpe", "choque", "impacto", "cae al suelo", "colisión", "colision"),
+        "tools": ("soldar", "llave inglesa", "martillo", "herramienta", "repara el motor", "taladro", "llave de impacto", "compresor"),
+        "crowd": ("público", "publico", "multitud", "gradas", "estadio lleno", "murmullo de gente"),
         "gunshot": ("disparo", "disparos", "pistola", "rifle", "arma de fuego"),
         "explosion": ("explosión", "explosion", "detonación", "detonacion", "estalla"),
         "glass": ("cristal", "vidrio", "ventana rota", "rompe el vaso"),
         "phone": ("teléfono", "telefono", "celular", "timbre del móvil", "llamada entrante"),
-        "alarm": ("alarma", "sirena", "alerta", "evacuación", "evacuacion"),
-        "water": ("salpica", "chapotea", "zambulle", "sumergirse", "salto al agua"),
+        "alarm": ("alarma", "alerta", "evacuación", "evacuacion"),
+        "water": ("salpica", "chapotea", "zambulle", "sumergirse", "salto al agua", "chorro de agua", "grifo"),
         "applause": ("ovación", "ovacion", "aplaude", "aplausos"),
-        "animal": ("ladrido", "ladra", "maullido", "relincho", "galope", "rugido"),
+        "animal": ("ladrido", "ladra", "maullido", "relincho", "galope", "rugido", "cacareo", "gruñido", "grunido"),
+        "pots": ("ollas", "olla", "cacerola", "sartén", "sarten", "cocinar", "golpea la olla"),
+        "cutlery": ("cucharas", "cuchara", "cubiertos", "tenedores", "cuchillo", "platos", "vajilla"),
+        "coffee": ("cafetera", "máquina de café", "maquina de cafe", "espresso", "molino de café", "molino de cafe"),
+        "medical": ("monitor cardíaco", "monitor cardiaco", "electrocardiograma", "bip médico", "bip medico", "instrumental médico", "instrumental medico"),
+        "printer": ("impresora", "imprime", "fotocopiadora"),
+        "typing": ("teclado", "escribe en la computadora", "teclea"),
+        "cash_register": ("caja registradora", "cobro", "terminal de pago", "cajón de dinero", "cajon de dinero"),
+        "train": ("tren pasa", "tren frena", "silbato de tren", "ferrocarril"),
+        "aircraft": ("avión despega", "avion despega", "turbinas", "helicóptero", "helicoptero"),
+        "construction": ("excavadora", "martillo neumático", "martillo neumatico", "taladro industrial", "grúa", "grua"),
+        "wind_chime": ("campanas de viento", "móvil de viento", "movil de viento"),
     }
-    for name, words in rules.items():
-        if any(word in t for word in words):
-            found.append(name)
-    return found
+    return [name for name, words in rules.items() if any(word in t for word in words)]
 
 def _voice_key(speaker, speaker_order, voice_choice="auto", preferred_voice=None):
     """Assign a stable voice to any character in any project, not a named cast."""
@@ -288,6 +311,30 @@ def _write_ambience(names, duration, target):
         elif name == "workshop":
             source = f"anoisesrc=color=pink:amplitude=0.045:sample_rate=48000:duration={duration}"
             filt = "highpass=f=500,lowpass=f=5000"
+        elif name == "hospital":
+            source = f"anoisesrc=color=pink:amplitude=0.018:sample_rate=48000:duration={duration}"
+            filt = "lowpass=f=1800,highpass=f=220"
+        elif name == "home":
+            source = f"anoisesrc=color=pink:amplitude=0.012:sample_rate=48000:duration={duration}"
+            filt = "lowpass=f=1300,highpass=f=180"
+        elif name == "cafe":
+            source = f"anoisesrc=color=pink:amplitude=0.045:sample_rate=48000:duration={duration}"
+            filt = "bandpass=f=1100:w=1700,tremolo=f=0.35:d=0.8"
+        elif name == "factory":
+            source = f"anoisesrc=color=brown:amplitude=0.07:sample_rate=48000:duration={duration}"
+            filt = "lowpass=f=950,highpass=f=55,tremolo=f=0.22:d=0.7"
+        elif name == "school":
+            source = f"anoisesrc=color=pink:amplitude=0.035:sample_rate=48000:duration={duration}"
+            filt = "bandpass=f=1000:w=1800"
+        elif name == "airport":
+            source = f"anoisesrc=color=brown:amplitude=0.055:sample_rate=48000:duration={duration}"
+            filt = "lowpass=f=850,highpass=f=60"
+        elif name == "station":
+            source = f"anoisesrc=color=pink:amplitude=0.045:sample_rate=48000:duration={duration}"
+            filt = "bandpass=f=850:w=1600"
+        elif name == "construction":
+            source = f"anoisesrc=color=brown:amplitude=0.065:sample_rate=48000:duration={duration}"
+            filt = "lowpass=f=1100,highpass=f=65"
         elif name == "night":
             source = f"anoisesrc=color=white:amplitude=0.008:sample_rate=48000:duration={duration}"
             filt = "lowpass=f=1200"
@@ -338,6 +385,48 @@ def _write_sfx(names, duration, target):
         if name == "engine":
             src = f"aevalsrc=0.10*sin(2*PI*(58+26*sin(2*PI*0.55*t))*t)*abs(sin(2*PI*0.55*t)):s=48000:d={duration}"
             filt = "lowpass=f=900,afade=t=in:d=0.2,volume=0.65"
+        elif name == "plant_motor":
+            src = f"aevalsrc=0.075*sin(2*PI*(48+4*sin(2*PI*0.08*t))*t)+0.025*sin(2*PI*96*t):s=48000:d={duration}"
+            filt = "lowpass=f=650,volume=0.8"
+        elif name == "honk":
+            src = f"aevalsrc=0.11*(sin(2*PI*440*t)+0.7*sin(2*PI*554*t)):s=48000:d={duration}"
+            filt = "tremolo=f=0.7:d=0.8,volume=0.65"
+        elif name == "siren":
+            src = f"aevalsrc=0.10*sin(2*PI*(650+260*sin(2*PI*0.45*t))*t):s=48000:d={duration}"
+            filt = "volume=0.65"
+        elif name == "pots":
+            src = f"anoisesrc=color=white:amplitude=0.10:sample_rate=48000:duration={duration}"
+            filt = "highpass=f=900,lowpass=f=5200,agate=threshold=0.025:ratio=8,tremolo=f=3:d=0.8,volume=0.65"
+        elif name == "cutlery":
+            src = f"anoisesrc=color=white:amplitude=0.07:sample_rate=48000:duration={duration}"
+            filt = "highpass=f=2400,lowpass=f=10000,agate=threshold=0.018:ratio=10,tremolo=f=5:d=0.7,volume=0.55"
+        elif name == "coffee":
+            src = f"anoisesrc=color=pink:amplitude=0.08:sample_rate=48000:duration={duration}"
+            filt = "highpass=f=300,lowpass=f=3600,tremolo=f=2:d=0.8,volume=0.55"
+        elif name == "medical":
+            src = f"aevalsrc=0.045*sin(2*PI*880*t):s=48000:d={duration}"
+            filt = "tremolo=f=1.1:d=0.9,volume=0.45"
+        elif name == "printer":
+            src = f"anoisesrc=color=pink:amplitude=0.07:sample_rate=48000:duration={duration}"
+            filt = "bandpass=f=1100:w=1800,tremolo=f=2:d=0.7,volume=0.55"
+        elif name == "typing":
+            src = f"anoisesrc=color=white:amplitude=0.045:sample_rate=48000:duration={duration}"
+            filt = "highpass=f=1800,lowpass=f=7000,agate=threshold=0.012:ratio=12,tremolo=f=9:d=0.8,volume=0.5"
+        elif name == "cash_register":
+            src = f"aevalsrc=0.06*sin(2*PI*1046*t)+0.04*sin(2*PI*1568*t):s=48000:d={duration}"
+            filt = "tremolo=f=3:d=0.8,volume=0.5"
+        elif name == "train":
+            src = f"aevalsrc=0.065*sin(2*PI*(75+8*sin(2*PI*0.25*t))*t):s=48000:d={duration}"
+            filt = "lowpass=f=1000,volume=0.7"
+        elif name == "aircraft":
+            src = f"anoisesrc=color=brown:amplitude=0.11:sample_rate=48000:duration={duration}"
+            filt = "lowpass=f=900,highpass=f=40,volume=0.65"
+        elif name == "construction":
+            src = f"anoisesrc=color=white:amplitude=0.12:sample_rate=48000:duration={duration}"
+            filt = "bandpass=f=1200:w=1800,tremolo=f=8:d=0.7,volume=0.65"
+        elif name == "wind_chime":
+            src = f"aevalsrc=0.035*sin(2*PI*523.25*t)+0.025*sin(2*PI*659.25*t)+0.02*sin(2*PI*783.99*t):s=48000:d={duration}"
+            filt = "tremolo=f=0.35:d=0.8,volume=0.5"
         elif name == "footsteps":
             src = f"aevalsrc=0.12*lt(mod(t\\,0.62)\\,0.09)*sin(2*PI*72*t):s=48000:d={duration}"
             filt = "lowpass=f=300,volume=0.8"
@@ -411,11 +500,33 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
         script_effects = []
     for scene in scenes:
         scene["sfx_events"] = []
+        scene["music_enabled"] = bool(scene.get("music_enabled"))
+    # The browser supplies the approved parenthesized audio direction per segment.
+    # These time-coded cues enrich the scene catalogue without touching dialogue.
+    if isinstance(audio_script, dict):
+        for directive in audio_script.get("scene_directives", [])[:160]:
+            if not isinstance(directive, dict):
+                continue
+            cue = _audio_cue_text(directive.get("text") or "")
+            if not cue:
+                continue
+            try:
+                cue_time = max(0.0, min(duration, float(directive.get("time_seconds", 0))))
+            except (TypeError, ValueError):
+                cue_time = 0.0
+            target_scene = next((scene for scene in scenes
+                                 if scene["start"] <= cue_time < scene["start"] + scene["duration"]),
+                                scenes[-1])
+            target_scene["ambience"] = list(dict.fromkeys(target_scene["ambience"] + _ambience(cue)))
+            target_scene["effects"] = list(dict.fromkeys(target_scene["effects"] + _effects(cue)))
+            if re.search(r"\b(música|musica|banda sonora|soundtrack|instrumental)\b", cue):
+                target_scene["music_enabled"] = True
+                target_scene["mood"] = _mood(cue)
     for item in script_effects[:160]:
         if not isinstance(item, dict):
             continue
         name = str(item.get("name") or "").strip().lower()
-        if name not in {"engine", "footsteps", "door", "impact", "tools", "crowd", "gunshot", "explosion", "glass", "phone", "alarm", "water", "applause", "animal"}:
+        if name not in {"engine", "plant_motor", "honk", "siren", "footsteps", "door", "impact", "tools", "crowd", "gunshot", "explosion", "glass", "phone", "alarm", "water", "applause", "animal", "pots", "cutlery", "coffee", "medical", "printer", "typing", "cash_register", "train", "aircraft", "construction", "wind_chime"}:
             continue
         try:
             absolute_time = max(0.0, min(duration, float(item.get("time_seconds", 0))))
@@ -479,8 +590,18 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
         music = scene_dir / "music.wav"
         ambience = scene_dir / "ambience.wav"
         sfx = scene_dir / "effects.wav"
-        _write_music(scene["mood"], scene_duration, music)
-        _write_ambience(scene["ambience"], scene_duration, ambience)
+        if scene.get("music_enabled"):
+            _write_music(scene["mood"], scene_duration, music)
+        else:
+            _run(["ffmpeg", "-y", "-f", "lavfi", "-i",
+                  f"anullsrc=r=48000:cl=stereo:d={scene_duration}",
+                  "-t", scene_duration, str(music)])
+        if scene["ambience"]:
+            _write_ambience(scene["ambience"], scene_duration, ambience)
+        else:
+            _run(["ffmpeg", "-y", "-f", "lavfi", "-i",
+                  f"anullsrc=r=48000:cl=stereo:d={scene_duration}",
+                  "-t", scene_duration, str(ambience)])
         scheduled_names = {event["name"] for event in scene["sfx_events"]}
         unscheduled_effects = [name for name in scene["effects"] if name not in scheduled_names]
         _write_sfx(unscheduled_effects, scene_duration, sfx)
