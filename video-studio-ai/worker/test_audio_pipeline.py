@@ -394,7 +394,7 @@ class AudioPipelineTests(unittest.TestCase):
 
     def test_new_real_audio_assets_have_explicit_reuse_credits(self):
         self.assertEqual(audio.AMBIENCE_ASSETS["factory"], ("factory",))
-        for name in ("factory", "pots", "cutlery", "car_horn", "coffee", "boiling", "frying", "chopping", "siren", "medical"):
+        for name in ("city", "factory", "pots", "cutlery", "car_horn", "coffee", "boiling", "frying", "chopping", "siren", "medical"):
             self.assertIn(name, audio.NATURAL_AUDIO_SOURCES)
             self.assertIn(name, audio.NATURAL_AUDIO_CREDITS)
             self.assertTrue(audio.NATURAL_AUDIO_CREDITS[name]["source"].startswith("https://commons.wikimedia.org/"))
