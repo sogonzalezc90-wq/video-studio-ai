@@ -298,6 +298,10 @@ def _scene_audio_directives(block, scene_duration):
             positions = [low.find(phrase) for phrase in phrases if phrase in low]
             if positions:
                 cue_hits.append((min(positions), name))
+        if any(name == "plant_motor" for _, name in cue_hits):
+            cue_hits = [(position, name) for position, name in cue_hits if name != "engine"]
+        if any(name == "siren" for _, name in cue_hits):
+            cue_hits = [(position, name) for position, name in cue_hits if name != "alarm"]
         for phrase_position, name in sorted(cue_hits):
             if name == "birds" and "birds" in ambience:
                 continue
@@ -551,7 +555,8 @@ def _write_ambience(names, duration, target):
         "birds": (450, 11000, 0.46), "footsteps": (80, 9000, 0.68), "cafe": (100, 9000, 0.44),
         "city": (55, 11000, 0.48), "engine": (35, 7000, 0.50),
         "workshop": (75, 9000, 0.46), "door": (100, 7500, 0.60),
-        "water": (80, 10000, 0.55),
+        "water": (80, 10000, 0.55), "factory": (45, 9000, 0.48),
+        "kitchen": (100, 10000, 0.42),
     }
     for index, name in enumerate(selected):
         path = _natural_audio_file(name)
