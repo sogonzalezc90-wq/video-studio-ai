@@ -20,6 +20,7 @@
     frying: "/audio/frying.ogg?v=20261129-natural3",
     chopping: "/audio/chopping.ogg?v=20261129-natural3",
     siren: "/audio/siren.ogg?v=20261129-natural3",
+    alarm: "/audio/alarm.ogg?v=20261129-natural3",
     medical: "/audio/medical.ogg?v=20261129-natural3"
   };
   const CUES = {
@@ -50,9 +51,9 @@
     claxon:["car_horn"], cláxon:["car_horn"], bocina:["car_horn"], honk:["car_horn"],
     sirena_patrulla:["siren"], sirenas_patrulla:["siren"], sirena_ambulancia:["siren"], siren:["siren"],
     monitor_cardiaco:["medical"], equipo_medico:["medical"], medical:["medical"],
-    sirena:["siren"], alarm:["siren"]
+    sirena:["siren"], alarm:["alarm"]
   };
-  const ONE_SHOT = new Set(["door", "car_horn", "pots", "cutlery", "coffee", "boiling", "frying", "chopping", "siren"]);
+  const ONE_SHOT = new Set(["door", "car_horn", "pots", "cutlery", "coffee", "boiling", "frying", "chopping", "siren", "alarm"]);
   const decoded = new WeakMap();
   function assetKeys(cues) {
     const keys = new Set();
