@@ -27,6 +27,7 @@ jobs:
       - name: Validate JavaScript syntax
         run: |
           node --check video-studio-ai/public/scene-engine.js
+          node --check video-studio-ai/public/natural-audio.js
           node --check video-studio-ai/public/production-ui.js
           node --check video-studio-ai/public/film-renderer.js
           node --check video-studio-ai/public/video-maker.js
