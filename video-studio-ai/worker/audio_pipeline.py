@@ -833,7 +833,7 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
         if not isinstance(item, dict):
             continue
         name = str(item.get("name") or "").strip().lower()
-        if name not in {"engine", "skid", "footsteps", "door", "impact", "tools", "crowd", "gunshot", "explosion", "glass", "phone", "alarm", "water", "applause", "animal", "birds", "dog", "cat", "horse", "cups", "laughter", "cash_register", "shopping_cart", "medical_beep", "train", "aircraft", "cooking", "insects", "fire", "pages", "school_bell", "elevator", "bus", "construction", "gym", "church_bell"}:
+        if name not in {"engine", "plant_motor", "honk", "siren", "pots", "cutlery", "coffee", "boiling", "frying", "chopping", "skid", "footsteps", "door", "impact", "tools", "crowd", "gunshot", "explosion", "glass", "phone", "alarm", "water", "applause", "animal", "birds", "dog", "cat", "horse", "cups", "laughter", "cash_register", "shopping_cart", "medical_beep", "train", "aircraft", "cooking", "insects", "fire", "pages", "school_bell", "elevator", "bus", "construction", "gym", "church_bell"}:
             continue
         try:
             absolute_time = max(0.0, min(duration, float(item.get("time_seconds", 0))))
