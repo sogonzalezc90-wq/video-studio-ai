@@ -72,6 +72,7 @@ jobs:
           curl --fail --location --retry 3 --silent --show-error "https://upload.wikimedia.org/wikipedia/commons/8/8c/Car_Horn.wav" -o public/audio/car_horn.wav
           curl --fail --location --retry 3 --silent --show-error "https://upload.wikimedia.org/wikipedia/commons/5/56/Coffee_machine_making_long_coffee.ogg" -o public/audio/coffee.ogg
           curl --fail --location --retry 3 --silent --show-error "https://upload.wikimedia.org/wikipedia/commons/4/47/WWS_Fireenginesiren.ogg" -o public/audio/siren.ogg
+          curl --fail --location --retry 3 --silent --show-error "https://upload.wikimedia.org/wikipedia/commons/8/81/Heart_Monitor_Beep--freesound.org.oga" -o public/audio/medical.ogg
           for file in public/audio/*.ogg public/audio/*.wav; do test "$(stat -c%s "$file")" -gt 2048; done
           forest_bytes=$(stat -c%s public/audio/forest.ogg)
           test "$forest_bytes" -ge 900000 && test "$forest_bytes" -le 1300000
