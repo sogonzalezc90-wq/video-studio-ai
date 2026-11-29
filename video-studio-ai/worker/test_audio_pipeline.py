@@ -342,6 +342,8 @@ class AudioPipelineTests(unittest.TestCase):
             "Una obra con maquinaria pesada": "construction",
             "Un teatro con butacas": "theater",
             "Un gimnasio con pesas": "gym",
+            "Una casa familiar con sala y cocina": "home",
+            "Una planta de producción con maquinaria": "factory",
         }
         for prompt, expected in cases.items():
             with self.subTest(prompt=prompt):
@@ -374,7 +376,7 @@ class AudioPipelineTests(unittest.TestCase):
     def test_expanded_factory_kitchen_traffic_and_hospital_sound_cues(self):
         mood, ambience, events = audio._scene_audio_directives(
             "La escena muestra una planta industrial y luego una cafetería. "
-            "(Ambiente de planta industrial con banda transportadora y motores industriales). "
+            "(Ambiente de planta industrial con banda transportadora y motores de plantas de producción). "
             "(Claxon de coche y sirenas de patrulla). "
             "(Ollas y cucharas golpeando, cubiertos sobre la mesa). "
             "(Ambiente de cocina con cafetera).",
