@@ -20,5 +20,6 @@ Los archivos de audio se descargan durante el despliegue desde Wikimedia Commons
 | cutlery.ogg | Cubiertos colocándose sobre una mesa | thore | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Cutlery_on_table.ogg |
 | car_horn.wav | Claxon real de automóvil | 15HPanska_Ruttner_Jan | CC0 1.0: https://commons.wikimedia.org/wiki/File:Car_Horn.wav |
 | coffee.ogg | Máquina de café preparando una taza | Mathieu Kappler | CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Coffee_machine_making_long_coffee.ogg |
+| siren.ogg | Sirena real de vehículo de emergencia | Konrad Gutkowski / Jonathan Nicolai / Work With Sounds | CC BY 4.0: https://commons.wikimedia.org/wiki/File:WWS_Fireenginesiren.ogg |
 
 Los audios se utilizan como grabaciones originales, con ajuste de nivel, recorte, repetición en bucle y fundidos para integrarlos a las escenas. Los archivos CC BY y CC BY-SA conservan su atribución y enlace a la licencia. No se generan ambientes sustitutos con ruido blanco, rosa o marrón cuando falta una grabación.
