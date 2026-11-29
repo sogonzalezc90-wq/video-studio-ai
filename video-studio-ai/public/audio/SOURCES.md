@@ -15,11 +15,13 @@ Los archivos de audio se descargan durante el despliegue desde Wikimedia Commons
 | door.ogg | Apertura de puerta con manija | stephan | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Door_handle_creaking.ogg |
 | water.ogg | Agua corriente | Fg2 | Dominio público: https://commons.wikimedia.org/wiki/File:Flowing-water-100019.ogg |
 | factory.ogg | Banda transportadora y motor eléctrico industrial | Konrad Gutkowski / Work With Sounds | CC BY 4.0: https://commons.wikimedia.org/wiki/File:WWS_Conveyorbelt.ogg |
-| kitchen.ogg | Ambiente real de cocina mientras se preparan alimentos | Akum20 | CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Kitchen_sounds_recorded_while_cooking.ogg |
 | pots.ogg | Golpes y percusión de olla y tapa metálicas | stilgar | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Metal_pot_and_lid_percu.ogg |
 | cutlery.ogg | Cubiertos colocándose sobre una mesa | thore | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Cutlery_on_table.ogg |
 | car_horn.wav | Claxon real de automóvil | 15HPanska_Ruttner_Jan | CC0 1.0: https://commons.wikimedia.org/wiki/File:Car_Horn.wav |
-| coffee.ogg | Máquina de café preparando una taza | Mathieu Kappler | CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Coffee_machine_making_long_coffee.ogg |
+| coffee.ogg | Máquina de espresso preparando café | hugh | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Espresso_machine.ogg |
+| boiling.ogg | Agua y alimentos hirviendo en una olla | hugh | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Boiling_lentils.ogg |
+| frying.ogg | Alimentos friéndose en aceite | ezwa | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Frying_fries_going_in_and_out_of_oil.ogg |
+| chopping.ogg | Cuchillo picando verduras sobre tabla | hugh | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Chopping_leeks.ogg |
 | siren.ogg | Sirena real de vehículo de emergencia | Konrad Gutkowski / Jonathan Nicolai / Work With Sounds | CC BY 4.0: https://commons.wikimedia.org/wiki/File:WWS_Fireenginesiren.ogg |
 | medical.ogg | Pitidos de monitor cardíaco hospitalario | samfk360 | CC0 1.0: https://commons.wikimedia.org/wiki/File:Heart_Monitor_Beep--freesound.org.oga |
 
