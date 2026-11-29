@@ -1,16 +1,24 @@
 (() => {
   "use strict";
   const ASSETS = {
-    rain: "/audio/rain.ogg?v=20261127-natural2",
-    forest: "/audio/forest.ogg?v=20261127-natural2",
-    birds: "/audio/birds.ogg?v=20261127-natural2",
-    footsteps: "/audio/footsteps.ogg?v=20261127-natural2",
-    cafe: "/audio/cafe.ogg?v=20261127-natural2",
-    city: "/audio/city.ogg?v=20261127-natural2",
-    engine: "/audio/engine.ogg?v=20261127-natural2",
-    workshop: "/audio/workshop.ogg?v=20261127-natural2",
-    door: "/audio/door.ogg?v=20261127-natural2",
-    water: "/audio/water.ogg?v=20261127-natural2"
+    rain: "/audio/rain.ogg?v=20261129-natural3",
+    forest: "/audio/forest.ogg?v=20261129-natural3",
+    birds: "/audio/birds.ogg?v=20261129-natural3",
+    footsteps: "/audio/footsteps.ogg?v=20261129-natural3",
+    cafe: "/audio/cafe.ogg?v=20261129-natural3",
+    city: "/audio/city.ogg?v=20261129-natural3",
+    engine: "/audio/engine.ogg?v=20261129-natural3",
+    workshop: "/audio/workshop.ogg?v=20261129-natural3",
+    door: "/audio/door.ogg?v=20261129-natural3",
+    water: "/audio/water.ogg?v=20261129-natural3",
+    factory: "/audio/factory.ogg?v=20261129-natural3",
+    kitchen: "/audio/kitchen.ogg?v=20261129-natural3",
+    pots: "/audio/pots.ogg?v=20261129-natural3",
+    cutlery: "/audio/cutlery.ogg?v=20261129-natural3",
+    car_horn: "/audio/car_horn.wav?v=20261129-natural3",
+    coffee: "/audio/coffee.ogg?v=20261129-natural3",
+    siren: "/audio/siren.ogg?v=20261129-natural3",
+    medical: "/audio/medical.ogg?v=20261129-natural3"
   };
   const CUES = {
     lluvia:["rain"], rain:["rain"],
@@ -28,9 +36,20 @@
     herramientas_taller:["workshop"], workshop:["workshop"], ambiente_construccion:["workshop"],
     construction:["workshop"],
     puerta:["door"], door:["door"],
-    agua:["water"], water:["water"], river:["water"]
+    agua:["water"], water:["water"], river:["water"],
+    ambiente_fabrica:["factory"], ambiente_fábrica:["factory"], ambiente_planta_industrial:["factory"],
+    ambiente_produccion:["factory"], factory:["factory"], industrial:["factory"],
+    motor_industrial:["factory"], motores_industriales:["factory"], motor_planta:["factory"],
+    motores_planta:["factory"], plant_motor:["factory"], banda_transportadora:["factory"],
+    ambiente_cocina:["kitchen"], kitchen:["kitchen"], cooking:["kitchen"],
+    ollas:["pots"], olla:["pots"], cacerola:["pots"], pots:["pots"],
+    cucharas:["cutlery"], cubiertos:["cutlery"], cutlery:["cutlery"],
+    cafetera:["coffee"], maquina_de_cafe:["coffee"], espresso:["coffee"], coffee:["coffee"],
+    claxon:["car_horn"], cláxon:["car_horn"], bocina:["car_horn"], honk:["car_horn"],
+    sirena_patrulla:["siren"], sirenas_patrulla:["siren"], sirena_ambulancia:["siren"], siren:["siren"],
+    monitor_cardiaco:["medical"], equipo_medico:["medical"], medical:["medical"]
   };
-  const ONE_SHOT = new Set(["door"]);
+  const ONE_SHOT = new Set(["door", "car_horn", "pots", "cutlery", "coffee", "siren"]);
   const decoded = new WeakMap();
   function assetKeys(cues) {
     const keys = new Set();
@@ -91,5 +110,5 @@
       }
     };
   }
-  window.VSANaturalAudio = { load, assetKeys, sources: ASSETS, version: "natural2" };
+  window.VSANaturalAudio = { load, assetKeys, sources: ASSETS, version: "natural3" };
 })();
