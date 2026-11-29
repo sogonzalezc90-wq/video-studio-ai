@@ -58,6 +58,23 @@
     {type:"insects",label:"Insectos / grillos",re:/\b(grillos|cigarras|insectos|chicharras)\b/i}
   ];
 
+  const LOCATION_GUIDES = {
+    clinic: "ENTORNO HOSPITALARIO: habitación clínica realista, cama médica, monitor y equipo sanitario solo si aparecen en el guion; superficies limpias y luz clínica.",
+    factory: "ENTORNO INDUSTRIAL: nave de producción amplia, maquinaria y bandas transportadoras, estructuras metálicas, señalización de seguridad y luz industrial coherente.",
+    home: "ENTORNO DOMÉSTICO: vivienda reconocible con muebles, puertas, ventanas, lámparas y objetos cotidianos acordes con la acción; evitar apariencia de oficina o local comercial.",
+    office: "ENTORNO DE OFICINA: escritorios, sillas de trabajo, computadoras, sala de juntas y luz interior corporativa, según la toma.",
+    workshop: "ENTORNO DE TALLER: elevador de vehículos, herramientas, bancos de trabajo, piezas mecánicas y organización realista de un taller.",
+    street: "ENTORNO URBANO: calle y banquetas, carriles, semáforos, edificios y vehículos colocados de forma coherente con la escena.",
+    cafe: "ENTORNO DE CAFETERÍA: barra, máquina de espresso, mesas, sillas, tazas y decoración de cafetería.",
+    restaurant: "ENTORNO DE RESTAURANTE: comedor, mesas, platos, cubiertos, cocina de servicio y mobiliario de restaurante.",
+    school: "ENTORNO ESCOLAR: aula o patio con pupitres, pizarrón, material educativo y mobiliario escolar.",
+    airport: "ENTORNO AEROPORTUARIO: terminal, mostradores, asientos, equipaje y puertas de embarque, sin inventar texto legible.",
+    station: "ENTORNO FERROVIARIO: andén, vías, señalización, tren y estructura de estación coherentes.",
+    construction: "ENTORNO DE OBRA: maquinaria pesada, materiales, andamios, herramientas y equipo de protección.",
+    park: "ENTORNO DE PARQUE: árboles, senderos, césped, bancas y vegetación natural.",
+    pool: "ENTORNO DE ALBERCA: vaso de piscina, borde húmedo, carriles o mobiliario acuático según el guion."
+  };
+
   const DIALOGUE = /^\s*([\p{L}][\p{L}\p{M} .'-]{0,35})\s*:\s*(.+)$/u;
   const SCENE = /^\s*(?:#{1,6}\s*)?(?:ESCENA\s+\d+\s*[—–:.-]?\s*|)([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 .,'’_-]{2,55})\s*$/;
   const SHOT = /^\s*TOMA\s+(\d+(?:\.\d+)*)\s*(?:[—–:.-]\s*)?(.*)$/i;
@@ -207,6 +224,7 @@
   function buildImagePrompt(shot,globalInstructions="",characters=[]) {
     const text=[shot?.title,shot?.description].filter(Boolean).join(". ");
     const context=[globalInstructions,...characters].filter(Boolean).join(". ");
+    const environment=classify(text).types.map(type=>LOCATION_GUIDES[type]).filter(Boolean).slice(0,2).join(" ");
     const vehicle=/\b(autom[oó]vil|coche|carro|auto|veh[ií]culo)\b/i.test(text);
     const motorcycle=/\b(moto|motocicleta)\b/i.test(text);
     const subjectRule=vehicle&&!motorcycle
@@ -215,6 +233,7 @@
     return [
       "Fotograma cinematográfico realista, composición profesional, formato panorámico 16:9, iluminación física coherente, detalle alto, profundidad de campo natural.",
       "ACCIÓN DE ESTA TOMA: "+text,
+      environment?"ESCENARIO, ARQUITECTURA Y UTILERÍA: "+environment:"",
       context?"CONTINUIDAD Y DIRECCIÓN DE ARTE: "+context:"",
       subjectRule,
       "Continuidad estricta: conservar edad, rostro, peinado, ropa y complexión de cada personaje entre tomas. Una sola escena coherente, sin collage, sin paneles, sin texto, sin subtítulos, sin marcas de agua."
