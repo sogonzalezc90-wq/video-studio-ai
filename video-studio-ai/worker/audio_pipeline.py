@@ -596,7 +596,7 @@ def _write_sfx(names, duration, target):
         "honk": ("car_horn", False, 0.82),
         "pots": ("pots", False, 0.78),
         "cutlery": ("cutlery", False, 0.78),
-        "cooking": ("frying", False, 0.62),
+        "cooking": ("pots", False, 0.62),
         "coffee": ("coffee", False, 0.78),
         "boiling": ("boiling", False, 0.72),
         "frying": ("frying", False, 0.72),
