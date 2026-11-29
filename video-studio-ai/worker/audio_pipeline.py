@@ -40,6 +40,7 @@ NATURAL_AUDIO_SOURCES = {
     "door": "https://upload.wikimedia.org/wikipedia/commons/7/74/Door_handle_creaking.ogg",
     "water": "https://upload.wikimedia.org/wikipedia/commons/2/26/Flowing-water-100019.ogg",
     "factory": "https://upload.wikimedia.org/wikipedia/commons/4/40/WWS_Conveyorbelt.ogg",
+    "plant_engine": "https://upload.wikimedia.org/wikipedia/commons/3/31/WWS_H.C.rstedenginerunning.ogg",
     "pots": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Metal_pot_and_lid_percu.ogg",
     "cutlery": "https://upload.wikimedia.org/wikipedia/commons/8/87/Cutlery_on_table.ogg",
     "car_horn": "https://upload.wikimedia.org/wikipedia/commons/8/8c/Car_Horn.wav",
@@ -56,6 +57,7 @@ NATURAL_AUDIO_FILES["car_horn"] = "car_horn.wav"
 NATURAL_AUDIO_CREDITS = {
     "city": {"title": "Sunday in the city street noise", "author": "cori", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Sunday_in_the_city_street_noise1.ogg"},
     "engine": {"title": "Maserati GranTurismo S Exhaust", "author": "lmartins", "license": "CC BY 4.0", "source": "https://commons.wikimedia.org/wiki/File:Maserati_GranTurismo_S_Exhaust.ogg"},
+    "plant_engine": {"title": "WWS H.C. Ørsted power plant engine running", "author": "Work With Sounds / Torsten Nilsson", "license": "CC BY 4.0", "source": "https://commons.wikimedia.org/wiki/File:WWS_H.C.rstedenginerunning.ogg"},
     "factory": {"title": "WWS Conveyorbelt", "author": "Konrad Gutkowski / Work With Sounds", "license": "CC BY 4.0", "source": "https://commons.wikimedia.org/wiki/File:WWS_Conveyorbelt.ogg"},
     "pots": {"title": "Metal pot and lid percu", "author": "stilgar", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Metal_pot_and_lid_percu.ogg"},
     "cutlery": {"title": "Cutlery on table", "author": "thore", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Cutlery_on_table.ogg"},
@@ -594,7 +596,7 @@ def _write_sfx(names, duration, target):
     inputs, labels = [], []
     recorded_effects = {
         "engine": ("engine", True, 0.58),
-        "plant_motor": ("factory", True, 0.52),
+        "plant_motor": ("plant_engine", True, 0.52),
         "honk": ("car_horn", False, 0.82),
         "pots": ("pots", False, 0.78),
         "cutlery": ("cutlery", False, 0.78),
