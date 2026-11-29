@@ -12,11 +12,13 @@
     door: "/audio/door.ogg?v=20261129-natural3",
     water: "/audio/water.ogg?v=20261129-natural3",
     factory: "/audio/factory.ogg?v=20261129-natural3",
-    kitchen: "/audio/kitchen.ogg?v=20261129-natural3",
     pots: "/audio/pots.ogg?v=20261129-natural3",
     cutlery: "/audio/cutlery.ogg?v=20261129-natural3",
     car_horn: "/audio/car_horn.wav?v=20261129-natural3",
     coffee: "/audio/coffee.ogg?v=20261129-natural3",
+    boiling: "/audio/boiling.ogg?v=20261129-natural3",
+    frying: "/audio/frying.ogg?v=20261129-natural3",
+    chopping: "/audio/chopping.ogg?v=20261129-natural3",
     siren: "/audio/siren.ogg?v=20261129-natural3",
     medical: "/audio/medical.ogg?v=20261129-natural3"
   };
@@ -41,7 +43,7 @@
     ambiente_produccion:["factory"], factory:["factory"], industrial:["factory"],
     motor_industrial:["factory"], motores_industriales:["factory"], motor_planta:["factory"],
     motores_planta:["factory"], plant_motor:["factory"], banda_transportadora:["factory"],
-    ambiente_cocina:["kitchen"], kitchen:["kitchen"], cooking:["kitchen"],
+    cooking:["frying"], frying:["frying"], boiling:["boiling"], chopping:["chopping"],
     ollas:["pots"], olla:["pots"], cacerola:["pots"], pots:["pots"],
     cucharas:["cutlery"], cubiertos:["cutlery"], cutlery:["cutlery"],
     cafetera:["coffee"], maquina_de_cafe:["coffee"], espresso:["coffee"], coffee:["coffee"],
@@ -50,7 +52,7 @@
     monitor_cardiaco:["medical"], equipo_medico:["medical"], medical:["medical"],
     sirena:["siren"], alarm:["siren"]
   };
-  const ONE_SHOT = new Set(["door", "car_horn", "pots", "cutlery", "coffee", "siren"]);
+  const ONE_SHOT = new Set(["door", "car_horn", "pots", "cutlery", "coffee", "boiling", "frying", "chopping", "siren"]);
   const decoded = new WeakMap();
   function assetKeys(cues) {
     const keys = new Set();
