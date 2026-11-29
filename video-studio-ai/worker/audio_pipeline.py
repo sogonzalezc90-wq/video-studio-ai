@@ -44,7 +44,7 @@ NATURAL_AUDIO_SOURCES = {
     "pots": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Metal_pot_and_lid_percu.ogg",
     "cutlery": "https://upload.wikimedia.org/wikipedia/commons/8/87/Cutlery_on_table.ogg",
     "car_horn": "https://upload.wikimedia.org/wikipedia/commons/8/8c/Car_Horn.wav",
-    "coffee": "https://upload.wikimedia.org/wikipedia/commons/0/0b/Coffee_machine_making_long_coffee.ogg",
+    "coffee": "https://upload.wikimedia.org/wikipedia/commons/5/56/Coffee_machine_making_long_coffee.ogg",
 }
 NATURAL_AUDIO_FILES = {name: name + ".ogg" for name in NATURAL_AUDIO_SOURCES}
 NATURAL_AUDIO_FILES["car_horn"] = "car_horn.wav"
