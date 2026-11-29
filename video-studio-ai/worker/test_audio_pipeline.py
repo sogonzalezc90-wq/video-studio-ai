@@ -392,6 +392,12 @@ class AudioPipelineTests(unittest.TestCase):
         self.assertEqual(names.count("alarm"), 1, "Patrol sirens must not duplicate the separately requested medical alarm")
         self.assertEqual(mood, None)
 
+    def test_final_mp4_embeds_the_audio_asset_credits(self):
+        worker_source = Path(__file__).with_name("kaggle_supabase_worker.py").read_text(encoding="utf-8")
+        self.assertIn("audio_asset_credits.json", worker_source)
+        self.assertIn('mux_command.extend(["-metadata", "comment=" + credit_comment])', worker_source)
+        self.assertIn("Audio was trimmed/looped and mixed for scene timing.", worker_source)
+
     def test_new_real_audio_assets_have_explicit_reuse_credits(self):
         self.assertEqual(audio.AMBIENCE_ASSETS["factory"], ("factory",))
         for name in ("city", "engine", "factory", "plant_engine", "pots", "cutlery", "car_horn", "coffee", "boiling", "frying", "chopping", "siren", "alarm", "medical"):
