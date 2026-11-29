@@ -21,5 +21,6 @@ Los archivos de audio se descargan durante el despliegue desde Wikimedia Commons
 | car_horn.wav | Claxon real de automóvil | 15HPanska_Ruttner_Jan | CC0 1.0: https://commons.wikimedia.org/wiki/File:Car_Horn.wav |
 | coffee.ogg | Máquina de café preparando una taza | Mathieu Kappler | CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Coffee_machine_making_long_coffee.ogg |
 | siren.ogg | Sirena real de vehículo de emergencia | Konrad Gutkowski / Jonathan Nicolai / Work With Sounds | CC BY 4.0: https://commons.wikimedia.org/wiki/File:WWS_Fireenginesiren.ogg |
+| medical.ogg | Pitidos de monitor cardíaco hospitalario | samfk360 | CC0 1.0: https://commons.wikimedia.org/wiki/File:Heart_Monitor_Beep--freesound.org.oga |
 
 Los audios se utilizan como grabaciones originales, con ajuste de nivel, recorte, repetición en bucle y fundidos para integrarlos a las escenas. Los archivos CC BY y CC BY-SA conservan su atribución y enlace a la licencia. No se generan ambientes sustitutos con ruido blanco, rosa o marrón cuando falta una grabación.
