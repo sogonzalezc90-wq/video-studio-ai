@@ -44,6 +44,7 @@ NATURAL_AUDIO_SOURCES = {
     "pots": "https://upload.wikimedia.org/wikipedia/commons/e/e1/Metal_pot_and_lid_percu.ogg",
     "cutlery": "https://upload.wikimedia.org/wikipedia/commons/8/87/Cutlery_on_table.ogg",
     "car_horn": "https://upload.wikimedia.org/wikipedia/commons/8/8c/Car_Horn.wav",
+    "coffee": "https://upload.wikimedia.org/wikipedia/commons/0/0b/Coffee_machine_making_long_coffee.ogg",
 }
 NATURAL_AUDIO_FILES = {name: name + ".ogg" for name in NATURAL_AUDIO_SOURCES}
 NATURAL_AUDIO_FILES["car_horn"] = "car_horn.wav"
@@ -53,6 +54,7 @@ NATURAL_AUDIO_CREDITS = {
     "pots": {"title": "Metal pot and lid percu", "author": "stilgar", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Metal_pot_and_lid_percu.ogg"},
     "cutlery": {"title": "Cutlery on table", "author": "thore", "license": "Public domain", "source": "https://commons.wikimedia.org/wiki/File:Cutlery_on_table.ogg"},
     "car_horn": {"title": "Car Horn", "author": "15HPanska_Ruttner_Jan", "license": "CC0 1.0", "source": "https://commons.wikimedia.org/wiki/File:Car_Horn.wav"},
+    "coffee": {"title": "Coffee machine making long coffee", "author": "Mathieu Kappler", "license": "CC BY-SA 4.0", "source": "https://commons.wikimedia.org/wiki/File:Coffee_machine_making_long_coffee.ogg"},
 }
 NATURAL_AUDIO_BASE_URL = os.environ.get("VSA_NATURAL_AUDIO_BASE_URL", "https://video-studio-ai.pages.dev/audio")
 USED_AUDIO_ASSETS = set()
@@ -585,6 +587,7 @@ def _write_sfx(names, duration, target):
         "pots": ("pots", False, 0.78),
         "cutlery": ("cutlery", False, 0.78),
         "cooking": ("kitchen", True, 0.42),
+        "coffee": ("coffee", False, 0.78),
         "footsteps": ("footsteps", True, 0.72),
         "door": ("door", False, 0.72),
         "tools": ("workshop", True, 0.48),
