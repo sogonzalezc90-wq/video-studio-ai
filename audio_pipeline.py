@@ -99,8 +99,8 @@ def _split_scenes(prompt, duration):
             "dialogues": _extract_dialogues(block),
             "mood": _mood(_audio_cue_text(block)),
             "music_enabled": bool(re.search(r"\b(música|musica|banda sonora|soundtrack|instrumental)\b", _audio_cue_text(block))),
-            "ambience": _ambience(_audio_cue_text(block)),
-            "effects": _effects(_audio_cue_text(block)),
+            "ambience": _ambience(block),
+            "effects": _effects(block),
         })
         cursor += scene_duration
     return result
@@ -171,7 +171,7 @@ def _audio_cue_text(text):
     return " ".join(re.findall(r"\(([^()]*)\)", str(text or ""))).strip().lower()
 
 def _ambience(text):
-    t = _audio_cue_text(text) if "(" in str(text or "") else str(text or "").lower()
+    t = _audio_cue_text(text)
     if not t.strip():
         return []
     rules = {
@@ -517,16 +517,21 @@ def build_audio_track(prompt, duration, work_dir, audio_script=None, voice_choic
             target_scene = next((scene for scene in scenes
                                  if scene["start"] <= cue_time < scene["start"] + scene["duration"]),
                                 scenes[-1])
-            target_scene["ambience"] = list(dict.fromkeys(target_scene["ambience"] + _ambience(cue)))
-            target_scene["effects"] = list(dict.fromkeys(target_scene["effects"] + _effects(cue)))
+            target_scene["ambience"] = list(dict.fromkeys(target_scene["ambience"] + _ambience(directive.get("text") or "")))
+            target_scene["effects"] = list(dict.fromkeys(target_scene["effects"] + _effects(directive.get("text") or "")))
             if re.search(r"\b(música|musica|banda sonora|soundtrack|instrumental)\b", cue):
                 target_scene["music_enabled"] = True
                 target_scene["mood"] = _mood(cue)
+    explicit_audio_cues = " ".join(
+        [_audio_cue_text(prompt)] +
+        [_audio_cue_text(item.get("text") or "") for item in (audio_script.get("scene_directives", []) if isinstance(audio_script, dict) else []) if isinstance(item, dict)]
+    ).strip()
+    allowed_effects = set(_effects("(" + explicit_audio_cues + ")")) if explicit_audio_cues else set()
     for item in script_effects[:160]:
         if not isinstance(item, dict):
             continue
         name = str(item.get("name") or "").strip().lower()
-        if name not in {"engine", "plant_motor", "honk", "siren", "footsteps", "door", "impact", "tools", "crowd", "gunshot", "explosion", "glass", "phone", "alarm", "water", "applause", "animal", "pots", "cutlery", "coffee", "medical", "printer", "typing", "cash_register", "train", "aircraft", "construction", "wind_chime"}:
+        if name not in allowed_effects:
             continue
         try:
             absolute_time = max(0.0, min(duration, float(item.get("time_seconds", 0))))
