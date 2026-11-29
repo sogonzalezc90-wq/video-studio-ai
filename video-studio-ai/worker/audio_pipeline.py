@@ -69,9 +69,8 @@ AMBIENCE_ASSETS = {
     "farm": ("forest", "birds"),
     "construction": ("workshop",), "workshop": ("workshop",),
     "factory": ("factory",), "plant": ("factory",), "industrial": ("factory",),
-    "kitchen": ("kitchen",), "river": ("water",), "water": ("water",),
-    "factory": ("factory",), "plant": ("factory",), "industrial": ("factory",),
     "kitchen": ("kitchen",), "home_kitchen": ("kitchen",),
+    "river": ("water",), "water": ("water",),
 }
 
 def _natural_audio_file(name):
@@ -79,7 +78,7 @@ def _natural_audio_file(name):
         raise ValueError("No hay una grabación natural registrada para: " + str(name))
     folder = ROOT / "natural_audio"
     folder.mkdir(parents=True, exist_ok=True)
-    target = folder / (name + ".ogg")
+    target = folder / NATURAL_AUDIO_FILES[name]
     if not target.exists() or target.stat().st_size < 2048:
         urls = []
         if NATURAL_AUDIO_BASE_URL:
