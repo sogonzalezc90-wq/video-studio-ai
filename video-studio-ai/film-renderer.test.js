@@ -18,7 +18,7 @@ test("2D film renderer prepares and caches approved Speechify dialogue without c
  assert.ok(source.includes("character?.voice"));
  assert.ok(source.includes("manifest.speechifyAudio"));
  assert.ok(source.includes("audioCtx.decodeAudioData"));
- assert.ok(source.includes("No se sustituirá automáticamente"));
+ assert.ok(source.includes("no se sustituirá automáticamente"));
  assert.ok(!source.includes('action:"generate_speech"'));
 });
 test("long-film renderer only adds a score when a shot explicitly requests music",()=>{
