@@ -393,7 +393,7 @@ class AudioPipelineTests(unittest.TestCase):
         self.assertEqual(mood, None)
 
     def test_final_mp4_embeds_the_audio_asset_credits(self):
-        worker_source = Path(__file__).with_name("kaggle_supabase_worker.py").read_text(encoding="utf-8")
+        worker_source = pathlib.Path(__file__).with_name("kaggle_supabase_worker.py").read_text(encoding="utf-8")
         self.assertIn("audio_asset_credits.json", worker_source)
         self.assertIn('mux_command.extend(["-metadata", "comment=" + credit_comment])', worker_source)
         self.assertIn("Audio was trimmed/looped and mixed for scene timing.", worker_source)
