@@ -9,6 +9,9 @@
     {type:"restaurant",label:"Restaurante",re:/\b(restaurante|comensales|mesero|mesera|chef|comedor|men[uú]|reservaci[oó]n)\b/i},
     {type:"cafe",label:"Cafetería",re:/\b(caf[eé]|cafeter[ií]a|barista|m[aá]quina de espresso|terraza de caf[eé])\b/i},
     {type:"racetrack",label:"Autódromo / pista de carreras",re:/\b(aut[oó]dromo|circuito|pista de carreras|boxes|parrilla de salida|bandera a cuadros|pit lane|carrera de autos)\b/i},
+    {type:"factory",label:"Planta industrial / producción",re:/\b(f[aá]brica|planta industrial|planta de producci[oó]n|l[ií]nea de producci[oó]n|maquinaria industrial|ensambladora)\b/i},
+    {type:"home",label:"Casa / hogar",re:/\b(casa|hogar|sala de estar|dormitorio|cocina familiar|patio de casa|departamento|vivienda)\b/i},
+    {type:"office",label:"Oficina / corporativo",re:/\b(oficina|corporativo|sala de juntas|cub[ií]culo|recepci[oó]n empresarial)\b/i},
     {type:"street",label:"Calle / avenida",re:/\b(calle|avenida|boulevard|cruce peatonal|sem[aá]foro|banqueta|tr[aá]fico|claxon|bocina)\b/i},
     {type:"library",label:"Biblioteca / librería",re:/\b(biblioteca|librer[ií]a|sala de lectura|archivo)\b/i},
     {type:"school",label:"Escuela / colegio",re:/\b(escuela|colegio|sal[oó]n de clases|aula|recreo|patio escolar)\b/i},
@@ -18,6 +21,8 @@
     {type:"park",label:"Parque / jardín",re:/\b(parque|jard[ií]n p[uú]blico|columpio|juegos infantiles)\b/i},
     {type:"pool",label:"Alberca / piscina",re:/\b(alberca|piscina|chapoteadero|nataci[oó]n)\b/i},
     {type:"bus",label:"Autobús / terminal",re:/\b(autob[uú]s|cami[oó]n urbano|terminal de autobuses|parada de autob[uú]s)\b/i},
+    {type:"airport",label:"Aeropuerto / terminal aérea",re:/\b(aeropuerto|terminal a[eé]rea|sala de abordaje|pista de aterrizaje|avi[oó]n)\b/i},
+    {type:"station",label:"Estación / transporte ferroviario",re:/\b(estaci[oó]n de tren|estaci[oó]n de metro|and[eé]n|ferrocarril|vag[oó]n)\b/i},
     {type:"construction",label:"Construcción / obra",re:/\b(construcci[oó]n|obra|maquinaria pesada|excavadora|taladro|demolici[oó]n)\b/i},
     {type:"theater",label:"Teatro / cine",re:/\b(teatro|cine|sala de cine|escenario|butacas|proyecci[oó]n)\b/i},
     {type:"gym",label:"Gimnasio / deporte",re:/\b(gimnasio|pesas|mancuernas|caminadora|entrenamiento)\b/i},
@@ -305,8 +310,16 @@
       ambiente_autobus:["ambiente de autobús","ambiente de autobus"],construction:["ambiente de obra","ambiente de construcción"],
       workshop:["herramientas de taller","compresor","taladro","llave inglesa","soldadura"],
       door:["puerta abriéndose","puerta cerrándose","portazo"],impact:["impacto","choque","golpe"],
-      engine:["motor","motores","acelerando","revoluciones","cambios de velocidad"],
-      skid:["neumáticos derrapando","llantas derrapando","derrape"],alarm:["sirenas","sirena","alarma"],
+      engine:["motor de coche","motor de automóvil","motor de automovil","motor","motores","acelerando","revoluciones","cambios de velocidad"],
+      factory:["ambiente de fábrica","ambiente de fabrica","ambiente de planta industrial","ambiente de planta de producción","ambiente de planta de produccion","ambiente de línea de producción","ambiente de linea de produccion"],
+      kitchen:["ambiente de cocina"],
+      plant_motor:["motor industrial","motores industriales","motor de planta","motores de planta","motores de plantas","motores de plantas de producción","motores de plantas de produccion","banda transportadora","maquinaria industrial"],
+      honk:["claxon","cláxon","bocina de coche","bocina de automóvil","bocina de automovil"],
+      siren:["sirena de patrulla","sirenas de patrulla","sirena de ambulancia","sirenas de ambulancia"],
+      pots:["ollas","olla","cacerola","tapa de olla","ollas y cucharas"],
+      cutlery:["cucharas","cuchara","cubiertos","tenedores","platos y cubiertos"],
+      coffee:["cafetera","máquina de café","maquina de cafe","espresso","molino de café","molino de cafe"],
+      skid:["neumáticos derrapando","llantas derrapando","derrape"],alarm:["alarma","alerta"],
       birds:["pájaros","pajaros","aves cantando"],animal:["rugido","animales"],dog:["ladridos"],cat:["maullido"],
       horse:["relincho","galope"],water:["agua salpicando","agua corriendo","olas"],
       crowd:["multitud","espectadores","aplausos"],chatter:["conversaciones de fondo","murmullos"],
@@ -323,6 +336,14 @@
     directives.forEach(directive=>Object.entries(rules).forEach(([name,phrases])=>{
       if(phrases.some(phrase=>directive.includes(phrase))&&!cues.includes(name))cues.push(name);
     }));
+    if(cues.includes("plant_motor")) {
+      const genericEngine=cues.indexOf("engine");
+      if(genericEngine>=0)cues.splice(genericEngine,1);
+    }
+    if(cues.includes("siren")) {
+      const genericAlarm=cues.indexOf("alarm");
+      if(genericAlarm>=0)cues.splice(genericAlarm,1);
+    }
     return cues;
   }
 
