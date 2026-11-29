@@ -381,12 +381,12 @@ class AudioPipelineTests(unittest.TestCase):
             "(Ollas y cucharas golpeando, cubiertos sobre la mesa). "
             "(Cafetera, ollas y cucharas, cubiertos, agua hirviendo, "
             "friendo alimentos en una sartén y picar verduras). "
-            "(Monitor cardíaco emitiendo pitidos).",
+            "(Monitor cardíaco emitiendo pitidos y alarma médica).",
             18,
         )
         names = [event["name"] for event in events]
         self.assertIn("factory", ambience)
-        for expected in ("plant_motor", "honk", "siren", "pots", "cutlery", "coffee", "boiling", "frying", "chopping", "medical_beep"):
+        for expected in ("plant_motor", "honk", "siren", "pots", "cutlery", "coffee", "boiling", "frying", "chopping", "medical_beep", "alarm"):
             self.assertIn(expected, names)
         self.assertNotIn("engine", names, "Industrial motors must not be misclassified as car engines")
         self.assertNotIn("alarm", names, "Patrol sirens must not duplicate as generic alarms")
@@ -394,7 +394,7 @@ class AudioPipelineTests(unittest.TestCase):
 
     def test_new_real_audio_assets_have_explicit_reuse_credits(self):
         self.assertEqual(audio.AMBIENCE_ASSETS["factory"], ("factory",))
-        for name in ("city", "engine", "factory", "pots", "cutlery", "car_horn", "coffee", "boiling", "frying", "chopping", "siren", "medical"):
+        for name in ("city", "engine", "factory", "pots", "cutlery", "car_horn", "coffee", "boiling", "frying", "chopping", "siren", "alarm", "medical"):
             self.assertIn(name, audio.NATURAL_AUDIO_SOURCES)
             self.assertIn(name, audio.NATURAL_AUDIO_CREDITS)
             self.assertTrue(audio.NATURAL_AUDIO_CREDITS[name]["source"].startswith("https://commons.wikimedia.org/"))
