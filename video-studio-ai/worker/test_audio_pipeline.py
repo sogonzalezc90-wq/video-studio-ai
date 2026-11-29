@@ -389,7 +389,7 @@ class AudioPipelineTests(unittest.TestCase):
         for expected in ("plant_motor", "honk", "siren", "pots", "cutlery", "coffee", "boiling", "frying", "chopping", "medical_beep", "alarm"):
             self.assertIn(expected, names)
         self.assertNotIn("engine", names, "Industrial motors must not be misclassified as car engines")
-        self.assertNotIn("alarm", names, "Patrol sirens must not duplicate as generic alarms")
+        self.assertEqual(names.count("alarm"), 1, "Patrol sirens must not duplicate the separately requested medical alarm")
         self.assertEqual(mood, None)
 
     def test_new_real_audio_assets_have_explicit_reuse_credits(self):
