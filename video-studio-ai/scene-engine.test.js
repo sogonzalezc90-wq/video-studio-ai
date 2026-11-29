@@ -186,6 +186,26 @@ test("recognizes factory, home, office and transport scene locations", () => {
   });
 });
 
+test("image prompts add architecture and props for different real-world locations", () => {
+  const factory = engine.buildImagePrompt({
+    title: "Línea de producción",
+    description: "La escena ocurre en una planta industrial con una banda transportadora."
+  });
+  const home = engine.buildImagePrompt({
+    title: "Conversación familiar",
+    description: "Dos hermanos hablan en la sala de estar de su casa."
+  });
+  const hospital = engine.buildImagePrompt({
+    title: "Habitación clínica",
+    description: "Una paciente descansa en un hospital."
+  });
+  assert.match(factory, /ENTORNO INDUSTRIAL/);
+  assert.match(factory, /bandas transportadoras/);
+  assert.match(home, /ENTORNO DOMÉSTICO/);
+  assert.match(home, /muebles, puertas, ventanas/);
+  assert.match(hospital, /ENTORNO HOSPITALARIO/);
+});
+
 test("routes new explicit industrial, street, kitchen and hospital effects", () => {
   const result = engine.analyze([
     "ESCENA 1 — PLANTA INDUSTRIAL",
