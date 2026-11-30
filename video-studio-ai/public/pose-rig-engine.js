@@ -401,6 +401,7 @@
           drawPart(ctx,part,rig.configured?configuredMotion(part,rig,action,phase):motionFor(partName,action,phase));
           if(partName==="head")drawFace(ctx,rig,segment,phase,name,0);
         });
+        if(rig.configured&&rig.face&&!order.includes("head"))drawFace(ctx,rig,segment,phase,name,0);
         ctx.restore();return;
       }
       const maxWidth=canvas.width*.27,maxHeight=canvas.height*.62;
@@ -417,6 +418,7 @@
         drawPart(ctx,part,rig.configured?configuredMotion(part,rig,action,phase):motionFor(partName,action,phase));
         if(partName==="head")drawFace(ctx,rig,segment,phase,name,0);
       });
+      if(rig.configured&&rig.face&&!order.includes("head"))drawFace(ctx,rig,segment,phase,name,0);
       ctx.restore();
     });
   }
