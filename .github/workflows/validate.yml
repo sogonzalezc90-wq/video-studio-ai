@@ -31,8 +31,13 @@ jobs:
           node --check video-studio-ai/public/film-renderer.js
           node --check video-studio-ai/public/production-ui.js
           node --check video-studio-ai/public/video-maker.js
+          node --check video-studio-ai/public/cpu-render-client.js
       - name: Check Cloudflare Pages Function syntax
         run: node --input-type=module --check < video-studio-ai/functions/api/jobs.js
+      - name: Check remote CPU worker and proxy syntax
+        run: |
+          node --check video-studio-ai/cpu-render-worker/server.mjs
+          node --input-type=module --check < video-studio-ai/functions/api/cpu-render.js
       - name: Run JavaScript contract tests
         run: npm test
         working-directory: video-studio-ai
