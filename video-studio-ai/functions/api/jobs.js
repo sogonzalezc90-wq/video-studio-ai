@@ -36,15 +36,10 @@ function encodeBase64(bytes) {
   return btoa(binary);
 }
 
-export async function onRequestGet({request,env}) {
-  const token=(request.headers.get("authorization")||"").startsWith("Bearer ");
-  if(token) {
-    try { return await listVideoJobs(request,env); }
-    catch(error) { return json({ok:false,error:"jobs_query_failed",message:error.message},500); }
-  }
+export async function onRequestGet({env}) {
   return json({
     ok:true,
-    policy:{billing:"speechify-free-only-no-paid-fallback",paidFallback:false,model:IMAGE_MODEL,speechProvider:SPEECH_PROVIDER,speechModel:SPEECHIFY_MODEL,speechLanguage:SPEECHIFY_LANGUAGE,speechMonthlyAppCapCharacters:450000,speechBatchMaxCharacters:MAX_SPEECH_BATCH_CHARS,speechRequestMaxCharacters:MAX_SPEECH_TEXT,speechFreeTier:"Speechify Free: 500,000 characters/month; app stops at 450,000"},
+    policy:{billing:"workers-ai-free-allocation-only-no-paid-fallback",paidFallback:false,model:IMAGE_MODEL,speechProvider:SPEECH_PROVIDER,speechModel:SPEECHIFY_MODEL,speechLanguage:SPEECHIFY_LANGUAGE,speechMonthlyAppCapCharacters:450000,speechBatchMaxCharacters:MAX_SPEECH_BATCH_CHARS,speechRequestMaxCharacters:MAX_SPEECH_TEXT,speechFreeTier:"Speechify Free: 500,000 characters/month; app stops at 450,000",videoMode:"2d-local-only",neuralVideo:false,gpuVideo:false},
     diagnostics:{AI:Boolean(env.AI),SPEECHIFY_API_KEY:Boolean(env.SPEECHIFY_API_KEY),SUPABASE_URL:Boolean(env.SUPABASE_URL),SUPABASE_ANON_KEY:Boolean(env.SUPABASE_ANON_KEY)}
   });
 }
@@ -69,10 +64,10 @@ function quotaError(error) {
   return /quota|limit|neuron|daily|exceed|capacity|rate.?limit/i.test(message);
 }
 
-async function queueAuth(request, env) {
+async function userAuth(request, env) {
   const auth=request.headers.get("authorization")||"";
   const token=auth.startsWith("Bearer ")?auth.slice(7):"";
-  if(!token) return {error:json({ok:false,error:"unauthorized",message:"Inicia sesión para consultar tus trabajos."},401)};
+  if(!token) return {error:json({ok:false,error:"unauthorized",message:"Inicia sesión para utilizar los servicios del estudio."},401)};
   if(!env.SUPABASE_URL||!env.SUPABASE_ANON_KEY) return {error:json({ok:false,error:"supabase_server_config_missing",message:"Falta la configuración de Supabase en Cloudflare."},503)};
   const base=env.SUPABASE_URL.replace(/\/$/,"");
   const verified=await fetch(base+"/auth/v1/user",{headers:{apikey:env.SUPABASE_ANON_KEY,authorization:"Bearer "+token}});
@@ -125,217 +120,6 @@ async function synthesizeSpeechify(text,voice,env){
   const bytes=new Uint8Array(await response.arrayBuffer());if(!bytes.length)throw new Error("Speechify devolvió un audio vacío.");return bytes;
 }
 
-async function createOptionalDialogueScript(prompt,durationSeconds,env) {
-  if(env.VSA_ENABLE_AI_DIALOGUE!=="true"||!env.AI?.run) return null;
-  try {
-    const result=await env.AI.run("@cf/meta/llama-3.2-1b-instruct",{
-      messages:[
-        {role:"system",content:"Eres guionista de doblaje en español latino mexicano. Devuelve exclusivamente JSON válido {\"dialogues\":[{\"speaker\":\"nombre exacto\",\"text\":\"frase\",\"position\":0.0}]}. Usa solo personajes nombrados en la historia, no inventes hechos. Máximo 18 frases de 180 caracteres. position entre 0 y 1."},
-        {role:"user",content:"Duración: "+durationSeconds+" segundos. Historia:\n"+prompt.slice(0,10000)}
-      ],max_tokens:1100,temperature:0.65
-    });
-    const raw=typeof result?.response==="string"?result.response:typeof result?.output_text==="string"?result.output_text:"";
-    const first=raw.indexOf("{"),last=raw.lastIndexOf("}");
-    if(first<0||last<=first)return null;
-    const parsed=JSON.parse(raw.slice(first,last+1));
-    const dialogues=(Array.isArray(parsed?.dialogues)?parsed.dialogues:[]).slice(0,18).flatMap(line=>{
-      const speaker=typeof line?.speaker==="string"?line.speaker.trim().slice(0,50):"";
-      const text=typeof line?.text==="string"?line.text.trim().slice(0,180):"";
-      const position=Number(line?.position);
-      if(!speaker||text.length<2||!prompt.toLowerCase().includes(speaker.toLowerCase()))return [];
-      return [{speaker,text,position:Number.isFinite(position)?Math.max(0,Math.min(1,position)):0.5}];
-    });
-    return dialogues.length?{source:"workers-ai-generated",dialogues}:null;
-  } catch(error) {
-    console.warn("Optional AI dialogue generation unavailable.",error?.message||error);
-    return null;
-  }
-}
-async function listVideoJobs(request,env) {
-  const auth=await queueAuth(request,env);
-  if(auth.error)return auth.error;
-  const response=await fetch(auth.base+"/rest/v1/video_jobs?select=id,project_id,duration_seconds,segment_seconds,total_segments,status,progress,completed_segments,output_path,error_message,created_at,updated_at&user_id=eq."+encodeURIComponent(auth.user.id)+"&order=created_at.desc&limit=1000",{
-    headers:{apikey:auth.key,authorization:"Bearer "+auth.token}
-  });
-  const rows=await response.json().catch(()=>[]);
-  if(!response.ok){const db=Array.isArray(rows)?rows[0]:rows;const code=db?.code||"sin código";const detail=[db?.message,db?.details,db?.hint].filter(Boolean).join(" · ");return json({ok:false,error:"jobs_query_failed",message:"No se pudieron consultar los trabajos de video (Supabase "+code+"). "+(detail||"Comprueba que exista la tabla public.video_jobs y que la migración esté aplicada."),details:rows},response.status);}
-  for(const job of rows){
-    if(job.status==="completed"&&job.output_path){
-      const signed=await fetch(auth.base+"/storage/v1/object/sign/video-renders/"+job.output_path.split("/").map(encodeURIComponent).join("/"),{
-        method:"POST",headers:{apikey:auth.key,authorization:"Bearer "+auth.token,"content-type":"application/json"},body:JSON.stringify({expiresIn:3600})
-      });
-      if(signed.ok){const data=await signed.json();job.download_url=data.signedURL?.startsWith("http")?data.signedURL:auth.base+"/storage/v1"+data.signedURL;}
-    }
-  }
-  return json({ok:true,ready:true,status:"queue_connected",label:"Cola de trabajos conectada",jobs:rows});
-}
-async function createVideoJob(request,env,body,auth) {
-  return json({ok:false,error:"neural_video_disabled",message:"VIDEO STUDIO AI produce exclusivamente animación 2D local. La cola Wan 2.2/Kaggle GPU está deshabilitada por las reglas del proyecto."},410);
-  const prompt=typeof body.prompt==="string"?body.prompt.trim():"";
-  const durationSeconds=Number(body.durationSeconds);
-  const segmentSeconds=Number(body.segmentSeconds||30);
-  const projectId=typeof body.projectId==="string"?body.projectId:null;
-  if(prompt.length<30)return json({ok:false,error:"invalid_prompt",message:"La historia debe contener al menos 30 caracteres."},400);
-  if(!Number.isInteger(durationSeconds)||durationSeconds<15||durationSeconds>1200)return json({ok:false,error:"invalid_duration",message:"La duración debe estar entre 15 segundos y 20 minutos."},400);
-  if(![15,30].includes(segmentSeconds)||durationSeconds%segmentSeconds!==0)return json({ok:false,error:"invalid_segment_size",message:"Elige segmentos de 15 o 30 segundos que dividan exactamente la duración."},400);
-  if(!projectId)return json({ok:false,error:"project_required",message:"Selecciona el proyecto donde guardar el video."},400);
-  const ownerCheck=await fetch(auth.base+"/rest/v1/projects?select=id&id=eq."+encodeURIComponent(projectId)+"&user_id=eq."+encodeURIComponent(auth.user.id),{
-    headers:{apikey:auth.key,authorization:"Bearer "+auth.token}
-  });
-  const owned=await ownerCheck.json().catch(()=>[]);
-  if(!ownerCheck.ok||!Array.isArray(owned)||!owned.length)return json({ok:false,error:"project_not_owned",message:"El proyecto seleccionado no existe o no pertenece a tu cuenta."},403);
-
-  // The GPU worker must receive the exact production plan created in the film studio.
-  const manifestUrl=auth.base+"/rest/v1/production_manifests?select=id,manifest&project_id=eq."+encodeURIComponent(projectId)
-    +"&user_id=eq."+encodeURIComponent(auth.user.id)+"&order=updated_at.desc&limit=1";
-  const manifestResponse=await fetch(manifestUrl,{headers:{apikey:auth.key,authorization:"Bearer "+auth.token}});
-  const manifestRows=await manifestResponse.json().catch(()=>[]);
-  if(!manifestResponse.ok)return json({ok:false,error:"production_manifest_lookup_failed",message:"No se pudo recuperar el plan cinematográfico del proyecto."},manifestResponse.status);
-  const productionManifest=Array.isArray(manifestRows)&&manifestRows.length?manifestRows[0].manifest:null;
-  const manifestSegments=Array.isArray(productionManifest?.segments)?productionManifest.segments:[];
-  if(!productionManifest||Number(productionManifest.targetSeconds)!==durationSeconds
-      ||Number(productionManifest.maxSegmentSeconds)!==segmentSeconds
-      ||manifestSegments.length!==durationSeconds/segmentSeconds){
-    return json({ok:false,error:"production_plan_mismatch",message:"Prepara o actualiza el plan en Estudio de producción cinematográfica con la misma duración y segmentos antes de enviar a Kaggle."},409);
-  }
-  const invalidAudioPlan=manifestSegments.filter(segment=>{
-    const sources=Array.isArray(segment.audioSources)?segment.audioSources:[];
-    if(!sources.length)return true;
-    let cursor=0;
-    for(const source of sources){
-      const offset=Number(source?.offsetSeconds),span=Number(source?.durationSeconds);
-      if(!Number.isFinite(offset)||!Number.isFinite(span)||span<=0||Math.abs(offset-cursor)>0.02
-          ||typeof source?.text!=="string")return true;
-      cursor+=span;
-    }
-    return Math.abs(cursor-Number(segment.durationSeconds))>0.02;
-  });
-  if(invalidAudioPlan.length){
-    return json({ok:false,error:"production_audio_plan_invalid",message:"El diseño sonoro por toma está incompleto o tiene huecos. Regenera y guarda el plan de producción antes de enviar a Kaggle.",details:{segments:invalidAudioPlan.map(segment=>segment.id)}},409);
-  }
-  const missingMasters=manifestSegments.filter(segment=>!segment.assets?.image?.storagePath);
-  if(missingMasters.length){
-    return json({ok:false,error:"segment_master_images_missing",message:"Faltan imágenes maestras en "+missingMasters.length+" segmento(s). Genera y guarda la imagen de cada segmento en Estudio de producción antes de iniciar Wan 2.2.",details:{missing:missingMasters.map(segment=>segment.id)}},409);
-  }
-  const masterPaths=manifestSegments.map(segment=>String(segment.assets.image.storagePath));
-  const masterAssetCheck=await fetch(auth.base+"/rest/v1/project_assets?select=storage_path&project_id=eq."+encodeURIComponent(projectId)
-    +"&user_id=eq."+encodeURIComponent(auth.user.id),{headers:{apikey:auth.key,authorization:"Bearer "+auth.token}});
-  const masterAssetRows=await masterAssetCheck.json().catch(()=>[]);
-  const ownedMasterPaths=new Set((Array.isArray(masterAssetRows)?masterAssetRows:[]).map(asset=>String(asset.storage_path||"")));
-  if(!masterAssetCheck.ok||masterPaths.some(path=>!ownedMasterPaths.has(path)))
-    return json({ok:false,error:"segment_master_not_owned",message:"Una o más imágenes maestras no están guardadas como recursos del proyecto seleccionado."},403);
-  // Dialogue timing and character voice assignments come from the saved production manifest.
-  const plannedDialogues=manifestSegments.flatMap(segment=>(segment.dialogues||[]).map(line=>({
-    speaker:String(line.character||"").trim(),
-    text:String(line.text||"").trim(),
-    voice:String(segment.voiceAssignments?.[line.character]||""),
-    time_seconds:Number(segment.startSeconds||0)+Math.max(0,Number(line.atSeconds)||0)
-  }))).filter(line=>line.speaker&&line.text.length>1);
-  // Effects are parsed only from explicit parenthesized per-shot audio directions.
-  const totalDialogueCharacters=plannedDialogues.reduce((sum,line)=>sum+Array.from(line.text).length,0);
-  if(totalDialogueCharacters>MAX_SPEECH_BATCH_CHARS)
-    return json({ok:false,error:"speechify_story_too_long",message:"Los diálogos superan el límite gratuito de 21,000 caracteres por película. Divide la historia en partes."},413);
-  const approvedVoiceIds=Array.isArray(body.approvedVoiceIds)?body.approvedVoiceIds.filter(value=>typeof value==="string"):[];
-  if(plannedDialogues.some(line=>!line.voice||!approvedVoiceIds.includes(line.voice)))
-    return json({ok:false,error:"speechify_voice_not_assigned",message:"Uno o más personajes con diálogo no tienen una voz aprobada en esta sesión. Abre el catálogo, aprueba la voz y guárdala en el reparto antes de enviar a Wan 2.2."},409);
-  if(plannedDialogues.some(line=>Array.from(line.text).length>MAX_SPEECH_TEXT))
-    return json({ok:false,error:"speechify_line_too_long",message:"Un diálogo individual supera 20,000 caracteres. Divide ese parlamento en intervenciones más cortas."},413);
-  const jobId=crypto.randomUUID();
-  const speechifyBatchId=typeof body.speechAudioBatchId==="string"?body.speechAudioBatchId:"";
-  const speechAudioPaths=Array.isArray(body.speechAudioPaths)?body.speechAudioPaths:[];
-  if(plannedDialogues.length){
-    if(!/^[0-9a-f-]{36}$/i.test(speechifyBatchId)||speechAudioPaths.length!==plannedDialogues.length)
-      return json({ok:false,error:"speechify_audio_not_prepared",message:"Primero genera y guarda los audios Speechify de todos los diálogos aprobados; después vuelve a enviar el video neuronal."},409);
-    const expectedPrefix=auth.user.id+"/"+projectId+"/speechify/"+speechifyBatchId+"/";
-    if(speechAudioPaths.some(path=>typeof path!=="string"||!path.startsWith(expectedPrefix)||!/^.+\.mp3$/i.test(path)))
-      return json({ok:false,error:"speechify_audio_path_invalid",message:"Uno o más archivos de voz no pertenecen al proyecto y lote de audio actual."},403);
-    plannedDialogues.forEach((line,index)=>{line.audio_storage_path=speechAudioPaths[index];});
-  }
-  const audioScript=plannedDialogues.length
-    ? {source:"speechify_production_manifest",dialogues:plannedDialogues,effects:[]}
-    : {source:"production_manifest_no_dialogue",dialogues:[],effects:[]};
-  const payload={
-    prompt,audio_script:audioScript,production_manifest:productionManifest,
-    speechify_audio_batch_id:speechifyBatchId,
-    requested_resolution:body.resolution==="1080p"?"1080p":"720p",
-    visual_style:typeof body.style==="string"?body.style.slice(0,100):"Realista cinematográfico",
-    voice:"none",
-    input_mode:typeof body.inputMode==="string"?body.inputMode.slice(0,30):"text"
-  };
-  const response=await fetch(auth.base+"/rest/v1/video_jobs",{
-    method:"POST",headers:{apikey:auth.key,authorization:"Bearer "+auth.token,"content-type":"application/json",prefer:"return=representation"},
-    body:JSON.stringify({id:jobId,user_id:auth.user.id,project_id:projectId,prompt,duration_seconds:durationSeconds,segment_seconds:segmentSeconds,total_segments:durationSeconds/segmentSeconds,payload})
-  });
-  const result=await response.json().catch(()=>[]);
-  if(!response.ok){const db=Array.isArray(result)?result[0]:result;const code=db?.code||"sin código";const detail=[db?.message,db?.details,db?.hint].filter(Boolean).join(" · ");return json({ok:false,error:"job_create_failed",message:"Supabase rechazó el registro del trabajo (código "+code+"). "+(detail||"Comprueba que public.video_jobs exista y tenga las columnas requeridas. Aplica la migración supabase/migrations/202611190001_video_jobs.sql."),details:result},response.status);}
-  return json({ok:true,status:"queued",audio_script_mode:plannedDialogues.length?"speechify_approved_character_voices":"ambient_only",speechify_dialogues:plannedDialogues.length,speechify_characters:totalDialogueCharacters,speechify_audio_assets:speechAudioPaths.length,job:Array.isArray(result)?result[0]:result},201);
-}
-
-async function removeStoredRender(auth,outputPath) {
-  if(!outputPath)return;
-  const encoded=outputPath.split("/").map(encodeURIComponent).join("/");
-  const response=await fetch(auth.base+"/storage/v1/object/video-renders/"+encoded,{
-    method:"DELETE",
-    headers:{apikey:auth.key,authorization:"Bearer "+auth.token}
-  });
-  if(!response.ok&&response.status!==404){
-    const detail=await response.text().catch(()=>"");
-    throw new Error("No se pudo eliminar el MP4 almacenado ("+response.status+"). "+detail.slice(0,300));
-  }
-}
-
-export async function onRequestDelete({request,env}) {
-  try {
-    const auth=await queueAuth(request,env);
-    if(auth.error)return auth.error;
-    const body=await request.json().catch(()=>null);
-    const id=typeof body?.id==="string"?body.id.trim():"";
-    const action=body?.action==="cancel"?"cancel":"delete";
-    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))
-      return json({ok:false,error:"invalid_job_id",message:"El identificador del trabajo no es válido."},400);
-
-    const headers={apikey:auth.key,authorization:"Bearer "+auth.token};
-    const lookup=await fetch(auth.base+"/rest/v1/video_jobs?select=id,status,output_path&id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(auth.user.id),{headers});
-    const rows=await lookup.json().catch(()=>[]);
-    if(!lookup.ok)return json({ok:false,error:"job_lookup_failed",message:"No se pudo consultar el trabajo antes de continuar."},lookup.status);
-    if(!Array.isArray(rows)||!rows.length)return json({ok:false,error:"job_not_found",message:"El trabajo no existe o no pertenece a tu cuenta."},404);
-    const job=rows[0];
-
-    if(action==="cancel"){
-      if(["completed","failed","cancelled"].includes(job.status))
-        return json({ok:true,status:job.status,message:"El trabajo ya no está en ejecución."});
-      const cancelled=await fetch(auth.base+"/rest/v1/rpc/cancel_video_job",{
-        method:"POST",
-        headers:{...headers,"content-type":"application/json"},
-        body:JSON.stringify({p_job_id:id})
-      });
-      const result=await cancelled.json().catch(()=>null);
-      if(!cancelled.ok)return json({ok:false,error:"cancel_failed",message:"Supabase no pudo solicitar la cancelación. Comprueba que la migración de cola esté aplicada.",details:result},cancelled.status);
-      const cancelStatus=typeof result==="string"?result:(result?.status||"cancelling");
-      return json({
-        ok:true,status:cancelStatus,
-        message:cancelStatus==="cancelled"?"Trabajo cancelado antes de iniciar.":"Detención solicitada. Kaggle confirmará la cancelación al interrumpir Wan 2.2."
-      });
-    }
-
-    if(["queued","processing","assembling","cancelling"].includes(job.status))
-      return json({ok:false,error:"job_is_active",message:"Primero cancela o detén el trabajo y espera a que aparezca como Cancelado."},409);
-
-    await removeStoredRender(auth,job.output_path);
-    const deletion=await fetch(auth.base+"/rest/v1/video_jobs?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(auth.user.id)+"&status=not.in.(queued,processing,assembling,cancelling)",{
-      method:"DELETE",
-      headers:{...headers,prefer:"return=representation"}
-    });
-    const deleted=await deletion.json().catch(()=>[]);
-    if(!deletion.ok)return json({ok:false,error:"job_delete_failed",message:"Supabase no pudo eliminar el trabajo. Comprueba los permisos de borrado de la migración.",details:deleted},deletion.status);
-    if(!Array.isArray(deleted)||!deleted.length)
-      return json({ok:false,error:"job_state_changed",message:"El trabajo cambió de estado y no se eliminó. Actualiza la lista e inténtalo cuando no esté en proceso."},409);
-    return json({ok:true,deleted:true,id});
-  } catch(error) {
-    return json({ok:false,error:"job_delete_failed",message:String(error?.message||error)},500);
-  }
-}
-
 export async function onRequestPost({request,env}) {
   try {
     if(!env.SUPABASE_URL||!env.SUPABASE_ANON_KEY)
@@ -354,15 +138,12 @@ export async function onRequestPost({request,env}) {
     const body=await request.json().catch(()=>null);
     if(!body||typeof body!=="object")
       return json({ok:false,error:"invalid_json",message:"El cuerpo debe ser JSON válido."},400);
-    if(typeof body.action!=="string") {
-      const queueAuthResult=await queueAuth(request,env);
-      if(queueAuthResult.error)return queueAuthResult.error;
-      return await createVideoJob(request,env,body,queueAuthResult);
-    }
+    if(typeof body.action!=="string")
+      return json({ok:false,error:"neural_video_disabled",message:"La cola antigua de trabajos de video fue retirada. VIDEO STUDIO AI produce exclusivamente películas 2D con su motor local."},410);
 
 
     if(body.action==="interpret_story"){
-      const semanticAuth=await queueAuth(request,env);if(semanticAuth.error)return semanticAuth.error;
+      const semanticAuth=await userAuth(request,env);if(semanticAuth.error)return semanticAuth.error;
       const story=typeof body.story==="string"?body.story.trim():"";
       if(story.length<30||story.length>24000)
         return json({ok:false,error:"invalid_story",message:"El guion debe contener entre 30 y 24,000 caracteres."},400);
@@ -404,13 +185,13 @@ export async function onRequestPost({request,env}) {
       }
     }
     if(body.action==="list_speechify_voices"){
-      const speechAuth=await queueAuth(request,env);if(speechAuth.error)return speechAuth.error;
+      const speechAuth=await userAuth(request,env);if(speechAuth.error)return speechAuth.error;
       if(!env.SPEECHIFY_API_KEY)return json({ok:false,error:"speechify_not_configured",message:"Configura SPEECHIFY_API_KEY como secreto de producción en Cloudflare Pages."},503);
       const voices=await listSpeechifyVoices(env);
       return json({ok:true,voices,model:SPEECHIFY_MODEL,language:SPEECHIFY_LANGUAGE,previewOnly:true});
     }
     if(body.action==="generate_speech_batch"||body.action==="generate_speechify_speech_batch"){
-      const speechAuth=await queueAuth(request,env);if(speechAuth.error)return speechAuth.error;
+      const speechAuth=await userAuth(request,env);if(speechAuth.error)return speechAuth.error;
       if(!env.SPEECHIFY_API_KEY)return json({ok:false,error:"speechify_not_configured",message:"Configura SPEECHIFY_API_KEY como secreto de producción en Cloudflare Pages."},503);
       const rows=Array.isArray(body.dialogues)?body.dialogues:[];
       if(!rows.length||rows.length>15)return json({ok:false,error:"invalid_speech_batch",message:"Cada lote admite entre 1 y 15 intervenciones. La aplicación divide automáticamente los lotes mayores."},400);
@@ -429,7 +210,7 @@ export async function onRequestPost({request,env}) {
       return json({ok:true,audio,characters:totalCharacters,reservedCharacters:totalCharacters,requestCount:audio.length,model:SPEECHIFY_MODEL,language:SPEECHIFY_LANGUAGE,billing:"speechify-free-only"});
     }
     if(body.action==="generate_speech"||body.action==="generate_speechify_speech"){
-      const speechAuth=await queueAuth(request,env);if(speechAuth.error)return speechAuth.error;
+      const speechAuth=await userAuth(request,env);if(speechAuth.error)return speechAuth.error;
       if(!env.SPEECHIFY_API_KEY)return json({ok:false,error:"speechify_not_configured",message:"Configura SPEECHIFY_API_KEY como secreto de producción en Cloudflare Pages."},503);
       const text=typeof body.text==="string"?body.text.trim():"";
       const voice=String(body.voice_id??body.voice??body.speaker??"").trim();
@@ -447,7 +228,7 @@ export async function onRequestPost({request,env}) {
     if(prompt.length<8||prompt.length>MAX_PROMPT)
       return json({ok:false,error:"invalid_prompt",message:"El prompt debe tener entre 8 y 3,000 caracteres."},400);
 
-    const imageAuth=await queueAuth(request,env);
+    const imageAuth=await userAuth(request,env);
     if(imageAuth.error)return imageAuth.error;
     const projectId=typeof body.projectId==="string"?body.projectId:"";
     if(!projectId)return json({ok:false,error:"project_required",message:"La generación de fotogramas debe estar vinculada a un proyecto."},400);
