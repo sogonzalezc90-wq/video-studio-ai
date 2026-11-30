@@ -3,7 +3,7 @@
   const WASM_ROOT="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm";
   const POSE_MODEL="https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
   const FACE_MODEL="https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
-  let tasksPromise=null;
+  let tasksPromise=null,opencvPromise=null;
   const imageCache=new Map(),rigCache=new Map(),segmentCache=new WeakMap();
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const point=(landmarks,index,w,h)=>({x:landmarks[index].x*w,y:landmarks[index].y*h});
@@ -16,7 +16,7 @@
       const files=await vision.FilesetResolver.forVisionTasks(WASM_ROOT);
       const pose=await vision.PoseLandmarker.createFromOptions(files,{
         baseOptions:{modelAssetPath:POSE_MODEL,delegate:"CPU"},
-        runningMode:"IMAGE",numPoses:1,outputSegmentationMasks:false
+        runningMode:"IMAGE",numPoses:4,outputSegmentationMasks:true
       });
       const face=await vision.FaceLandmarker.createFromOptions(files,{
         baseOptions:{modelAssetPath:FACE_MODEL,delegate:"CPU"},
@@ -25,6 +25,80 @@
       return {pose,face};
     })().catch(error=>{tasksPromise=null;throw error;});
     return tasksPromise;
+  }
+  async function loadOpenCV(){
+    if(window.cv?.Mat)return window.cv;
+    if(opencvPromise)return opencvPromise;
+    opencvPromise=new Promise((resolve,reject)=>{
+      const ready=()=>{
+        const cv=window.cv;
+        if(cv?.Mat){resolve(cv);return;}
+        if(cv){const previous=cv.onRuntimeInitialized;cv.onRuntimeInitialized=()=>{if(typeof previous==="function")previous();resolve(window.cv);};}
+        else reject(new Error("OpenCV.js no se inicializó."));
+      };
+      let script=document.querySelector("script[data-vsa-opencv]");
+      if(!script){
+        script=document.createElement("script");script.async=true;
+        script.src="https://docs.opencv.org/4.x/opencv.js";
+        script.dataset.vsaOpencv="true";
+        script.onerror=()=>reject(new Error("No se pudo cargar OpenCV.js para reconstruir el fondo sin GPU."));
+        script.onload=ready;document.head.append(script);
+      }else if(window.cv?.Mat)resolve(window.cv);else ready();
+    }).catch(error=>{opencvPromise=null;throw error;});
+    return opencvPromise;
+  }
+  async function inpaintMaster(sourceCanvas,maskValues,width,height){
+    const cv=await loadOpenCV(),maskBytes=new Uint8Array(width*height);
+    for(let i=0;i<maskBytes.length;i++)maskBytes[i]=maskValues[i]>.38?255:0;
+    const source=cv.imread(sourceCanvas),rgb=new cv.Mat();
+    const mask=cv.matFromArray(height,width,cv.CV_8UC1,maskBytes);
+    const kernel=cv.getStructuringElement(cv.MORPH_ELLIPSE,new cv.Size(9,9));
+    const expanded=new cv.Mat(),filled=new cv.Mat(),rgba=new cv.Mat();
+    const output=document.createElement("canvas");output.width=width;output.height=height;
+    try{
+      cv.cvtColor(source,rgb,cv.COLOR_RGBA2RGB);
+      cv.dilate(mask,expanded,kernel);
+      cv.inpaint(rgb,expanded,filled,3,cv.INPAINT_TELEA);
+      cv.cvtColor(filled,rgba,cv.COLOR_RGB2RGBA);
+      cv.imshow(output,rgba);
+      return output;
+    }finally{source.delete();rgb.delete();mask.delete();kernel.delete();expanded.delete();filled.delete();rgba.delete();}
+  }
+  async function makeMasterRigs(masterFrame,segment){
+    const source=sourceCanvas(masterFrame),{pose}=await loadTasks();
+    const detected=pose.detect(source.canvas),landmarks=detected.landmarks||[],masks=detected.segmentationMasks||[];
+    if(!landmarks.length||!masks.length)return {background:masterFrame,rigs:[]};
+    const union=new Float32Array(source.width*source.height),rigs=[];
+    for(let index=0;index<Math.min(landmarks.length,masks.length);index++){
+      const mask=masks[index],values=mask.getAsFloat32Array(),mw=mask.width,mh=mask.height;
+      const cutout=document.createElement("canvas");cutout.width=source.width;cutout.height=source.height;
+      const cutoutCtx=cutout.getContext("2d",{willReadFrequently:true});
+      const pixels=source.ctx.getImageData(0,0,source.width,source.height);
+      for(let y=0;y<source.height;y++)for(let x=0;x<source.width;x++){
+        const target=y*source.width+x;
+        const maskIndex=Math.min(mh-1,Math.floor(y*mh/source.height))*mw+Math.min(mw-1,Math.floor(x*mw/source.width));
+        const value=values[maskIndex]||0;
+        if(value>union[target])union[target]=value;
+        pixels.data[target*4+3]=Math.round(pixels.data[target*4+3]*clamp(value,0,1));
+      }
+      cutoutCtx.putImageData(pixels,0,0);
+      try{
+        const rig=await makeRig(cutout);
+        rig.placement="master";
+        rig.characterName=segment.characters?.[index]||"Personaje "+(index+1);
+        rigs.push({name:rig.characterName,rig,placement:"master"});
+      }catch(error){
+        if(error?.message)console.warn("VSA auto-rig:",error.message);
+      }
+      mask.close?.();
+    }
+    if(!rigs.length)return {background:masterFrame,rigs:[]};
+    try{
+      const background=await inpaintMaster(source.canvas,union,source.width,source.height);
+      return {background,rigs};
+    }catch(error){
+      return {background:masterFrame,rigs:[],warning:"No se pudo limpiar el fondo de la imagen maestra; se conserva intacta y no se superponen personajes duplicados."};
+    }
   }
   function sourceCanvas(image){
     const canvas=document.createElement("canvas");
@@ -231,26 +305,42 @@
     });
     imageCache.set(url,task);return task;
   }
-  async function prepareSegment(segment){
-    if(segmentCache.has(segment))return segmentCache.get(segment);
+  async function prepareSegment(segment,masterFrame){
+    const imageUrl=segment.assets?.image?.url||"";
+    const cached=segmentCache.get(segment);
+    if(cached?.imageUrl===imageUrl)return cached.promise;
     const task=(async()=>{
+      if(masterFrame){
+        const automatic=await makeMasterRigs(masterFrame,segment);
+        if(automatic.rigs.length||!Array.isArray(segment.references?.characters)||!segment.references.characters.length)
+          return automatic;
+      }
       const references=Array.isArray(segment.references?.characters)?segment.references.characters:[];
       const rigs=[];
       for(const reference of references){
         if(!reference.url)continue;
         const rig=await prepareCharacter(reference.url);
-        rigs.push({name:reference.character||reference.name||"Personaje",reference,rig:{...rig,characterName:reference.character||reference.name||"Personaje"}});
+        rigs.push({name:reference.character||reference.name||"Personaje",reference,rig:{...rig,characterName:reference.character||reference.name||"Personaje"},placement:"reference"});
       }
-      return rigs;
+      return {background:masterFrame||null,rigs};
     })();
-    segmentCache.set(segment,task);
+    segmentCache.set(segment,{imageUrl,promise:task});
     try{return await task;}catch(error){segmentCache.delete(segment);throw error;}
   }
-  async function draw(ctx,canvas,segment,progress){
-    const rigs=await prepareSegment(segment);
-    if(!rigs.length)return;
+  function draw(ctx,canvas,segment,progress,prepared,transform={}){
+    const rigs=prepared?.rigs||[];
     const action=actionText(segment),phase=clamp(progress,0,1);
-    rigs.forEach(({name,rig,reference},index)=>{
+    rigs.forEach(({name,rig,reference,placement},index)=>{
+      if(placement==="master"){
+        ctx.save();ctx.translate(transform.x||0,transform.y||0);ctx.scale(transform.scale||1,transform.scale||1);
+        const order=["leftThigh","leftShin","rightThigh","rightShin","torso","leftUpperArm","leftForearm","rightUpperArm","rightForearm","head"];
+        order.forEach(partName=>{
+          const part=rig.parts.find(item=>item.name===partName);if(!part)return;
+          drawPart(ctx,part,motionFor(partName,action,phase));
+          if(partName==="head")drawFace(ctx,rig,segment,phase,name,0);
+        });
+        ctx.restore();return;
+      }
       const maxWidth=canvas.width*.27,maxHeight=canvas.height*.62;
       const scale=Math.min(maxWidth/rig.width,maxHeight/rig.height);
       const targetW=rig.width*scale,targetH=rig.height*scale;
@@ -260,14 +350,13 @@
       const x=canvas.width*centerX-targetW/2,y=canvas.height*centerY-targetH/2;
       ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
       const order=["leftThigh","leftShin","rightThigh","rightShin","torso","leftUpperArm","leftForearm","rightUpperArm","rightForearm","head"];
-      order.forEach(name=>{
-        const part=rig.parts.find(item=>item.name===name);if(!part)return;
-        const delta=motionFor(name,action,phase);
-        drawPart(ctx,part,delta);
-        if(name==="head")drawFace(ctx,rig,segment,phase,rig.characterName,0);
+      order.forEach(partName=>{
+        const part=rig.parts.find(item=>item.name===partName);if(!part)return;
+        drawPart(ctx,part,motionFor(partName,action,phase));
+        if(partName==="head")drawFace(ctx,rig,segment,phase,name,0);
       });
       ctx.restore();
     });
   }
-  window.VSARigEngine={prepareSegment,draw,buildVisemes,version:"cpu-rigid-pose1"};
+  window.VSARigEngine={prepareSegment,draw,buildVisemes,version:"cpu-master-rigid-pose2"};
 })();
