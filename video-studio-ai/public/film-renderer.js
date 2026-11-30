@@ -237,6 +237,7 @@
         if(frameIndex%120===0||frameIndex===totalFrames)
           status.textContent="Renderizado acelerado por fotogramas · "+Math.round(frameIndex/totalFrames*100)+"% · "+frameIndex+" / "+totalFrames;
       }
+      window.VSARigEngine?.releaseSegment?.(item.segment);
     }
     await audioSource.add(mixedAudio);
     videoSource.close();audioSource.close();
