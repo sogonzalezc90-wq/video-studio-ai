@@ -166,7 +166,7 @@ export async function onRequestPost({request,env}) {
         "Si no hay encabezados de escena, crea escenas lógicas a partir de los cambios narrativos. Si no se conoce duración, usa null; no inventes duración."
       ].join(" ");
       try{
-        const output=await env.AI.run("@cf/meta/llama-3.2-1b-instruct",{
+        const output=await env.AI.run("@cf/google/gemma-4-26b-a4b-it",{
           messages:[
             {role:"system",content:systemPrompt},
             {role:"user",content:"Interpreta este guion en español. Conserva exactamente los diálogos:\\n\\n"+story}
@@ -179,7 +179,7 @@ export async function onRequestPost({request,env}) {
         const plan=JSON.parse(raw.slice(first,last+1));
         if(!Array.isArray(plan.scenes)||!plan.scenes.length||plan.scenes.length>80)
           throw new Error("La estructura semántica no contiene escenas válidas.");
-        return json({ok:true,plan,model:"@cf/meta/llama-3.2-1b-instruct",billing:"cloudflare-workers-ai-free-allocation-only",reservedInterpretations:reserved});
+        return json({ok:true,plan,model:"@cf/google/gemma-4-26b-a4b-it",billing:"cloudflare-workers-ai-free-allocation-only",reservedInterpretations:reserved});
       }catch(error){
         return json({ok:false,error:"semantic_interpretation_failed",message:"El intérprete no pudo construir una estructura semántica válida: "+String(error?.message||error).slice(0,220)+". No se modificaron los diálogos ni se activó un proveedor alternativo."},502);
       }
