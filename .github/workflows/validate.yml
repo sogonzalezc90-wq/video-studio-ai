@@ -23,6 +23,7 @@ jobs:
           node --check video-studio-ai/public/app.js
           node --check video-studio-ai/public/scene-engine.js
           node --check video-studio-ai/public/semantic-interpreter.js
+          node --check video-studio-ai/public/action-motion-engine.js
           node --check video-studio-ai/public/pose-rig-engine.js
           node --check video-studio-ai/public/natural-audio.js
           node --check video-studio-ai/public/production-engine.js
