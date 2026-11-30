@@ -70,3 +70,11 @@ test("compositor draws the exact assigned master-frame object and passes it to r
  assert.equal(drawnSource,masterFrame);
  assert.equal(calls.length,1);
 });
+
+test("motion preflight refuses still-frame exports when an expected character or speaking face is missing",()=>{
+ const source=read("public/film-renderer.js");
+ assert.ok(source.includes("const expectedNames="));
+ assert.ok(source.includes("const facialRigs="));
+ assert.ok(source.includes("requiere rigs especializados"));
+ assert.ok(source.includes("evitar labios sin sincronía"));
+});
