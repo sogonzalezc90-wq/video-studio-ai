@@ -87,8 +87,8 @@ test("enforces valid segment state transitions and export readiness",()=>{
  engine.assignAsset(manifest,first.id,"image",{id:"image-1"});
  assert.throws(()=>engine.buildExportTimeline(manifest),/no está lista para exportar/);
  manifest.segments.slice(1).forEach((segment,index)=>engine.assignAsset(manifest,segment.id,"image",{id:"image-"+(index+2)}));
- assert.throws(()=>engine.buildExportTimeline(manifest),/clip de video real/);
- manifest.segments.forEach((segment,index)=>engine.assignAsset(manifest,segment.id,"video",{id:"video-"+(index+1),storagePath:"clips/"+(index+1)+".mp4",type:"video"}));
+ assert.throws(()=>engine.buildExportTimeline(manifest),/imagen maestra original/);
+ manifest.segments.forEach((segment,index)=>engine.assignAsset(manifest,segment.id,"image",{id:"image-"+(index+1),storagePath:"masters/"+(index+1)+".png",type:"image"}));
  assert.equal(engine.buildExportTimeline(manifest).length,manifest.totalSegments);
  engine.transition(manifest,first.id,"rendering");
  engine.transition(manifest,first.id,"rendered");
@@ -147,13 +147,15 @@ test("keeps dialogue from every short shot when several shots share one fixed se
  assert.match(manifest.segments[0].visualPrompt,/Kashymoto entrega una herramienta/);
 });
 
-test("does not treat generated still images as completed video segments",()=>{
+test("uses the exact saved master images as the required source for 2D export",()=>{
  const manifest=engine.createManifest(sample(),{durationSeconds:30,maxSegmentSeconds:15});
- manifest.segments.forEach((segment,index)=>engine.assignAsset(manifest,segment.id,"image",{id:"still-"+index}));
- const result=engine.validateManifest(manifest,{requireVideo:true});
- assert.equal(result.valid,false);
- assert.ok(result.errors.some(error=>error.includes("falta un clip de video real")));
- assert.throws(()=>engine.buildExportTimeline(manifest),/clip de video real/);
+ const withoutImages=engine.validateManifest(manifest,{requireImage:true});
+ assert.equal(withoutImages.valid,false);
+ assert.ok(withoutImages.errors.some(error=>error.includes("imagen maestra original")));
+ manifest.segments.forEach((segment,index)=>engine.assignAsset(manifest,segment.id,"image",{id:"master-"+index,storagePath:"masters/"+index+".png",type:"image"}));
+ const timeline=engine.buildExportTimeline(manifest);
+ assert.equal(timeline.length,manifest.totalSegments);
+ assert.ok(timeline.every(item=>item.image?.id.startsWith("master-")));
 });
 
 test("stores a segment-relative timestamp for each dialogue line",()=>{
@@ -163,4 +165,19 @@ test("stores a segment-relative timestamp for each dialogue line",()=>{
  assert.ok(line);
  assert.ok(Number.isFinite(line.dialogue.atSeconds));
  assert.ok(line.dialogue.atSeconds>=0&&line.dialogue.atSeconds<=line.segment.durationSeconds);
+});
+
+test("automatically assigns voices from the complete globally approved catalog to every new character",()=>{
+ engine.setVoices([
+  {id:"voice-f-1",gender:"female",display_name:"Voz femenina 1"},
+  {id:"voice-m-1",gender:"male",display_name:"Voz masculina 1"},
+  {id:"voice-f-2",gender:"female",display_name:"Voz femenina 2"}
+ ]);
+ const manifest=engine.createManifest(sample(),{durationSeconds:30,maxSegmentSeconds:15,characters:["Amara","Robot 7"]});
+ assert.ok(manifest.characters.every(character=>["voice-f-1","voice-m-1","voice-f-2"].includes(character.voice)));
+ assert.ok(manifest.segments.every(segment=>Object.values(segment.voiceAssignments).every(Boolean)));
+ const existing=manifest.characters.find(character=>character.name==="Amara").voice;
+ const added=engine.addCharacter(manifest,"Doña Rosa","Mujer adulta, abuela.");
+ assert.equal(manifest.characters.find(character=>character.name==="Amara").voice,existing);
+ assert.equal(added.voice,"voice-f-1");
 });
