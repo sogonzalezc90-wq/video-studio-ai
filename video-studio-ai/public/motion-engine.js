@@ -34,5 +34,5 @@
       window.VSARigEngine.draw(ctx,canvas,segment,progress,prepared,{x,y,scale});
     ctx.restore();
   }
-  window.VSAMotionEngine={draw,prepare,load,clear:()=>cache.clear(),version:"master-frame-cpu-rig3"};
+  window.VSAMotionEngine={draw,prepare,load,clear:()=>cache.clear(),version:"master-frame-cpu-rig4"};
 })();
