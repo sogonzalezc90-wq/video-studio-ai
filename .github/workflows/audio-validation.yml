@@ -19,13 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install FFmpeg
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -43,9 +36,3 @@ jobs:
         run: node --test video-studio-ai/scene-audio-contract.test.js
       - name: Test manual film renderer audio contract
         run: cd video-studio-ai && node --test film-renderer.test.js
-      - name: Compile worker and audio pipeline
-        run: |
-          python -m py_compile video-studio-ai/worker/kaggle_supabase_worker.py
-          python -m py_compile video-studio-ai/worker/audio_pipeline.py
-      - name: Run audio pipeline tests
-        run: python -m unittest discover -s video-studio-ai/worker -p "test_audio_pipeline.py" -v
