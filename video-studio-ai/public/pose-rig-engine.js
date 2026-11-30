@@ -357,10 +357,11 @@
     return 0;
   }
   async function prepareCharacter(url,reference){
-    if(rigCache.has(url))return rigCache.get(url);
+    const cacheKey=url+"::"+JSON.stringify(reference?.rigSpec||{});
+    if(rigCache.has(cacheKey))return rigCache.get(cacheKey);
     const task=loadImage(url).then(image=>makeRig(image).catch(()=>makeConfiguredRig(image,reference)));
-    rigCache.set(url,task);
-    try{return await task;}catch(error){rigCache.delete(url);throw error;}
+    rigCache.set(cacheKey,task);
+    try{return await task;}catch(error){rigCache.delete(cacheKey);throw error;}
   }
   function loadImage(url){
     if(imageCache.has(url))return imageCache.get(url);
@@ -376,19 +377,26 @@
     const cached=segmentCache.get(segment);
     if(cached?.imageUrl===imageUrl)return cached.promise;
     const task=(async()=>{
-      if(masterFrame){
-        const automatic=await makeMasterRigs(masterFrame,segment);
-        if(automatic.rigs.length||!Array.isArray(segment.references?.characters)||!segment.references.characters.length)
-          return automatic;
-      }
+      const automatic=masterFrame?await makeMasterRigs(masterFrame,segment):{background:masterFrame||null,rigs:[]};
       const references=Array.isArray(segment.references?.characters)?segment.references.characters:[];
-      const rigs=[];
-      for(const reference of references){
+      const expected=[...new Set([
+        ...(Array.isArray(segment.characters)?segment.characters:[]),
+        ...(Array.isArray(segment.dialogues)?segment.dialogues.map(line=>line.character):[]),
+        ...(Array.isArray(segment.actions)?segment.actions.map(action=>action.actor):[])
+      ].map(value=>String(value||"").trim().toLowerCase()).filter(Boolean))];
+      const present=new Set((automatic.rigs||[]).map(item=>String(item.name||"").trim().toLowerCase()));
+      const needed=references.filter(reference=>{
+        const name=String(reference.character||reference.name||"Personaje").trim().toLowerCase();
+        return !expected.length||(!present.has(name)&&expected.includes(name));
+      });
+      const rigs=[...(automatic.rigs||[])];
+      for(const reference of needed){
         if(!reference.url)continue;
         const rig=await prepareCharacter(reference.url,reference);
-        rigs.push({name:reference.character||reference.name||"Personaje",reference,rig:{...rig,characterName:reference.character||reference.name||"Personaje"},placement:"reference"});
+        const name=reference.character||reference.name||"Personaje";
+        rigs.push({name,reference,rig:{...rig,characterName:name},placement:"reference"});
       }
-      return {background:masterFrame||null,rigs};
+      return {background:automatic.background||masterFrame||null,rigs,warning:automatic.warning||null};
     })();
     segmentCache.set(segment,{imageUrl,promise:task});
     try{return await task;}catch(error){segmentCache.delete(segment);throw error;}
@@ -418,7 +426,7 @@
       const order=rig.configured?rig.parts.map(item=>item.name):["leftThigh","leftShin","rightThigh","rightShin","torso","leftUpperArm","leftForearm","rightUpperArm","rightForearm","head"];
       order.forEach(partName=>{
         const part=rig.parts.find(item=>item.name===partName);if(!part)return;
-        drawPart(ctx,part,motionFor(partName,action,phase));
+        drawPart(ctx,part,rig.configured?configuredMotion(part,rig,action,phase):motionFor(partName,action,phase));
         if(partName==="head")drawFace(ctx,rig,segment,phase,name,0);
       });
       ctx.restore();
