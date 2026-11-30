@@ -170,8 +170,8 @@
       if(![15,30].includes(Number(manifest.maxSegmentSeconds)))errors.push("La producción debe usar segmentos de 15 o 30 segundos.");
       if(Math.abs(segment.durationSeconds-manifest.maxSegmentSeconds)>0.001)errors.push(segment.id+": la duración debe coincidir exactamente con el segmento seleccionado.");
       if(!segment.visualPrompt)errors.push(segment.id+": falta el prompt visual.");
-      if(options.requireMedia&&!segment.assets?.video&&!segment.assets?.image)errors.push(segment.id+": falta imagen o video asignado.");
-      if(options.requireVideo&&!segment.assets?.video)errors.push(segment.id+": falta un clip de video real; una imagen fija no habilita la exportación.");
+      if(options.requireMedia&&!segment.assets?.image)errors.push(segment.id+": falta la imagen maestra original del proyecto.");
+      if(options.requireImage&&!segment.assets?.image)errors.push(segment.id+": falta la imagen maestra original; no se aceptan clips de video como sustituto.");
       segment.dialogues.forEach(line=>{
         if(!segment.voiceAssignments?.[line.character])errors.push(segment.id+": falta voz para "+line.character+".");
       });
@@ -181,11 +181,11 @@
     return {valid:errors.length===0,errors,totalSeconds:cursor,segments:segments.length};
   }
   function buildExportTimeline(manifest){
-    const validation=validateManifest(manifest,{requireVideo:true});
+    const validation=validateManifest(manifest,{requireImage:true});
     if(!validation.valid)throw new Error("La película todavía no está lista para exportar: "+validation.errors.slice(0,5).join(" "));
     return [...manifest.segments].sort((a,b)=>a.order-b.order).map(segment=>({
       id:segment.id,startSeconds:segment.startSeconds,endSeconds:segment.endSeconds,
-      durationSeconds:segment.durationSeconds,video:segment.assets.video||null,
+      durationSeconds:segment.durationSeconds,
       image:segment.assets.image||null,audio:[...(segment.assets.audio||[])],
       dialogue:segment.dialogues.map(line=>({character:line.character,text:line.text,voice:segment.voiceAssignments[line.character]})),
       references:segment.references
