@@ -361,6 +361,48 @@ export async function onRequestPost({request,env}) {
     }
 
 
+    if(body.action==="interpret_story"){
+      const semanticAuth=await queueAuth(request,env);if(semanticAuth.error)return semanticAuth.error;
+      const story=typeof body.story==="string"?body.story.trim():"";
+      if(story.length<30||story.length>24000)
+        return json({ok:false,error:"invalid_story",message:"El guion debe contener entre 30 y 24,000 caracteres."},400);
+      if(!env.AI?.run)
+        return json({ok:false,error:"semantic_interpreter_unavailable",message:"El binding gratuito Workers AI (AI) no está disponible. No se usará un analizador antiguo ni un proveedor alternativo."},503);
+      let reserved=0;
+      try{reserved=await reserveFreeAiQuota(semanticAuth,"interpret");}
+      catch(error){return json({ok:false,error:"semantic_quota_check_failed",message:"No se pudo verificar el cupo gratuito del intérprete. Aplica la migración 202611300001_semantic_interpreter_quota.sql. "+String(error.message||error).slice(0,180)},503);}
+      if(!reserved)
+        return json({ok:false,error:"semantic_daily_quota_exhausted",message:"Se alcanzó el límite preventivo diario del intérprete semántico. No se llamará a otro proveedor ni se generará ningún cargo."},429);
+      const systemPrompt=[
+        "Eres un intérprete semántico de guiones audiovisuales. Analiza la historia completa y devuelve EXCLUSIVAMENTE JSON válido, sin Markdown ni comentarios.",
+        "Contrato: {\\"globalInstructions\\":string,\\"characters\\":[{\\"name\\":string,\\"description\\":string,\\"kind\\":string}],\\"scenes\\":[{\\"title\\":string,\\"description\\":string,\\"durationSeconds\\":number|null,\\"types\\":[string],\\"mood\\":string,\\"characters\\":[string],\\"actions\\":[{\\"actor\\":string,\\"verb\\":string,\\"target\\":string,\\"manner\\":string,\\"start\\":string,\\"end\\":string}],\\"shots\\":[{\\"number\\":string,\\"title\\":string,\\"description\\":string,\\"durationSeconds\\":number|null,\\"dialogues\\":[{\\"character\\":string,\\"text\\":string}]}]}]}.",
+        "Identifica actores, pacientes/objetos, verbos, objetivos, maneras y orden temporal; distingue acciones simultáneas y consecutivas. No confundas quien habla con quien realiza la acción.",
+        "Incluye cualquier entidad: humanos, animales, frutas, alimentos, vehículos, plantas, herramientas, utensilios, robots, criaturas, objetos y elencos mixtos. No limites las categorías a un catálogo cerrado.",
+        "No inventes diálogos. Copia literalmente todas las intervenciones existentes, sin corregir, resumir, traducir ni reescribir ni una palabra. Si no hay diálogo explícito, deja la lista vacía.",
+        "No inventes personajes, lugares, objetos, hechos, sonidos o acciones que no estén en el texto. Puedes inferir estructura de escena/toma, pero identifica como desconocido lo que el texto no especifique.",
+        "Conserva instrucciones entre paréntesis en la descripción de escena o toma. No agregues música ni efectos no solicitados.",
+        "Divide por cambios reales de lugar, tiempo, acción o punto de vista. Usa tomas cuando cambie la acción o el encuadre. No generes más de 80 escenas ni 30 tomas por escena.",
+        "Si no hay encabezados de escena, crea escenas lógicas a partir de los cambios narrativos. Si no se conoce duración, usa null; no inventes duración."
+      ].join(" ");
+      try{
+        const output=await env.AI.run("@cf/meta/llama-3.2-1b-instruct",{
+          messages:[
+            {role:"system",content:systemPrompt},
+            {role:"user",content:"Interpreta este guion en español. Conserva exactamente los diálogos:\\n\\n"+story}
+          ],
+          max_tokens:5000,temperature:0.1
+        });
+        const raw=typeof output?.response==="string"?output.response:typeof output?.output_text==="string"?output.output_text:"";
+        const first=raw.indexOf("{"),last=raw.lastIndexOf("}");
+        if(first<0||last<=first)throw new Error("El modelo no devolvió un objeto JSON completo.");
+        const plan=JSON.parse(raw.slice(first,last+1));
+        if(!Array.isArray(plan.scenes)||!plan.scenes.length||plan.scenes.length>80)
+          throw new Error("La estructura semántica no contiene escenas válidas.");
+        return json({ok:true,plan,model:"@cf/meta/llama-3.2-1b-instruct",billing:"cloudflare-workers-ai-free-allocation-only",reservedInterpretations:reserved});
+      }catch(error){
+        return json({ok:false,error:"semantic_interpretation_failed",message:"El intérprete no pudo construir una estructura semántica válida: "+String(error?.message||error).slice(0,220)+". No se modificaron los diálogos ni se activó un proveedor alternativo."},502);
+      }
+    }
     if(body.action==="list_speechify_voices"){
       const speechAuth=await queueAuth(request,env);if(speechAuth.error)return speechAuth.error;
       if(!env.SPEECHIFY_API_KEY)return json({ok:false,error:"speechify_not_configured",message:"Configura SPEECHIFY_API_KEY como secreto de producción en Cloudflare Pages."},503);
