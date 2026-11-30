@@ -370,5 +370,5 @@
       ctx.restore();
     });
   }
-  window.VSARigEngine={prepareSegment,draw,buildVisemes,releaseSegment:segment=>segmentCache.delete(segment),version:"cpu-master-rigid-pose2"};
+  window.VSARigEngine={prepareSegment,draw,buildVisemes,releaseSegment:segment=>segmentCache.delete(segment),version:"cpu-master-rigid-pose3"};
 })();
