@@ -1,4 +1,5 @@
 import http from "node:http";
+import os from "node:os";
 import { randomUUID } from "node:crypto";
 import { chromium } from "playwright";
 
@@ -127,6 +128,13 @@ async function renderOnCpu(job) {
     await page.waitForFunction(() =>
       typeof window.VSAFilmRenderer?.renderFilm === "function" &&
       typeof window.VSASupabaseClient === "function", null, { timeout: 60000 });
+    const runtime = await page.evaluate(() => ({
+      secure: window.isSecureContext,
+      offlineAudio: typeof OfflineAudioContext === "function",
+      videoEncoder: typeof VideoEncoder === "function"
+    }));
+    if (!runtime.secure || !runtime.offlineAudio || !runtime.videoEncoder)
+      throw new Error("Chromium CPU no ofrece un contexto HTTPS con OfflineAudioContext y WebCodecs. No se usará GPU ni un render alternativo.");
     const restoredUserId = await page.evaluate(async session => {
       const client = window.VSASupabaseClient();
       const { error } = await client.auth.setSession({
@@ -224,7 +232,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");
     if (req.method === "GET" && url.pathname === "/health")
-      return send(res, 200, { ok: true, service: "vsa-cpu-render-worker", mode: "cpu-only", gpu: false, active, queued: queue.length });
+      return send(res, 200, { ok: true, service: "vsa-cpu-render-worker", mode: "cpu-only", gpu: false, architecture: process.arch, platform: process.platform, cpuThreads: os.cpus().length, totalMemoryBytes: os.totalmem(), active, queued: queue.length });
     if (!WORKER_TOKEN || !APP_ORIGIN || !SUPABASE_URL || !SUPABASE_ANON_KEY)
       return send(res, 503, { ok: false, error: "worker_not_configured" });
     if (!authorized(req)) return send(res, 401, { ok: false, error: "unauthorized" });
@@ -260,4 +268,7 @@ const server = http.createServer(async (req, res) => {
     return send(res, Number(error?.status) || 500, { ok: false, error: "cpu_worker_error", message: String(error?.message || error).slice(0, 700) });
   }
 });
+if (APP_ORIGIN && !APP_ORIGIN.startsWith("https://")) throw new Error("APP_ORIGIN must use HTTPS.");
+if (SUPABASE_URL && !SUPABASE_URL.startsWith("https://")) throw new Error("SUPABASE_URL must use HTTPS.");
+if (WORKER_TOKEN && WORKER_TOKEN.length < 32) throw new Error("CPU_WORKER_TOKEN must contain at least 32 characters.");
 server.listen(PORT, "0.0.0.0", () => console.log("VSA CPU worker listening on " + PORT + " (CPU-only; GPU disabled)"));
