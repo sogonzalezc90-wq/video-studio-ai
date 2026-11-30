@@ -23,7 +23,8 @@ test("semantic interpreter uses the free Cloudflare language model and daily quo
 test("assigned master image is locked as the exact visual source",()=>{
  assert.ok(renderer.includes("image?.id"));assert.ok(renderer.includes("image?.storagePath"));
  assert.ok(renderer.includes("No se generará ni sustituirá durante la exportación"));
- assert.ok(motion.includes("ctx.drawImage(masterFrame"));
+ assert.ok(motion.includes("prepareSegment(segment,masterFrame)"));
+ assert.ok(motion.includes("ctx.drawImage(background"));
  assert.doesNotMatch(motion,/zoom|panX|panY|createLinearGradient/);
  assert.doesNotMatch(renderer,/segment\.assets\.video\?\.url/);
 });
