@@ -48,3 +48,14 @@ The current renderer buffers the final MP4 and the offline audio mix in memory. 
 The worker uploads the final MP4 to the user's `video-renders` bucket path using that user's session and returns a 24-hour signed URL. The user can download and then delete the video through the app.
 
 No Oracle instance is created by this repository change. Provisioning remains a separate, explicit step after the worker is validated on ARM64.
+
+## Cloudflare Pages proxy configuration
+
+Set these server-side environment variables for the Pages Functions deployment (never expose them to browser JavaScript):
+
+- `CPU_RENDER_URL`: HTTPS base URL of the reverse-proxied CPU worker, without a trailing slash.
+- `CPU_RENDER_TOKEN`: the same long random token configured as `CPU_WORKER_TOKEN` on the VM.
+
+The existing `SUPABASE_URL` and `SUPABASE_ANON_KEY` must also be available to the Pages Function. The browser only calls `/api/cpu-render`; it never receives the worker secret.
+
+For a safe pilot, first point `APP_ORIGIN` at the Cloudflare Pages preview that contains the exact same branch version of the renderer. Do not point it at production `main` until the PR has been reviewed and explicitly approved.
