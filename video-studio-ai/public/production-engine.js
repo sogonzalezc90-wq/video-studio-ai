@@ -26,8 +26,8 @@
     if(!VOICE_CATALOG.length)return "";
     const description=String(character?.description||"");
     const profile=(String(character?.name||"")+" "+description).toLowerCase();
-    const feminine=/\\b(mujer|niña|chica|femenin[oa]|hembra|mamá|madre|abuela|hermana|doctora|mesera|reina)\\b/i.test(profile);
-    const masculine=/\\b(hombre|niño|chico|masculin[oa]|macho|papá|padre|abuelo|hermano|doctor|mesero|rey)\\b/i.test(profile);
+    const feminine=/\b(mujer|niña|chica|femenin[oa]|hembra|mamá|madre|abuela|hermana|doctora|mesera|reina)\b/i.test(profile);
+    const masculine=/\b(hombre|niño|chico|masculin[oa]|macho|papá|padre|abuelo|hermano|doctor|mesero|rey)\b/i.test(profile);
     const preferred=feminine&&!masculine?"female":masculine&&!feminine?"male":null;
     const candidates=preferred
       ?VOICE_CATALOG.filter(voice=>String(voice.gender||"").toLowerCase()===preferred)
