@@ -60,7 +60,7 @@
     const counts={};scenes.forEach(scene=>scene.types.forEach(type=>counts[type]=(counts[type]||0)+1));
     return {
       schemaVersion:1,source:"cloudflare-workers-ai-semantic-interpreter",
-      model:raw.model||"@cf/meta/llama-3.2-1b-instruct",
+      model:raw.model||"@cf/google/gemma-4-26b-a4b-it",
       rawText:story,globalInstructions:clean(raw.globalInstructions,1800),
       characters:[...characters.values()],scenes,total:scenes.length,shotsTotal,
       hasDialogue:scenes.some(scene=>scene.shots.some(shot=>shot.dialogues.length)),counts
