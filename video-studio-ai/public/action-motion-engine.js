@@ -3,18 +3,18 @@
   const RULES = [
     ["jump", /saltar|salta|salto|brinca|brincar|despega|aterriza/],
     ["run", /correr|corre|corriendo|huye|perseguir|galopa|trotar/],
-    ["walk", /caminar|camina|caminando|andar|avanza|acercarse|alejarse|pasea/],
+    ["walk", /caminar|camina|caminando|andar|acercarse|alejarse|pasea/],
     ["fly", /volar|vuela|volando|aletea|aleteando/],
     ["swim", /nadar|nada|nadando|sumergirse|flota en el agua/],
     ["drive", /conducir|conduce|maneja|manejar|acelera|acelerar|avanza|rueda|carrera/],
     ["roll", /rodar|rueda|gira sobre|voltea|da vueltas/],
     ["turn", /girar|gira|voltear|voltea|se vuelve|rota|rotar/],
     ["wave", /saludar|saluda|despedirse|agita la mano/],
-    ["point", /señalar|señala|apunta|indica/],
+    ["point", /senalar|senala|apunta|indica/],
     ["reach", /alcanza|alcanzar|toma|tomar|agarra|sujeta|recoge|levanta/],
     ["open", /abre|abrir|despliega|desplegar/],
     ["close", /cierra|cerrar|pliega|plegar/],
-    ["breathe", /respira|respirar|respiración/],
+    ["breathe", /respira|respirar|respiracion/],
     ["shake", /tiembla|temblar|sacude|sacudir/],
     ["float", /flota|flotar|suspende|suspendido/],
     ["blink", /parpadea|parpadear|guiña/]
@@ -25,7 +25,7 @@
     return { action: normalized, sourceText: String(text || "") };
   }
   function delta(kind, partName, text, phase) {
-    const action = classify(text).action;
+    const action = type === "vehicle" && /avanza/i.test(String(text || "")) ? "drive" : classify(text).action;
     const wave = Math.sin(phase * Math.PI * 2);
     const name = String(partName || "").toLowerCase();
     const type = String(kind || "object").toLowerCase();
