@@ -11,11 +11,14 @@
     });
     cache.set(url,promise);return promise;
   }
-  async function draw(ctx,canvas,segment,progress,masterFrame){
-    const width=canvas.width,height=canvas.height;
+  async function prepare(segment,masterFrame){
     if(!masterFrame)throw new Error(segment.id+": falta el fotograma maestro asignado.");
-    const prepared=window.VSARigEngine?.prepareSegment
+    return window.VSARigEngine?.prepareSegment
       ?await window.VSARigEngine.prepareSegment(segment,masterFrame):{background:masterFrame,rigs:[]};
+  }
+  async function draw(ctx,canvas,segment,progress,masterFrame,preparedRig){
+    const width=canvas.width,height=canvas.height;
+    const prepared=preparedRig||await prepare(segment,masterFrame);
     const background=prepared?.background||masterFrame;
     ctx.save();ctx.setTransform(1,0,0,1,0,0);
     ctx.fillStyle="#000";ctx.fillRect(0,0,width,height);
@@ -31,5 +34,5 @@
       window.VSARigEngine.draw(ctx,canvas,segment,progress,prepared,{x,y,scale});
     ctx.restore();
   }
-  window.VSAMotionEngine={draw,load,clear:()=>cache.clear(),version:"master-frame-cpu-rig2"};
+  window.VSAMotionEngine={draw,prepare,load,clear:()=>cache.clear(),version:"master-frame-cpu-rig3"};
 })();
