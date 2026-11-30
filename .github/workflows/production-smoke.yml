@@ -25,23 +25,28 @@ jobs:
           has() { grep -Fq -- "$1" <<< "$2"; }
           for asset in \
             "/semantic-interpreter.js?v=20261130-semantic2" \
-            "/pose-rig-engine.js?v=20261130-cpu-rig4" \
+            "/action-motion-engine.js?v=20261130-action-map1" \
+            "/pose-rig-engine.js?v=20261130-cpu-rig5" \
             "/motion-engine.js?v=20261130-master-frame-cpu4" \
             "/film-renderer.js?v=20261130-webcodecs-cpu3" \
             "/video-maker.js?v=20261130-webcodecs1"; do
             has "$asset" "$html" || { echo "Missing deployed asset: $asset"; exit 1; }
           done
           semantic=$(curl --fail --silent --show-error "$PRODUCTION_URL/semantic-interpreter.js?v=20261130-semantic2")
-          rig=$(curl --fail --silent --show-error "$PRODUCTION_URL/pose-rig-engine.js?v=20261130-cpu-rig4")
+          action_motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/action-motion-engine.js?v=20261130-action-map1")
+          rig=$(curl --fail --silent --show-error "$PRODUCTION_URL/pose-rig-engine.js?v=20261130-cpu-rig5")
           motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/motion-engine.js?v=20261130-master-frame-cpu4")
-          renderer=$(curl --fail --silent --show-error "$PRODUCTION_URL/film-renderer.js?v=20261130-webcodecs-cpu2")
+          renderer=$(curl --fail --silent --show-error "$PRODUCTION_URL/film-renderer.js?v=20261130-webcodecs-cpu3")
           maker=$(curl --fail --silent --show-error "$PRODUCTION_URL/video-maker.js?v=20261130-webcodecs1")
           api=$(curl --fail --silent --show-error "$PRODUCTION_URL/api/jobs")
           for token in 'action:"interpret_story"' '@cf/google/gemma-4-26b-a4b-it' 'normalizePlan'; do
             has "$token" "$semantic" || { echo "Semantic interpreter missing $token"; exit 1; }
           done
-          for token in 'delegate:"CPU"' 'outputSegmentationMasks:true' 'cv.inpaint' 'buildVisemes' 'drawPart'; do
+          for token in 'function makeConfiguredRig' 'cpu-specialized-configured-rigs5' 'delegate:"CPU"' 'outputSegmentationMasks:true' 'cv.inpaint' 'buildVisemes' 'drawPart'; do
             has "$token" "$rig" || { echo "CPU rig engine missing $token"; exit 1; }
+          done
+          for token in 'function classify(text)' 'function delta(kind,partName,text,phase)' 'action-map-cpu1'; do
+            has "$token" "$action_motion" || { echo "Action motion map missing $token"; exit 1; }
           done
           for token in 'prepareSegment(segment,masterFrame)' 'ctx.drawImage(background' 'master-frame-cpu-rig4'; do
             has "$token" "$motion" || { echo "Master frame compositor missing $token"; exit 1; }
