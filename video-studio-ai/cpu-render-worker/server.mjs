@@ -113,24 +113,10 @@ async function renderOnCpu(job) {
     });
     const context = await browser.newContext({ acceptDownloads: false });
     const projectRef = new URL(SUPABASE_URL).hostname.split(".")[0];
-    const authStorage = {
-      access_token: job.accessToken,
-      refresh_token: job.refreshToken,
-      token_type: "bearer",
-      expires_at: job.expiresAt || Math.floor(Date.now() / 1000) + 3600,
-      expires_in: Math.max(60, (job.expiresAt || Math.floor(Date.now() / 1000) + 3600) - Math.floor(Date.now() / 1000)),
-      user: job.user
-    };
-    await context.addInitScript(({ url, key, storageKey, session }) => {
+    await context.addInitScript(({ url, key }) => {
       localStorage.setItem("vsa_url", url);
       localStorage.setItem("vsa_key", key);
-      localStorage.setItem(storageKey, JSON.stringify(session));
-    }, {
-      url: SUPABASE_URL,
-      key: SUPABASE_ANON_KEY,
-      storageKey: "sb-" + projectRef + "-auth-token",
-      session: authStorage
-    });
+    }, { url: SUPABASE_URL, key: SUPABASE_ANON_KEY });
     const page = await context.newPage();
     page.setDefaultTimeout(120000);
     page.on("console", message => {
@@ -141,6 +127,18 @@ async function renderOnCpu(job) {
     await page.waitForFunction(() =>
       typeof window.VSAFilmRenderer?.renderFilm === "function" &&
       typeof window.VSASupabaseClient === "function", null, { timeout: 60000 });
+    const restoredUserId = await page.evaluate(async session => {
+      const client = window.VSASupabaseClient();
+      const { error } = await client.auth.setSession({
+        access_token: session.accessToken,
+        refresh_token: session.refreshToken
+      });
+      if (error) throw new Error("No se pudo establecer la sesión de Supabase en el navegador CPU: " + error.message);
+      const { data, error: userError } = await client.auth.getUser();
+      if (userError || !data?.user) throw new Error("No se pudo verificar la sesión restaurada.");
+      return data.user.id;
+    }, { accessToken: job.accessToken, refreshToken: job.refreshToken });
+    if (restoredUserId !== job.user.id) throw new Error("La sesión restaurada no corresponde al propietario del proyecto.");
 
     job.status = "rendering";
     job.updatedAt = Date.now();
