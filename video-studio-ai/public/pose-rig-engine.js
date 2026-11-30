@@ -113,11 +113,16 @@
     for(let i=3;i<data.length;i+=step)if(data[i]<245)return true;
     return false;
   }
-  function makePart(source,drawMask,pivot,name,baseAngle=0){
-    const canvas=document.createElement("canvas");canvas.width=source.width;canvas.height=source.height;
+  function makePart(source,drawMask,pivot,name,baseAngle=0,bounds=null){
+    const left=clamp(Math.floor(bounds?.left??0),0,source.width-1);
+    const top=clamp(Math.floor(bounds?.top??0),0,source.height-1);
+    const right=clamp(Math.ceil(bounds?.right??source.width),left+1,source.width);
+    const bottom=clamp(Math.ceil(bounds?.bottom??source.height),top+1,source.height);
+    const canvas=document.createElement("canvas");canvas.width=right-left;canvas.height=bottom-top;
     const ctx=canvas.getContext("2d");
-    ctx.save();ctx.beginPath();drawMask(ctx);ctx.clip();ctx.drawImage(source.canvas,0,0);ctx.restore();
-    return {name,canvas,pivot,baseAngle};
+    ctx.save();ctx.translate(-left,-top);ctx.beginPath();drawMask(ctx);ctx.clip();
+    ctx.drawImage(source.canvas,0,0);ctx.restore();
+    return {name,canvas,pivot,offset:{x:left,y:top},baseAngle};
   }
   function capsule(ctx,a,b,radius){
     ctx.lineCap="round";ctx.lineJoin="round";ctx.lineWidth=Math.max(2,radius*2);
@@ -150,18 +155,21 @@
         const a=joints[from],b=joints[to],len=distance(a,b);
         if(len<8)return;
         const radius=Math.max(5,len*radiusFactor);
-        parts.push(makePart(source,ctx=>{ctx.beginPath();capsule(ctx,a,b,radius);},a,name,angle(a,b)));
+        const bounds={left:Math.min(a.x,b.x)-radius,top:Math.min(a.y,b.y)-radius,right:Math.max(a.x,b.x)+radius,bottom:Math.max(a.y,b.y)+radius};
+        parts.push(makePart(source,ctx=>{ctx.beginPath();capsule(ctx,a,b,radius);},a,name,angle(a,b),bounds));
       };
       const shoulderCenter={x:(joints.leftShoulder.x+joints.rightShoulder.x)/2,y:(joints.leftShoulder.y+joints.rightShoulder.y)/2};
       const hipCenter={x:(joints.leftHip.x+joints.rightHip.x)/2,y:(joints.leftHip.y+joints.rightHip.y)/2};
-      parts.push(makePart(source,ctx=>{
-        ctx.beginPath();polygon(ctx,[
-          {x:joints.leftShoulder.x-12,y:joints.leftShoulder.y-4},
-          {x:joints.rightShoulder.x+12,y:joints.rightShoulder.y-4},
-          {x:joints.rightHip.x+10,y:joints.rightHip.y+6},
-          {x:joints.leftHip.x-10,y:joints.leftHip.y+6}
-        ]);
-      },shoulderCenter,"torso",0));
+      const torsoPoints=[
+        {x:joints.leftShoulder.x-12,y:joints.leftShoulder.y-4},
+        {x:joints.rightShoulder.x+12,y:joints.rightShoulder.y-4},
+        {x:joints.rightHip.x+10,y:joints.rightHip.y+6},
+        {x:joints.leftHip.x-10,y:joints.leftHip.y+6}
+      ];
+      parts.push(makePart(source,ctx=>{ctx.beginPath();polygon(ctx,torsoPoints);},shoulderCenter,"torso",0,{
+        left:Math.min(...torsoPoints.map(p=>p.x))-2,top:Math.min(...torsoPoints.map(p=>p.y))-2,
+        right:Math.max(...torsoPoints.map(p=>p.x))+2,bottom:Math.max(...torsoPoints.map(p=>p.y))+2
+      }));
       addBone("leftUpperArm","leftShoulder","leftElbow",.27);
       addBone("leftForearm","leftElbow","leftWrist",.23);
       addBone("rightUpperArm","rightShoulder","rightElbow",.27);
@@ -178,13 +186,17 @@
         const xs=outline.map(p=>p.x),ys=outline.map(p=>p.y);
         const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
         headPivot={x:(left+right)/2,y:(top+bottom)/2};
+        const rx=(right-left)*.59,ry=(bottom-top)*.59;
         parts.push(makePart(source,ctx=>{
-          ctx.beginPath();ctx.ellipse(headPivot.x,headPivot.y,(right-left)*.59,(bottom-top)*.59,0,0,Math.PI*2);
-        },headPivot,"head",0));
+          ctx.beginPath();ctx.ellipse(headPivot.x,headPivot.y,rx,ry,0,0,Math.PI*2);
+        },headPivot,"head",0,{left:headPivot.x-rx,top:headPivot.y-ry,right:headPivot.x+rx,bottom:headPivot.y+ry}));
       }else{
         const earSpan=distance(P(7),P(8));
         headRadius=Math.max(18,earSpan*.58);
-        parts.push(makePart(source,ctx=>{ctx.beginPath();ctx.ellipse(joints.nose.x,joints.nose.y-headRadius*.35,headRadius*.72,headRadius,0,0,Math.PI*2);},joints.nose,"head",0));
+        const headCenter={x:joints.nose.x,y:joints.nose.y-headRadius*.35},rx=headRadius*.72,ry=headRadius;
+        parts.push(makePart(source,ctx=>{ctx.beginPath();ctx.ellipse(headCenter.x,headCenter.y,rx,ry,0,0,Math.PI*2);},joints.nose,"head",0,{
+          left:headCenter.x-rx,top:headCenter.y-ry,right:headCenter.x+rx,bottom:headCenter.y+ry
+        }));
       }
       const cheekColor=()=>{
         if(!facePoints)return "#c99078";
@@ -269,7 +281,7 @@
   }
   function drawPart(ctx,part,delta){
     ctx.save();ctx.translate(part.pivot.x,part.pivot.y);ctx.rotate(delta||0);
-    ctx.drawImage(part.canvas,-part.pivot.x,-part.pivot.y);ctx.restore();
+    ctx.drawImage(part.canvas,part.offset.x-part.pivot.x,part.offset.y-part.pivot.y);ctx.restore();
   }
   function motionFor(name,action,phase){
     const gait=/correr|corre|corriendo|caminar|camina|camina|andar|avanza|huye|perseguir/i.test(action);
