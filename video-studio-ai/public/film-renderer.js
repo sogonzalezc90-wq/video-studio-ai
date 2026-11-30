@@ -136,7 +136,17 @@
       status.textContent="Verificando imagen maestra "+(i+1)+" de "+segments.length+" · "+segment.id;
       const image=await window.VSAMotionEngine.load(segment.assets.image.url);
       if(!image)throw new Error(segment.id+": no se pudo cargar la imagen maestra asignada.");
-      prepared.push({segment,image,start:elapsed,duration});
+      const rig=await window.VSAMotionEngine.prepare(segment,image);
+      const expectedNames=[...new Set([
+        ...(Array.isArray(segment.characters)?segment.characters:[]),
+        ...(Array.isArray(segment.dialogues)?segment.dialogues.map(line=>line.character):[]),
+        ...(Array.isArray(segment.actions)?segment.actions.map(action=>action.actor):[])
+      ].map(value=>String(value||"").trim()).filter(Boolean))];
+      if(expectedNames.length&&(!Array.isArray(rig?.rigs)||rig.rigs.length<expectedNames.length)){
+        const detected=Array.isArray(rig?.rigs)?rig.rigs.length:0;
+        throw new Error(segment.id+": no se pudo articular el elenco completo desde su fotograma maestro ("+detected+" rig(s) detectados para "+expectedNames.length+" entidades). El rig automático actual reconoce cuerpos humanos; animales, frutas, vehículos y objetos requieren rigs especializados. Se detuvo la exportación para no entregar una imagen fija como si tuviera movimiento.");
+      }
+      prepared.push({segment,image,rig,start:elapsed,duration});
       const segmentStart=elapsed+.08;
       (Array.isArray(segment.audioSources)?segment.audioSources:[]).forEach(source=>{
         const offset=Math.max(0,Math.min(duration,Number(source.offsetSeconds)||0));
@@ -229,7 +239,7 @@
       const frames=Math.round(item.duration*framesPerSecond);
       for(let localFrame=0;localFrame<frames;localFrame++){
         const progress=frames<=1?1:localFrame/(frames-1);
-        await window.VSAMotionEngine.draw(ctx,canvas,item.segment,progress,item.image);
+        await window.VSAMotionEngine.draw(ctx,canvas,item.segment,progress,item.image,item.rig);
         await videoSource.add(frameIndex/framesPerSecond,1/framesPerSecond);
         frameIndex++;
         if(frameIndex%120===0||frameIndex===totalFrames)
