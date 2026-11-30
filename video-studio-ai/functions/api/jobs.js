@@ -39,7 +39,7 @@ function encodeBase64(bytes) {
 export async function onRequestGet({env}) {
   return json({
     ok:true,
-    policy:{billing:"workers-ai-free-allocation-only-no-paid-fallback",paidFallback:false,model:IMAGE_MODEL,speechProvider:SPEECH_PROVIDER,speechModel:SPEECHIFY_MODEL,speechLanguage:SPEECHIFY_LANGUAGE,speechMonthlyAppCapCharacters:450000,speechBatchMaxCharacters:MAX_SPEECH_BATCH_CHARS,speechRequestMaxCharacters:MAX_SPEECH_TEXT,speechFreeTier:"Speechify Free: 500,000 characters/month; app stops at 450,000",videoMode:"2d-local-only",neuralVideo:false,gpuVideo:false},
+    policy:{billing:"workers-ai-free-allocation-only-no-paid-fallback",fallbackPolicy:"speechify-free-only-no-paid-fallback",paidFallback:false,model:IMAGE_MODEL,speechProvider:SPEECH_PROVIDER,speechModel:SPEECHIFY_MODEL,speechLanguage:SPEECHIFY_LANGUAGE,speechMonthlyAppCapCharacters:450000,speechBatchMaxCharacters:MAX_SPEECH_BATCH_CHARS,speechRequestMaxCharacters:MAX_SPEECH_TEXT,speechFreeTier:"Speechify Free: 500,000 characters/month; app stops at 450,000",videoMode:"2d-local-only",neuralVideo:false,gpuVideo:false},
     diagnostics:{AI:Boolean(env.AI),SPEECHIFY_API_KEY:Boolean(env.SPEECHIFY_API_KEY),SUPABASE_URL:Boolean(env.SUPABASE_URL),SUPABASE_ANON_KEY:Boolean(env.SUPABASE_ANON_KEY)}
   });
 }
