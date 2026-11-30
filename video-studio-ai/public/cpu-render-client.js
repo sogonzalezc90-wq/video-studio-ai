@@ -1,0 +1,71 @@
+(() => {
+  "use strict";
+  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  async function renderFilm(manifest,status){
+    if(!manifest||!Array.isArray(manifest.segments))throw new Error("No hay un manifiesto 2D válido para enviar al CPU remoto.");
+    const supabase=window.VSASupabaseClient?.();
+    if(!supabase)throw new Error("Conecta tu sesión de Supabase antes de iniciar la producción remota.");
+    const {data,error}=await supabase.auth.getSession();
+    if(error||!data?.session?.access_token||!data?.session?.refresh_token)
+      throw new Error("La sesión de Supabase expiró. Vuelve a iniciar sesión antes de enviar el render.");
+    const session=data.session;
+    const availability=await fetch("/api/cpu-render",{method:"GET",cache:"no-store",headers:{authorization:"Bearer "+session.access_token}});
+    const ready=await availability.json().catch(()=>({}));
+    if(!availability.ok||!ready.available)
+      throw new Error(ready.message||"El trabajador CPU remoto todavía no está conectado. No se utilizará el procesador local ni un servicio de pago.");
+    if(status)status.textContent="Enviando manifiesto e imágenes maestras al trabajador CPU remoto…";
+    const response=await fetch("/api/cpu-render",{
+      method:"POST",
+      headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},
+      body:JSON.stringify({
+        refreshToken:session.refresh_token,
+        expiresAt:session.expires_at||0,
+        manifest
+      })
+    });
+    const submitted=await response.json().catch(()=>({}));
+    if(!response.ok||!submitted.ok||!submitted.job?.id)
+      throw new Error(submitted.message||"El trabajador CPU no aceptó el trabajo (HTTP "+response.status+").");
+    const id=submitted.job.id;
+    const deadline=Date.now()+24*60*60*1000;
+    let lastStatus="";
+    while(Date.now()<deadline){
+      await sleep(2500);
+      const poll=await fetch("/api/cpu-render?id="+encodeURIComponent(id),{
+        cache:"no-store",headers:{authorization:"Bearer "+session.access_token}
+      });
+      const payload=await poll.json().catch(()=>({}));
+      if(!poll.ok||!payload.ok||!payload.job)
+        throw new Error(payload.message||"No se pudo consultar el estado del render CPU remoto.");
+      const job=payload.job;
+      if(status&&job.status!==lastStatus){
+        lastStatus=job.status;
+        const labels={
+          queued:"Trabajo en cola del CPU remoto…",
+          starting:"Iniciando Chromium en modo CPU, sin GPU…",
+          rendering:"Animando personajes, objetos y escenas en el CPU remoto…",
+          uploading:"Render terminado. Guardando el MP4 privado en Supabase…",
+          completed:"MP4 terminado y guardado en tu proyecto.",
+          failed:"El trabajador CPU detuvo la producción."
+        };
+        status.textContent=(labels[job.status]||"Procesando en CPU remoto…")+
+          (job.progress?" "+job.progress+"%":"");
+      }else if(status&&job.progress)status.textContent="Render CPU remoto · "+job.progress+"%";
+      if(job.status==="failed")throw new Error(job.error||"El trabajador CPU no pudo completar el MP4.");
+      if(job.status==="completed"){
+        if(!job.result?.signedUrl||!job.result?.storagePath)throw new Error("El CPU terminó, pero no devolvió la ruta del MP4.");
+        const preview=document.getElementById("video-preview");
+        const link=document.getElementById("video-download");
+        if(preview){preview.src=job.result.signedUrl;document.getElementById("video-preview-wrap")?.classList.remove("hidden");}
+        if(link){link.href=job.result.signedUrl;link.download="video-studio-ai.mp4";link.textContent="Descargar película MP4";}
+        manifest.renderOutput={storagePath:job.result.storagePath,bytes:job.result.bytes,mimeType:"video/mp4",createdAt:new Date().toISOString()};
+        await window.VSAProductionEngine?.saveManifest?.(manifest);
+        window.dispatchEvent(new CustomEvent("vsa-video-created",{detail:{storagePath:job.result.storagePath,signedUrl:job.result.signedUrl,mimeType:"video/mp4",remoteCpu:true}}));
+        if(status)status.textContent="MP4 terminado en CPU remoto · "+manifest.segments.length+" segmentos · guardado en Supabase. Descárgalo y elimina el archivo cuando quieras liberar espacio.";
+        return job.result;
+      }
+    }
+    throw new Error("El trabajo sigue en cola o renderizado después de 24 horas. Consulta el estado antes de volver a enviarlo para evitar duplicados.");
+  }
+  window.VSACpuRenderer={renderFilm,version:"remote-cpu-playwright1"};
+})();
