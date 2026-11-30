@@ -82,27 +82,12 @@
         </div>
       </section>
 
-      <section class="panel future-panel" id="wan-queue-panel">
-        <p class="eyebrow">MOTOR NEURONAL · WAN 2.2 · COLA GPU</p>
-        <h3>Enviar producción al motor de video</h3>
-        <p class="muted">Envía la historia al trabajador de Kaggle. El trabajo queda guardado en Supabase y se procesa cuando el notebook privado esté iniciado con GPU disponible. No hay un servidor GPU permanente ni se activa ningún proveedor de pago.</p>
-        <div class="button-row">
-          <button id="wan-queue-submit" class="primary" type="button">Enviar historia a la cola Wan 2.2</button>
-          <button id="wan-queue-refresh" class="secondary" type="button">Actualizar trabajos</button>
-          <button id="wan-queue-clear" class="danger-button" type="button">Limpiar terminados y fallidos</button>
-          <button id="wan-open-kaggle" class="secondary" type="button">Abrir Kaggle · Iniciar motor Wan 2.2</button>
-        </div>
-        <p class="hint">El botón Abrir Kaggle te lleva a tus notebooks; abre el notebook privado de Wan 2.2 y pulsa Ejecutar todo para activar la GPU. Kaggle requiere que confirmes el inicio de la sesión.</p>
-        <p class="hint">Puedes eliminar individualmente trabajos en espera, terminados o fallidos. Los trabajos que estén procesándose o ensamblándose quedan protegidos. La limpieza masiva solo elimina trabajos terminados, fallidos y cancelados.</p>
-        <p id="wan-queue-message" class="message" role="status"></p>
-        <div id="wan-queue-list" class="projects-list"><p class="muted">Inicia sesión para consultar tus trabajos de video.</p></div>
-      </section>
 
       <section class="panel future-panel" id="voice-preview-panel">
         <p class="eyebrow">AUDICIÓN DE VOCES · ANTES DE PRODUCCIÓN</p>
         <h3>Escucha y aprueba las voces de tus personajes</h3>
         <p class="muted">Consulta el catálogo dinámico de Speechify para español de México (es-MX). La cantidad de personajes de tus historias no queda limitada por el número de voces; puedes reutilizar una voz aprobada o elegir otra.</p>
-        <p class="hint">Motor compartido por los videos 2D y neuronales Wan 2.2: Speechify Build · Simba 3.0 · es-MX. El plan Free muestra 500,000 caracteres mensuales; VIDEO STUDIO AI se detendrá preventivamente en 450,000. Las muestras oficiales no consumen caracteres de síntesis. Solo las voces que apruebes podrán asignarse; la misma asignación de personaje se conserva en ambos motores. No hay fallback ni servicios de pago.</p>
+        <p class="hint">Motor de diálogos para la producción 2D: Speechify Build · Simba 3.0 · es-MX. El plan Free muestra 500,000 caracteres mensuales; VIDEO STUDIO AI se detendrá preventivamente en 450,000. Las muestras oficiales no consumen caracteres de síntesis. Solo las voces que apruebes podrán asignarse; la misma asignación de personaje se conserva en ambos motores. No hay fallback ni servicios de pago.</p>
         <button id="voice-preview-generate" class="primary" type="button">Consultar catálogo y escuchar muestras</button>
         <div class="speechify-player-panel">
           <h4>Reproductor de prueba Speechify</h4>
