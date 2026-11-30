@@ -1,52 +1,38 @@
 # VIDEO STUDIO AI
 
-Aplicación privada de generación audiovisual con Supabase, Cloudflare Pages y un trabajador GPU opcional en Kaggle. No integra pagos ni compra créditos.
+Estudio audiovisual privado en Cloudflare Pages y Supabase. Esta rama reconstruye la aplicación como un motor de producción 2D local, sin GPU ni generación neuronal de video.
 
-## Capacidades integradas en esta rama
+## Flujo
 
-- Autenticación privada, biblioteca de proyectos y cola de trabajos en Supabase.
-- Generación de video con Wan 2.2 TI2V-5B mediante ComfyUI.
-- Entrada de texto, imágenes de referencia o ambas.
-- Las imágenes adjuntas a una producción se guardan en el bucket privado `video-assets`, se descargan por el trabajador y se conectan al nodo `Wan22ImageToVideoLatent.start_image` para generar movimiento con IA.
-- Perfil ligero: movimiento de cámara Ken Burns (paneo y zoom) sobre imágenes fijas mediante FFmpeg.
-- Perfil equilibrado: combina video generado desde texto e imágenes de referencia animadas con Wan 2.2.
-- Perfil cinematográfico: aumenta la proporción de tomas animadas desde imágenes de referencia.
-- Instrucciones de cámara en los prompts de cada toma: seguimiento, acercamientos, planos generales, laterales y primeros planos.
-- Música original sintetizada por escena, ambientes y efectos sonoros procedurales con FFmpeg.
-- Diálogos explícitos mediante Piper en español de México. Los protagonistas reconocidos conservan su asignación de voz para mantener continuidad; la preferencia femenina/masculina se aplica a personajes adicionales. La opción «Sin voces» desactiva los diálogos hablados.
-- Ensamblaje MP4 con audio AAC, salida seleccionable 720p/1080p y comprobación de duración con ffprobe.
-- Notebook Kaggle descarga los archivos de la última revisión de `main` y añade la carpeta del trabajador a `sys.path`.
+- Guion → intérprete semántico de Workers AI → escenas/tomas/acciones/diálogos estructurados.
+- Plan de producción → segmentos de 15/30 segundos → fotogramas maestros guardados en Supabase.
+- Fotograma maestro → segmentación humana CPU → recortes rígidos → articulaciones y expresiones.
+- Speechify aprobado + música original + efectos contextuales.
+- Composición offline → MP4 H.264/AAC con Mediabunny y WebCodecs por software.
 
-## Límites que deben tenerse presentes
+## Reglas
 
-- Los efectos y ambientes incluidos se sintetizan de forma procedural; no son grabaciones de campo ni una librería de efectos comerciales.
-- La voz Piper es TTS local. No equivale a doblaje humano ni a clonación de voz.
-- El movimiento de cámara Ken Burns desplaza/escala la imagen; el perfil Wan 2.2 sí intenta generar movimiento de escena desde la imagen inicial.
-- La generación depende de que el notebook Kaggle esté activo y disponga de GPU. Una sesión gratuita puede detenerse por límites de tiempo o disponibilidad.
-- Los fragmentos temporales están en el almacenamiento de trabajo de Kaggle. Si se reinicia la sesión, el trabajo puede necesitar repetirse; el checkpoint persistente de cada fragmento aún no está implementado.
-- Un video de 20 minutos implica cientos de inferencias Wan 2.2 y no se puede garantizar que termine en una sola sesión gratuita.
+- No Wan, Kaggle, ComfyUI, GPU de nube ni motores de generación de video neuronal.
+- No servicios de pago ni fallback facturable.
+- Las imágenes maestras asignadas son las fuentes visuales; el render no las sustituye.
+- Los diálogos aprobados y las voces Speechify no se modifican.
+- Si se agota un cupo gratuito o falla una validación, la producción se detiene.
 
-## Configuración
+## Módulos principales
 
-### Cloudflare Pages
-- Proyecto conectado al repositorio privado.
-- Variables públicas de Supabase en Pages: `SUPABASE_URL` y `SUPABASE_ANON_KEY`.
-- El despliegue se inicia automáticamente al integrar cambios en `main`.
+- `public/semantic-interpreter.js`: solicita y valida el plan semántico.
+- `functions/api/jobs.js`: autenticación, cuota gratuita, intérprete, imágenes y Speechify; rechaza trabajos antiguos de video neuronal.
+- `public/scene-engine.js`: planificación temporal y diseño sonoro.
+- `public/production-engine.js`: manifiestos, continuidad, asignación de voces y recursos.
+- `public/pose-rig-engine.js`: MediaPipe CPU, extracción de partes rígidas, expresiones y visemas.
+- `public/motion-engine.js`: compositor que conserva el fotograma maestro.
+- `public/film-renderer.js`: mezcla offline y exportación MP4 mediante Mediabunny/WebCodecs.
+- `public/natural-audio.js`: efectos ambientales locales.
 
-### Kaggle
-Crear Secrets (sin incluirlos en el repositorio):
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `GITHUB_TOKEN` con Contents: Read-only para este repositorio privado.
+## Limitaciones actuales
 
-Ejecutar el notebook `notebooks/VIDEO_STUDIO_AI_Wan22_Supabase_Worker.ipynb` en un entorno Linux Kaggle con GPU e Internet. Arrancar ComfyUI antes de iniciar la celda del trabajador.
+El rig automático está orientado a personas detectables; no existe todavía rig universal para animales, vehículos y objetos. La sincronización labial es una aproximación basada en texto y duración de voz, no alineación fonética exacta. El inpainting puede reconstruir imperfectamente fondos ocultos. La velocidad de render no se considera validada hasta medirla en el navegador y equipo de destino.
 
-## Validación
+## Desarrollo y validación
 
-GitHub Actions valida sintaxis Python/JavaScript, estructura JSON del notebook y contratos básicos de audio, referencias y configuración. Esas pruebas no sustituyen una prueba real de render con ComfyUI, GPU Kaggle y Supabase.
-
-## Seguridad
-
-- No publicar `SUPABASE_SERVICE_ROLE_KEY`, tokens ni secretos en archivos públicos o en el navegador.
-- Mantener privado el repositorio y el bucket de imágenes y renders.
-- La aplicación no procesa pagos ni requiere créditos de proveedores externos.
+La rama de desarrollo es `motion-preview-pilot`. Los cambios no deben fusionarse en `main` ni desplegarse a producción hasta superar las pruebas automatizadas y una producción audiovisual real de extremo a extremo.
