@@ -103,6 +103,18 @@
     const sampleRate=24000;
     const audioCtx=new OfflineAudioContext(1,Math.ceil((manifest.targetSeconds+.35)*sampleRate),sampleRate);
     const dialogueBuffers=await prepareApprovedDialogue(manifest,segments,audioCtx,status);
+    segments.forEach(segment=>{
+      segment.visemeTracks=(segment.dialogues||[]).flatMap((line,index)=>{
+        const buffer=dialogueBuffers.get(segment.id+":"+index);
+        if(!buffer||!window.VSARigEngine?.buildVisemes)return [];
+        return [{
+          character:line.character,
+          startSeconds:Number.isFinite(line.atSeconds)?line.atSeconds:0,
+          durationSeconds:buffer.duration,
+          visemes:window.VSARigEngine.buildVisemes(line.text,buffer.duration)
+        }];
+      });
+    });
     if(!window.VSANaturalAudio)throw new Error("La biblioteca de ambientes naturales no está disponible. Actualiza la aplicación.");
     const naturalCues=segments.flatMap(segment=>Array.isArray(segment.audioSources)?(segment.audioCues||[]):[]);
     const natural=await window.VSANaturalAudio.load(audioCtx,naturalCues,message=>{status.textContent=message;});
