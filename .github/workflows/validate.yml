@@ -39,7 +39,7 @@ jobs:
           node --check video-studio-ai/cpu-render-worker/server.mjs
           node --input-type=module --check < video-studio-ai/functions/api/cpu-render.js
           node --check video-studio-ai/cpu-render-contract.test.js
-          echo "Remote rendering is CPU-only; all browser entry points route through the authenticated VM proxy."
+          echo "Remote rendering is CPU-only; all browser entry points route through the authenticated, user-scoped VM proxy."
       - name: Run JavaScript contract tests
         run: npm test
         working-directory: video-studio-ai
