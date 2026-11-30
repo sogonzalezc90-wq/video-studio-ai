@@ -215,7 +215,7 @@
         }
         const stillMissing=manifest.segments.filter(segment=>!segment.assets?.image?.url);
         if(stillMissing.length)throw new Error("No se pudieron generar los fotogramas de "+stillMissing.map(segment=>segment.id).join(", ")+". La exportación se detuvo para no entregar segmentos vacíos.");
-        await window.VSAFilmRenderer.renderFilm(manifest,exportStatus);
+        await window.VSACpuRenderer.renderFilm(manifest,exportStatus);
       }
       catch(error){exportStatus.textContent="No se pudo montar la película: "+error.message;}
       finally{exportButton.disabled=false;}
