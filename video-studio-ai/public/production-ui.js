@@ -3,7 +3,7 @@
   const $=id=>document.getElementById(id);
   const shortButton=$("plan-short-btn"),panel=$("segment-workspace");
   const segmentDurationSelect=$("production-segment-duration"),filmDurationSelect=$("production-film-duration"),videoDurationSelect=$("video-duration");
-  if(!shortButton||!panel||!window.VSAProductionEngine)return;
+  if(!shortButton||!panel||!window.VSAProductionEngine||!window.VSASemanticInterpreter)return;
   let availableAssets=[];
   const formatTime=seconds=>{const n=Math.floor(seconds),m=Math.floor(n/60),s=n%60;return m+":"+String(s).padStart(2,"0");};
   const addText=(parent,tag,value,className)=>{const node=document.createElement(tag);node.textContent=value;if(className)node.className=className;parent.append(node);return node;};
@@ -191,8 +191,10 @@
             ||!manifest.segments.every(segment=>Array.isArray(segment.audioSources)&&segment.audioSources.length)){
           const story=manifest.storyText||$("video-story")?.value.trim()||"";
           if(!story)throw new Error("No se encontró el guion original para actualizar el diseño sonoro. Vuelve a abrir o preparar la producción desde su historia.");
+          const semanticPlan=manifest.semanticPlan||await window.VSASemanticInterpreter.analyze(story);
+          manifest.semanticPlan=semanticPlan;
           const refreshed=window.VSASceneEngine.buildProductionPlan(
-            window.VSASceneEngine.analyze(story),manifest.targetSeconds,manifest.maxSegmentSeconds
+            semanticPlan,manifest.targetSeconds,manifest.maxSegmentSeconds
           );
           if(refreshed.segments.length!==manifest.segments.length)
             throw new Error("El plan sonoro actualizado no coincide con los segmentos guardados. No se modificaron tus imágenes ni las voces aprobadas.");
@@ -288,7 +290,7 @@
       if(!story)throw new Error("Primero escribe la historia.");
       const project=$("generation-project");
       if(!project?.value)throw new Error("Selecciona primero el proyecto destino.");
-      const analysis=window.VSASceneEngine.analyze(story);
+      const analysis=await window.VSASemanticInterpreter.analyze(story);
       const projectName=project.selectedOptions?.[0]?.textContent||"Producción";
       const segmentSeconds=Number(segmentDurationSelect?.value)===30?30:15;
       const manifest=window.VSAProductionEngine.createManifest(analysis,{
@@ -296,6 +298,7 @@
         title:projectName+" · "+modeLabel
       });
       manifest.storyText=story;
+      manifest.semanticPlan=analysis;
       if(!manifest.totalSegments)throw new Error("No se detectaron escenas para construir segmentos.");
       window.VSAProductionEngine.resolveContinuity(manifest);
       await window.VSAProductionEngine.saveManifest(manifest);
@@ -325,13 +328,14 @@
       &&manifest.storyText===story
       &&Array.isArray(manifest.segments);
     if(!compatible){
-      const analysis=window.VSASceneEngine.analyze(story);
+      const analysis=await window.VSASemanticInterpreter.analyze(story);
       const projectName=project.selectedOptions?.[0]?.textContent||"Producción";
       manifest=window.VSAProductionEngine.createManifest(analysis,{
         durationSeconds:duration,maxSegmentSeconds:segmentSeconds,projectId:project.value,
         title:projectName+" · Película automática"
       });
       manifest.storyText=story;
+      manifest.semanticPlan=analysis;
       if(!manifest.totalSegments)throw new Error("No se detectaron escenas para construir segmentos.");
       window.VSAProductionEngine.resolveContinuity(manifest);
       await window.VSAProductionEngine.saveManifest(manifest);
@@ -357,7 +361,7 @@
     };
     if(manifest.audioVersion!==window.VSASceneEngine.audioVersion||!manifest.segments.every(audioPlanValid)){
       const refreshedPlan=window.VSASceneEngine.buildProductionPlan(
-        window.VSASceneEngine.analyze(story),duration,segmentSeconds
+        (manifest.semanticPlan||await window.VSASemanticInterpreter.analyze(story)),duration,segmentSeconds
       );
       if(refreshedPlan.segments.length!==manifest.segments.length)
         throw new Error("No se pudo actualizar el diseño sonoro sin alterar la estructura de segmentos. Revisa el plan antes de continuar.");
@@ -367,6 +371,7 @@
         segment.audioSources=fresh.audioSources;
         segment.audioCues=fresh.audioCues;
       });
+      manifest.semanticPlan=manifest.semanticPlan||await window.VSASemanticInterpreter.analyze(story);
       manifest.audioVersion=window.VSASceneEngine.audioVersion;
       await window.VSAProductionEngine.saveManifest(manifest);
       window.VSAActiveManifest=manifest;
