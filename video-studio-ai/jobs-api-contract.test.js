@@ -48,7 +48,7 @@ test("Speechify batches enforce per-request and total character limits without a
 
 test("neural video job submission is disabled while Speechify remains available for 2D",()=>{
   assert.match(jobs,/neural_video_disabled/);
-  assert.match(jobs,/exclusivamente animación 2D local/);
+  assert.match(jobs,/exclusivamente películas 2D con su motor local/);
   assert.match(jobs,/return json\(\{ok:false,error:"neural_video_disabled"/);
   assert.match(jobs,/action==="generate_speech_batch"/);
   assert.match(jobs,/synthesizeSpeechify/);
