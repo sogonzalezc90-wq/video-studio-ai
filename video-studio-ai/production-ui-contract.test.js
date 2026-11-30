@@ -20,7 +20,7 @@ test("2D segments use only the exact project master images and derived character
  assert.match(engine,/storagePath:asset\.storagePath/);
  assert.match(app,/vsa-assets-loaded/);
 });
-test("all supported durations prepare images and render locally without a GPU queue",()=>{
+test("all supported durations prepare images and submit to the remote CPU renderer without a GPU queue",()=>{
  assert.match(ui,/window\.VSAProduce2DFilm=async function/);
  assert.match(ui,/await generateSegmentImages\(manifest,generateButton,status\)/);
  assert.match(ui,/stillMissing\.length/);
