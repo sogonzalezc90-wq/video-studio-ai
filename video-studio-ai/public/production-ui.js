@@ -303,10 +303,9 @@
       render(manifest);
     }catch(error){panel.textContent="No se pudo preparar el manifiesto: "+error.message;}
   }
-  // Entry point used by the main Create Video button for productions over 30 seconds.
-  // It builds/restores the manifest, generates every missing master frame, then submits
-  // the job. The daily free image cap is respected; already-saved frames remain resumable.
-  window.VSAEnsureFilmReadyAndQueue=async function(){
+  // Single production entry point: every duration is rendered by the local 2D compositor.
+  // It uses the exact master images saved in this project and never submits a neural/GPU job.
+  window.VSAProduce2DFilm=async function(){
     if(typeof window.VSALoadSpeechifyVoices==="function")await window.VSALoadSpeechifyVoices();
     window.VSAProductionEngine.setVoices(window.VSAApprovedSpeechifyVoices||[]);
     const story=$("video-story")?.value.trim()||"";
@@ -315,8 +314,8 @@
     const segmentSeconds=Number(segmentDurationSelect?.value)===30?30:15;
     if(story.length<30)throw new Error("Escribe una historia de al menos 30 caracteres.");
     if(!project?.value)throw new Error("Selecciona primero un proyecto destino.");
-    if(!Number.isInteger(duration)||duration<=30||duration>1200||duration%segmentSeconds!==0)
-      throw new Error("Selecciona una duración superior a 30 segundos y divisible entre segmentos de "+segmentSeconds+" segundos.");
+    if(!Number.isInteger(duration)||duration<15||duration>1200||duration%segmentSeconds!==0)
+      throw new Error("Selecciona una duración de 15 segundos a 20 minutos, divisible entre segmentos de "+segmentSeconds+" segundos.");
 
     let manifest=window.VSAActiveManifest;
     const compatible=manifest
@@ -384,10 +383,10 @@
       render(manifest);
     }
     const stillMissing=manifest.segments.filter(segment=>!segment.assets?.image?.storagePath);
-    if(stillMissing.length)throw new Error("Todavía faltan "+stillMissing.length+" imágenes maestras. No se enviará un trabajo incompleto a Kaggle.");
-    const queueButton=$("wan-queue-submit");
-    if(!queueButton)throw new Error("No está disponible la cola Wan 2.2.");
-    queueButton.click();
+    if(stillMissing.length)throw new Error("Todavía faltan "+stillMissing.length+" imágenes maestras. La producción se detuvo sin sustituirlas ni enviar trabajos externos.");
+    const outputStatus=$("video-message")||status;
+    outputStatus.textContent="Todas las imágenes maestras originales están listas. Iniciando producción 2D local…";
+    await window.VSAFilmRenderer.renderFilm(manifest,outputStatus);
   };
 
   function syncFilmDurations(){
