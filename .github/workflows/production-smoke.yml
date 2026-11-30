@@ -25,15 +25,15 @@ jobs:
           has() { grep -Fq -- "$1" <<< "$2"; }
           for asset in \
             "/semantic-interpreter.js?v=20261130-semantic2" \
-            "/pose-rig-engine.js?v=20261130-cpu-rig3" \
-            "/motion-engine.js?v=20261130-master-frame-cpu3" \
+            "/pose-rig-engine.js?v=20261130-cpu-rig4" \
+            "/motion-engine.js?v=20261130-master-frame-cpu4" \
             "/film-renderer.js?v=20261130-webcodecs-cpu3" \
             "/video-maker.js?v=20261130-webcodecs1"; do
             has "$asset" "$html" || { echo "Missing deployed asset: $asset"; exit 1; }
           done
           semantic=$(curl --fail --silent --show-error "$PRODUCTION_URL/semantic-interpreter.js?v=20261130-semantic2")
-          rig=$(curl --fail --silent --show-error "$PRODUCTION_URL/pose-rig-engine.js?v=20261130-cpu-rig2")
-          motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/motion-engine.js?v=20261130-master-frame-cpu2")
+          rig=$(curl --fail --silent --show-error "$PRODUCTION_URL/pose-rig-engine.js?v=20261130-cpu-rig4")
+          motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/motion-engine.js?v=20261130-master-frame-cpu4")
           renderer=$(curl --fail --silent --show-error "$PRODUCTION_URL/film-renderer.js?v=20261130-webcodecs-cpu2")
           maker=$(curl --fail --silent --show-error "$PRODUCTION_URL/video-maker.js?v=20261130-webcodecs1")
           api=$(curl --fail --silent --show-error "$PRODUCTION_URL/api/jobs")
@@ -43,7 +43,7 @@ jobs:
           for token in 'delegate:"CPU"' 'outputSegmentationMasks:true' 'cv.inpaint' 'buildVisemes' 'drawPart'; do
             has "$token" "$rig" || { echo "CPU rig engine missing $token"; exit 1; }
           done
-          for token in 'prepareSegment(segment,masterFrame)' 'ctx.drawImage(background' 'master-frame-cpu-rig3'; do
+          for token in 'prepareSegment(segment,masterFrame)' 'ctx.drawImage(background' 'master-frame-cpu-rig4'; do
             has "$token" "$motion" || { echo "Master frame compositor missing $token"; exit 1; }
           done
           for token in 'OfflineAudioContext' 'mediabunny@1.66.5' 'new CanvasSource' 'new AudioBufferSource' 'hardwareAcceleration:"prefer-software"' 'No se generará ni sustituirá durante la exportación' 'const expectedNames=' 'evitar labios sin sincronía'; do
