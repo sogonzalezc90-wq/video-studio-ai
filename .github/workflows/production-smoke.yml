@@ -25,9 +25,9 @@ jobs:
           has() { grep -Fq -- "$1" <<< "$2"; }
           for asset in \
             "/semantic-interpreter.js?v=20261130-semantic2" \
-            "/pose-rig-engine.js?v=20261130-cpu-rig2" \
-            "/motion-engine.js?v=20261130-master-frame-cpu2" \
-            "/film-renderer.js?v=20261130-webcodecs-cpu2" \
+            "/pose-rig-engine.js?v=20261130-cpu-rig3" \
+            "/motion-engine.js?v=20261130-master-frame-cpu3" \
+            "/film-renderer.js?v=20261130-webcodecs-cpu3" \
             "/video-maker.js?v=20261130-webcodecs1"; do
             has "$asset" "$html" || { echo "Missing deployed asset: $asset"; exit 1; }
           done
@@ -43,10 +43,10 @@ jobs:
           for token in 'delegate:"CPU"' 'outputSegmentationMasks:true' 'cv.inpaint' 'buildVisemes' 'drawPart'; do
             has "$token" "$rig" || { echo "CPU rig engine missing $token"; exit 1; }
           done
-          for token in 'prepareSegment(segment,masterFrame)' 'ctx.drawImage(background' 'master-frame-cpu-rig2'; do
+          for token in 'prepareSegment(segment,masterFrame)' 'ctx.drawImage(background' 'master-frame-cpu-rig3'; do
             has "$token" "$motion" || { echo "Master frame compositor missing $token"; exit 1; }
           done
-          for token in 'OfflineAudioContext' 'mediabunny@1.66.5' 'new CanvasSource' 'new AudioBufferSource' 'hardwareAcceleration:"prefer-software"' 'No se generará ni sustituirá durante la exportación'; do
+          for token in 'OfflineAudioContext' 'mediabunny@1.66.5' 'new CanvasSource' 'new AudioBufferSource' 'hardwareAcceleration:"prefer-software"' 'No se generará ni sustituirá durante la exportación' 'const expectedNames=' 'evitar labios sin sincronía'; do
             has "$token" "$renderer" || { echo "MP4 renderer missing $token"; exit 1; }
           done
           has 'VSAProduce2DFilm' "$maker" || { echo "Single 2D production entry point is missing"; exit 1; }
