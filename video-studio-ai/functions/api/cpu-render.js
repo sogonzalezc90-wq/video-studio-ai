@@ -16,7 +16,7 @@ async function authenticate(request,env){
 function workerConfig(env){
   const base=String(env.CPU_RENDER_URL||"").replace(/\/$/,"");
   const token=String(env.CPU_RENDER_TOKEN||"");
-  return base&&token?{base,token}:null;
+  return base.startsWith("https://")&&token.length>=32?{base,token}:null;
 }
 async function forward(url,token,init={}){
   const response=await fetch(url,{...init,headers:{
