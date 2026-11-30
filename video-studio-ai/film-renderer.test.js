@@ -49,3 +49,24 @@ test("viseme generation preserves Spanish vowel and consonant classes",()=>{
  assert.ok(Math.abs(result[result.length-1].end-1.2)<0.001);
  assert.ok(result.some(item=>item.viseme==="A"));assert.ok(result.some(item=>item.viseme==="O"));
 });
+
+test("compositor draws the exact assigned master-frame object and passes it to rig extraction",async()=>{
+ let preparedSource=null,drawnSource=null;
+ const rigEngine={
+  prepareSegment:async(segment,masterFrame)=>{preparedSource=masterFrame;return {background:masterFrame,rigs:[]};},
+  draw:()=>{}
+ };
+ const context={window:{VSARigEngine:rigEngine},Image:function(){}};
+ vm.runInNewContext(read("public/motion-engine.js"),context);
+ const masterFrame={width:1280,height:720,naturalWidth:1280,naturalHeight:720,marker:"assigned-master-frame"};
+ const calls=[];
+ const ctx={
+  save(){},restore(){},setTransform(){},fillRect(){},
+  drawImage(image){drawnSource=image;calls.push(image);}
+ };
+ const canvas={width:1280,height:720};
+ await context.window.VSAMotionEngine.draw(ctx,canvas,{id:"seg-0001",assets:{image:{url:"https://example.invalid/master.png"}}},0,masterFrame);
+ assert.equal(preparedSource,masterFrame);
+ assert.equal(drawnSource,masterFrame);
+ assert.equal(calls.length,1);
+});
