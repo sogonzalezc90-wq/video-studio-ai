@@ -46,7 +46,9 @@
     const maxSegment=requestedSegment===30?30:15;
     if(duration<15||duration>1200||duration%maxSegment!==0) throw new Error("La película debe durar entre 15 segundos y 20 minutos y ser múltiplo exacto del segmento seleccionado.");
     const plan=window.VSASceneEngine.buildProductionPlan(analysis,duration,maxSegment);
-    const characterNames=[...new Set([...(Array.isArray(options.characters)?options.characters:[]),...plan.segments.flatMap(segment=>segment.dialogues.map(line=>line.character))].map(name=>String(name||"").trim()).filter(Boolean))];
+    const semanticCharacters=Array.isArray(analysis.characters)?analysis.characters:[];
+    const characterDetails=new Map(semanticCharacters.map(item=>[String(item.name||"").toLowerCase(),item]));
+    const characterNames=[...new Set([...(Array.isArray(options.characters)?options.characters:[]),...semanticCharacters.map(item=>item.name),...plan.segments.flatMap(segment=>segment.dialogues.map(line=>line.character))].map(name=>String(name||"").trim()).filter(Boolean))];
     const voiceAssignments={};
     const assignedVoices=new Map();
     characterNames.forEach((name,index)=>{
@@ -68,7 +70,7 @@
       updatedAt:new Date().toISOString()
     }));
     return {
-      schemaVersion:2,
+      schemaVersion:3,
       audioVersion:window.VSASceneEngine.audioVersion,
       id:"production-"+Date.now().toString(36),
       projectId:options.projectId||null,
@@ -79,7 +81,8 @@
       maxSegmentSeconds:plan.maxSegmentSeconds,
       segmentDurationSeconds:plan.maxSegmentSeconds,
       totalSegments:segments.length,
-      characters:characterNames.map(name=>({id:slug(name),name,voice:assignedVoices.get(name)||"",description:""})),
+      characters:characterNames.map(name=>{const detail=characterDetails.get(name.toLowerCase())||{};return {id:slug(name),name,voice:assignedVoices.get(name)||"",description:String(detail.description||"").slice(0,1200),kind:String(detail.kind||"character")};}),
+      semanticPlan:analysis,
       segments
     };
   }
@@ -89,7 +92,7 @@
   function assignAsset(manifest,segmentId,role,asset){
     const segment=findSegment(manifest,segmentId);
     if(!asset||!asset.id)throw new Error("El recurso debe incluir un identificador.");
-    if(role==="image"||role==="video")segment.assets[role]={id:String(asset.id),url:asset.url||null,storagePath:asset.storagePath||null,name:asset.name||"",type:asset.type||null};
+    if(role==="image"||role==="video")segment.assets[role]={id:String(asset.id),url:asset.url||null,storagePath:asset.storagePath||null,name:asset.name||"",type:asset.type||null,...(role==="image"?{masterFrame:true,source:"assigned-project-master"}:{})};
     else if(role==="environment")segment.references.environment={id:String(asset.id),url:asset.url||null,storagePath:asset.storagePath||null,name:asset.name||""};
     else if(role==="character") {
       const name=String(asset.character||"").trim();
