@@ -608,11 +608,9 @@
     const approved=(window.VSAApprovedSpeechifyVoices||[]).includes(voice.id);
     const approve=document.createElement("button");
     approve.type="button";approve.className="secondary";
-    approve.textContent=approved?"Quitar aprobación":"Aprobar voz para personajes";
-    approve.addEventListener("click",()=>{
-      approveSpeechifyVoice(voice,approve);
-      approve.textContent=(window.VSAApprovedSpeechifyVoices||[]).includes(voice.id)?"Quitar aprobación":"Aprobar voz para personajes";
-    });
+    approve.textContent=approved?"Aprobada globalmente":"Pendiente de cargar catálogo";
+    approve.disabled=true;
+    approve.title="Todas las voces del catálogo español de México que aprobaste están habilitadas para cualquier producción.";
     card.append(approve);
   }
 
