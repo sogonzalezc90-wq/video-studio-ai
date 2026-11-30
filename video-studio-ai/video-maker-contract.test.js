@@ -48,7 +48,7 @@ test("all catalog voices remain globally approved and supplied to automatic cast
  assert.ok(engine.includes("chooseVoiceForCharacter"));assert.ok(engine.includes("VOICE_CATALOG"));
 });
 test("neural and GPU video job creation remains disabled at the API boundary",()=>{
- assert.ok(jobs.includes("neural_video_disabled"));assert.ok(jobs.includes("exclusivamente animación 2D local"));
+ assert.ok(jobs.includes("neural_video_disabled"));assert.ok(jobs.includes("La cola antigua de trabajos de video fue retirada"));
  assert.ok(jobs.includes("},410)"));
 });
 test("dialogue text and Speechify voice assignments remain preserved",()=>{
