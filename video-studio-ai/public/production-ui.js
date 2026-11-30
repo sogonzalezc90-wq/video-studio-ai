@@ -153,7 +153,7 @@
       const profile=document.createElement("textarea");profile.rows=3;profile.maxLength=1200;profile.placeholder="Descripción visual permanente del personaje";profile.value=character.description||"";
       profile.addEventListener("change",async()=>{try{window.VSAProductionEngine.updateCharacterProfile(manifest,character.name,profile.value);await window.VSAProductionEngine.saveManifest(manifest);castMessage.textContent="Apariencia y vestuario guardados para "+character.name+"."; }catch(error){castMessage.textContent=error.message;}});
       const select=document.createElement("select");select.className="character-voice-select";
-      const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Selecciona una voz aprobada";select.append(placeholder);
+      const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Voz asignada automáticamente · cambiar opcionalmente";select.append(placeholder);
       const approvedIds=window.VSAProductionEngine.VOICES;
       (window.VSASpeechifyVoices||[]).filter(voice=>approvedIds.includes(voice.id)).forEach(voice=>{const option=document.createElement("option");option.value=voice.id;option.textContent=voice.display_name+" · "+voice.gender+" · "+voice.locale;select.append(option);});
       if(approvedIds.includes(character.voice))select.value=character.voice;else select.value="";
