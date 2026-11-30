@@ -92,7 +92,7 @@
     if(!validation.valid)throw new Error("La línea de tiempo no es válida: "+validation.errors.slice(0,4).join(" "));
     const segments=[...manifest.segments].sort((a,b)=>a.order-b.order);
     for(const segment of segments){
-      if(!segment.assets?.video?.url&&!segment.assets?.image?.url)throw new Error(segment.id+": asigna un clip de video o una imagen de fondo antes del montaje.");
+      if(!segment.assets?.image?.url)throw new Error(segment.id+": falta la imagen maestra original del proyecto; no se sustituirá por un clip de video.");
       const layers=[...(segment.references?.characters||[]),...(segment.references?.props||[])];
       if(layers.some(layer=>!layer.url))throw new Error(segment.id+": hay una capa de personaje/objeto sin URL. Vuelve a seleccionar el recurso.");
     }
@@ -129,21 +129,9 @@
       for(let i=0;i<segments.length;i++){
         const segment=segments[i],duration=Number(segment.durationSeconds);
         status.textContent="Montando segmento "+(i+1)+" de "+segments.length+" · "+segment.id;
-        const video=document.createElement("video");
-        video.muted=true;video.playsInline=true;video.preload="auto";video.crossOrigin="anonymous";
-        let background=null,source=null;
-        if(segment.assets.video?.url){
-          video.src=segment.assets.video.url;
-          await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error("No se pudo abrir el clip "+segment.id+"."));});
-          if(video.duration+0.25<duration)throw new Error(segment.id+": el clip dura menos que los "+duration+" segundos requeridos.");
-          source=audioCtx.createMediaElementSource(video);
-          const clipGain=audioCtx.createGain();clipGain.gain.value=.85;source.connect(clipGain);clipGain.connect(master);
-          video.muted=false;
-        }else{
-          const image=new Image();image.crossOrigin="anonymous";image.src=segment.assets.image.url;
-          await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error("No se pudo abrir la imagen de "+segment.id+"."));});
-          background=image;
-        }
+        const image=new Image();image.crossOrigin="anonymous";image.src=segment.assets.image.url;
+        await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error("No se pudo abrir la imagen maestra original de "+segment.id+"."));});
+        const background=image;
         const segmentStart=audioCtx.currentTime+.08;
         (Array.isArray(segment.audioSources)?segment.audioSources:[]).forEach(source=>{
           const offset=Math.max(0,Math.min(duration,Number(source.offsetSeconds)||0));
@@ -201,21 +189,13 @@
           }
         });
 
-        if(video.src){await video.play();}
         const endAt=performance.now()+duration*1000;
         while(performance.now()<endAt){
           const progress=1-(endAt-performance.now())/(duration*1000);
-          if(video.src){
-            ctx.fillStyle="#07162c";ctx.fillRect(0,0,canvas.width,canvas.height);
-            try{ctx.drawImage(video,0,0,canvas.width,canvas.height);}catch(_){}
-          }else{
-            await window.VSAMotionEngine.draw(ctx,canvas,segment,progress,background);
-          }
+          await window.VSAMotionEngine.draw(ctx,canvas,segment,progress,background);
           await new Promise(resolve=>requestAnimationFrame(resolve));
           if(Math.floor((elapsed+progress*duration))%5===0)status.textContent="Montaje "+(i+1)+"/"+segments.length+" · "+Math.floor(elapsed+progress*duration)+" / "+manifest.targetSeconds+" segundos";
         }
-        if(video.src)video.pause();
-        video.removeAttribute("src");video.load();
         elapsed+=duration;
       }
       recorder.stop();
