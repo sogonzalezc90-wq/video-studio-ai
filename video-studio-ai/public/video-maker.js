@@ -46,6 +46,8 @@
     return new Blob([data],{type:"video/mp4"});
   }
 
+  window.VSAConvertToMp4=convertToMp4;
+
   async function createVideo(){
     const button=$("create-video-btn");
     let recorder=null,stream=null,audioContext=null,stopAudio=null,raf=0,hasDialogue=false;
