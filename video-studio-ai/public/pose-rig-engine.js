@@ -1,0 +1,261 @@
+(() => {
+  "use strict";
+  const WASM_ROOT="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm";
+  const POSE_MODEL="https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+  const FACE_MODEL="https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+  let tasksPromise=null;
+  const imageCache=new Map(),rigCache=new Map();
+  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+  const point=(landmarks,index,w,h)=>({x:landmarks[index].x*w,y:landmarks[index].y*h});
+  const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
+  const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
+  async function loadTasks(){
+    if(tasksPromise)return tasksPromise;
+    tasksPromise=(async()=>{
+      const vision=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/+esm");
+      const files=await vision.FilesetResolver.forVisionTasks(WASM_ROOT);
+      const pose=await vision.PoseLandmarker.createFromOptions(files,{
+        baseOptions:{modelAssetPath:POSE_MODEL,delegate:"CPU"},
+        runningMode:"IMAGE",numPoses:1,outputSegmentationMasks:false
+      });
+      const face=await vision.FaceLandmarker.createFromOptions(files,{
+        baseOptions:{modelAssetPath:FACE_MODEL,delegate:"CPU"},
+        runningMode:"IMAGE",numFaces:1,outputFaceBlendshapes:false
+      });
+      return {pose,face};
+    })().catch(error=>{tasksPromise=null;throw error;});
+    return tasksPromise;
+  }
+  function sourceCanvas(image){
+    const canvas=document.createElement("canvas");
+    canvas.width=image.naturalWidth||image.width;canvas.height=image.naturalHeight||image.height;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    ctx.drawImage(image,0,0);
+    return {canvas,ctx,width:canvas.width,height:canvas.height};
+  }
+  function hasAlpha(ctx,width,height){
+    const data=ctx.getImageData(0,0,width,height).data;
+    const step=Math.max(4,Math.floor(data.length/50000/4)*4);
+    for(let i=3;i<data.length;i+=step)if(data[i]<245)return true;
+    return false;
+  }
+  function makePart(source,drawMask,pivot,name,baseAngle=0){
+    const canvas=document.createElement("canvas");canvas.width=source.width;canvas.height=source.height;
+    const ctx=canvas.getContext("2d");
+    ctx.save();ctx.beginPath();drawMask(ctx);ctx.clip();ctx.drawImage(source.canvas,0,0);ctx.restore();
+    return {name,canvas,pivot,baseAngle};
+  }
+  function capsule(ctx,a,b,radius){
+    ctx.lineCap="round";ctx.lineJoin="round";ctx.lineWidth=Math.max(2,radius*2);
+    ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  }
+  function polygon(ctx,points){
+    ctx.moveTo(points[0].x,points[0].y);
+    for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);
+    ctx.closePath();
+  }
+  function makeRig(image){
+    const source=sourceCanvas(image);
+    if(!hasAlpha(source.ctx,source.width,source.height))
+      throw new Error("El recurso de personaje no tiene transparencia. Para rigging automático se requiere una capa PNG transparente derivada de la imagen maestra.");
+    const detector=document.createElement("canvas");detector.width=source.width;detector.height=source.height;
+    const dctx=detector.getContext("2d");dctx.fillStyle="#fff";dctx.fillRect(0,0,detector.width,detector.height);dctx.drawImage(source.canvas,0,0);
+    return loadTasks().then(({pose,face})=>{
+      const poseResult=pose.detect(detector),faceResult=face.detect(detector);
+      const landmarks=poseResult.landmarks?.[0];
+      if(!landmarks||landmarks.length<29)throw new Error("No se detectaron suficientes articulaciones en el PNG transparente.");
+      const w=source.width,h=source.height;
+      const P=i=>point(landmarks,i,w,h);
+      const joints={
+        nose:P(0),leftShoulder:P(11),rightShoulder:P(12),leftElbow:P(13),rightElbow:P(14),
+        leftWrist:P(15),rightWrist:P(16),leftHip:P(23),rightHip:P(24),
+        leftKnee:P(25),rightKnee:P(26),leftAnkle:P(27),rightAnkle:P(28)
+      };
+      const parts=[];
+      const addBone=(name,from,to,radiusFactor)=>{
+        const a=joints[from],b=joints[to],len=distance(a,b);
+        if(len<8)return;
+        const radius=Math.max(5,len*radiusFactor);
+        parts.push(makePart(source,ctx=>{ctx.beginPath();capsule(ctx,a,b,radius);},a,name,angle(a,b)));
+      };
+      const shoulderCenter={x:(joints.leftShoulder.x+joints.rightShoulder.x)/2,y:(joints.leftShoulder.y+joints.rightShoulder.y)/2};
+      const hipCenter={x:(joints.leftHip.x+joints.rightHip.x)/2,y:(joints.leftHip.y+joints.rightHip.y)/2};
+      parts.push(makePart(source,ctx=>{
+        ctx.beginPath();polygon(ctx,[
+          {x:joints.leftShoulder.x-12,y:joints.leftShoulder.y-4},
+          {x:joints.rightShoulder.x+12,y:joints.rightShoulder.y-4},
+          {x:joints.rightHip.x+10,y:joints.rightHip.y+6},
+          {x:joints.leftHip.x-10,y:joints.leftHip.y+6}
+        ]);
+      },shoulderCenter,"torso",0));
+      addBone("leftUpperArm","leftShoulder","leftElbow",.27);
+      addBone("leftForearm","leftElbow","leftWrist",.23);
+      addBone("rightUpperArm","rightShoulder","rightElbow",.27);
+      addBone("rightForearm","rightElbow","rightWrist",.23);
+      addBone("leftThigh","leftHip","leftKnee",.30);
+      addBone("leftShin","leftKnee","leftAnkle",.23);
+      addBone("rightThigh","rightHip","rightKnee",.30);
+      addBone("rightShin","rightKnee","rightAnkle",.23);
+      const facePoints=faceResult.faceLandmarks?.[0]||null;
+      let headPivot=shoulderCenter,headRadius=distance(joints.nose,shoulderCenter)*.22;
+      if(facePoints?.length){
+        const outline=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109]
+          .map(index=>({x:facePoints[index].x*w,y:facePoints[index].y*h}));
+        headPivot={x:(outline[0].x+outline[18].x)/2,y:(outline[0].y+outline[18].y)/2};
+        parts.push(makePart(source,ctx=>{ctx.beginPath();polygon(ctx,outline);},headPivot,"head",0));
+      }else{
+        const earSpan=distance(P(7),P(8));
+        headRadius=Math.max(18,earSpan*.58);
+        parts.push(makePart(source,ctx=>{ctx.beginPath();ctx.ellipse(joints.nose.x,joints.nose.y-headRadius*.35,headRadius*.72,headRadius,0,0,Math.PI*2);},joints.nose,"head",0));
+      }
+      const cheekColor=()=>{
+        if(!facePoints)return "#c99078";
+        const sample=[116,345].map(index=>{
+          const p=facePoints[index],x=clamp(Math.round(p.x*w),0,w-1),y=clamp(Math.round(p.y*h),0,h-1);
+          return source.ctx.getImageData(x,y,1,1).data;
+        });
+        const rgb=[0,1,2].map(i=>Math.round((sample[0][i]+sample[1][i])/2));
+        return "rgb("+rgb.join(",")+")";
+      };
+      let face=null;
+      if(facePoints){
+        const xy=index=>({x:facePoints[index].x*w,y:facePoints[index].y*h});
+        face={leftEye:[xy(33),xy(133)],rightEye:[xy(362),xy(263)],
+          mouthLeft:xy(61),mouthRight:xy(291),mouthTop:xy(13),mouthBottom:xy(14),
+          skin:cheekColor(),center:xy(1)};
+      }
+      return {width:w,height:h,parts,joints,face,headPivot,source:image};
+    });
+  }
+  function buildVisemes(text,duration){
+    const tokens=[...String(text||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")].filter(char=>/[a-zñ]/i.test(char));
+    if(!tokens.length)return [];
+    const map=char=>/[aá]/i.test(char)?"A":/[eéií]/i.test(char)?"E":/[oó]/i.test(char)?"O":/[uú]/i.test(char)?"U":/[mbp]/i.test(char)?"MBP":/[fv]/i.test(char)?"FV":/[szcx]/i.test(char)?"S":/[ltdn]/i.test(char)?"D":"E";
+    const weights=tokens.map(char=>/[aeiouáéíóú]/i.test(char)?1.25:1);
+    const total=weights.reduce((sum,value)=>sum+value,0);
+    let cursor=0;
+    return tokens.map((char,index)=>{
+      const span=duration*weights[index]/total,start=cursor;cursor+=span;
+      return {viseme:map(char),start,end:cursor};
+    });
+  }
+  function activeViseme(segment,progress,character){
+    const time=progress*Number(segment.durationSeconds||15);
+    const tracks=(segment.visemeTracks||[]).filter(track=>String(track.character||"").toLowerCase()===String(character||"").toLowerCase());
+    const track=tracks.find(item=>time>=item.startSeconds&&time<=item.startSeconds+item.durationSeconds);
+    if(!track)return "REST";
+    const local=time-track.startSeconds;
+    return track.visemes.find(item=>local>=item.start&&local<=item.end)?.viseme||"REST";
+  }
+  function drawFace(ctx,rig,segment,progress,character,headDelta){
+    const face=rig.face;if(!face)return;
+    const time=progress*Number(segment.durationSeconds||15);
+    const viseme=activeViseme(segment,progress,character);
+    const mood=String(segment.mood||"").toLowerCase();
+    const surprised=/sorpresa|sorprendido|asombro|impacto/.test(mood);
+    const sad=/triste|melanc|dolor|llanto/.test(mood);
+    const angry=/enojo|ira|furia|amenaza/.test(mood);
+    ctx.save();
+    ctx.translate(rig.headPivot.x,rig.headPivot.y);ctx.rotate(headDelta);ctx.translate(-rig.headPivot.x,-rig.headPivot.y);
+    const mouthWidth=Math.max(7,distance(face.mouthLeft,face.mouthRight)*.55);
+    const mouthHeight=Math.max(3,distance(face.mouthTop,face.mouthBottom)*1.8);
+    const cx=(face.mouthLeft.x+face.mouthRight.x)/2,cy=(face.mouthTop.y+face.mouthBottom.y)/2;
+    const patch=mouthWidth*.75;
+    ctx.fillStyle=face.skin;ctx.beginPath();ctx.ellipse(cx,cy,patch,mouthHeight*1.7,0,0,Math.PI*2);ctx.fill();
+    const eye=(pair,tilt)=>{
+      const x=(pair[0].x+pair[1].x)/2,y=(pair[0].y+pair[1].y)/2;
+      const ew=Math.max(5,distance(pair[0],pair[1])*.38),eh=Math.max(2,ew*(surprised?.48:.22));
+      ctx.fillStyle=face.skin;ctx.beginPath();ctx.ellipse(x,y,ew*1.35,eh*2.1,tilt,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#f7eee4";ctx.beginPath();ctx.ellipse(x,y,ew,eh,tilt,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#241c1a";ctx.beginPath();ctx.ellipse(x,y,Math.max(1.5,ew*.24),Math.max(2,eh*.9),tilt,0,Math.PI*2);ctx.fill();
+    };
+    eye(face.leftEye,0);eye(face.rightEye,0);
+    const brow=(pair,tilt)=>{
+      const x=(pair[0].x+pair[1].x)/2,y=Math.min(pair[0].y,pair[1].y)-mouthHeight*3;
+      ctx.strokeStyle="#34251f";ctx.lineWidth=Math.max(2,mouthWidth*.12);ctx.lineCap="round";
+      ctx.beginPath();ctx.moveTo(x-mouthWidth*.45,y+(angry?mouthHeight*.25:0));
+      ctx.quadraticCurveTo(x,y-(sad?mouthHeight*.3:surprised?mouthHeight*.55:0),x+mouthWidth*.45,y+(angry?mouthHeight*.25:0));ctx.stroke();
+    };
+    brow(face.leftEye);brow(face.rightEye);
+    const openness=viseme==="A"?.95:viseme==="O"?.78:viseme==="U"?.55:viseme==="E"?.34:viseme==="FV"?.18:viseme==="S"?.12:viseme==="MBP"?.025:viseme==="REST"?(surprised?.65:sad?.08:.12):.3;
+    ctx.fillStyle="#32151a";ctx.beginPath();
+    if(viseme==="O"||viseme==="U"||surprised)ctx.ellipse(cx,cy,mouthWidth*.32,mouthHeight*(.6+openness),0,0,Math.PI*2);
+    else{
+      ctx.moveTo(cx-mouthWidth,cy);
+      ctx.quadraticCurveTo(cx,cy-mouthHeight*(.25+openness*1.8),cx+mouthWidth,cy);
+      ctx.quadraticCurveTo(cx,cy+mouthHeight*(.25+openness*1.8),cx-mouthWidth,cy);
+    }
+    ctx.fill();
+    if(openness>.45){ctx.fillStyle="#f5e8df";ctx.fillRect(cx-mouthWidth*.55,cy-mouthHeight*.3,mouthWidth*1.1,Math.max(1,mouthHeight*.24));}
+    ctx.restore();
+  }
+  function drawPart(ctx,part,delta){
+    ctx.save();ctx.translate(part.pivot.x,part.pivot.y);ctx.rotate(delta||0);
+    ctx.drawImage(part.canvas,-part.pivot.x,-part.pivot.y);ctx.restore();
+  }
+  function motionFor(name,action,phase){
+    const gait=/correr|corre|corriendo|caminar|camina|camina|andar|avanza|huye|perseguir/i.test(action);
+    const run=/correr|corre|corriendo|huye|perseguir/i.test(action);
+    const jump=/saltar|salta|salto|brinca/i.test(action);
+    const gesture=/saluda|señala|levanta|gesticula|apunta|despide/i.test(action);
+    const wave=Math.sin(phase*Math.PI*2);
+    const amp=run?.78:.48;
+    if(name.includes("Thigh"))return jump?-.32: gait?wave*amp:0;
+    if(name.includes("Shin"))return jump?.72:gait?Math.max(0,-wave)*.62:0;
+    if(name.includes("UpperArm"))return gesture&&name.startsWith("right")?-.95:gait?-wave*(run?.5:.32):0;
+    if(name.includes("Forearm"))return gesture&&name.startsWith("right")?-.42:gait?wave*.18:0;
+    return 0;
+  }
+  function actionText(segment){
+    return [
+      segment.shotDescription,segment.shotTitle,
+      ...(Array.isArray(segment.actions)?segment.actions.map(action=>[action.actor,action.verb,action.target,action.manner].join(" ")):[])
+    ].join(" ").toLowerCase();
+  }
+  async function prepareCharacter(url){
+    if(rigCache.has(url))return rigCache.get(url);
+    const task=loadImage(url).then(makeRig);
+    rigCache.set(url,task);
+    try{return await task;}catch(error){rigCache.delete(url);throw error;}
+  }
+  function loadImage(url){
+    if(imageCache.has(url))return imageCache.get(url);
+    const task=new Promise((resolve,reject)=>{
+      const image=new Image();image.crossOrigin="anonymous";
+      image.onload=()=>resolve(image);image.onerror=()=>reject(new Error("No se pudo cargar la capa transparente "+url));
+      image.src=url;
+    });
+    imageCache.set(url,task);return task;
+  }
+  async function prepareSegment(segment){
+    const references=Array.isArray(segment.references?.characters)?segment.references.characters:[];
+    const rigs=[];
+    for(const reference of references){
+      if(!reference.url)continue;
+      const rig=await prepareCharacter(reference.url);
+      rigs.push({name:reference.character||reference.name||"Personaje",rig});
+    }
+    return rigs;
+  }
+  async function draw(ctx,canvas,segment,progress){
+    const rigs=await prepareSegment(segment);
+    if(!rigs.length)return;
+    const action=actionText(segment),phase=clamp(progress,0,1);
+    rigs.forEach(({name,rig},index)=>{
+      const maxWidth=canvas.width*.27,maxHeight=canvas.height*.62;
+      const scale=Math.min(maxWidth/rig.width,maxHeight/rig.height);
+      const targetW=rig.width*scale,targetH=rig.height*scale;
+      const x=canvas.width*(.25+index*.28)-targetW/2,y=canvas.height*.28;
+      ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+      const order=["leftThigh","leftShin","rightThigh","rightShin","torso","leftUpperArm","leftForearm","rightUpperArm","rightForearm","head"];
+      order.forEach(name=>{
+        const part=rig.parts.find(item=>item.name===name);if(!part)return;
+        const delta=motionFor(name,action,phase);
+        drawPart(ctx,part,delta);
+        if(name==="head")drawFace(ctx,rig,segment,phase,name,0);
+      });
+      ctx.restore();
+    });
+  }
+  window.VSARigEngine={prepareSegment,draw,buildVisemes,version:"cpu-rigid-pose1"};
+})();
