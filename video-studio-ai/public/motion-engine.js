@@ -13,20 +13,23 @@
   }
   async function draw(ctx,canvas,segment,progress,masterFrame){
     const width=canvas.width,height=canvas.height;
-    ctx.save();
-    ctx.setTransform(1,0,0,1,0,0);
-    ctx.fillStyle="#000";ctx.fillRect(0,0,width,height);
     if(!masterFrame)throw new Error(segment.id+": falta el fotograma maestro asignado.");
-    // The assigned master is the only background source. No zoom, pan, crop,
-    // color grade, regenerated still, or replacement image is applied.
-    const scale=Math.min(width/masterFrame.naturalWidth,height/masterFrame.naturalHeight);
-    const drawWidth=masterFrame.naturalWidth*scale,drawHeight=masterFrame.naturalHeight*scale;
-    ctx.drawImage(masterFrame,(width-drawWidth)/2,(height-drawHeight)/2,drawWidth,drawHeight);
-    // Animated cut-outs may be composited only when a validated rigid rig exists.
-    if(window.VSARigEngine?.draw&&Array.isArray(segment.references?.characters)&&segment.references.characters.length){
-      await window.VSARigEngine.draw(ctx,canvas,segment,progress);
-    }
+    const prepared=window.VSARigEngine?.prepareSegment
+      ?await window.VSARigEngine.prepareSegment(segment,masterFrame):{background:masterFrame,rigs:[]};
+    const background=prepared?.background||masterFrame;
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);
+    ctx.fillStyle="#000";ctx.fillRect(0,0,width,height);
+    // The assigned master remains the only visual source. The optional cleaned
+    // background is an inpainted derivative of this exact master, never a new frame.
+    const sourceWidth=masterFrame.naturalWidth||masterFrame.width;
+    const sourceHeight=masterFrame.naturalHeight||masterFrame.height;
+    const scale=Math.min(width/sourceWidth,height/sourceHeight);
+    const drawWidth=sourceWidth*scale,drawHeight=sourceHeight*scale;
+    const x=(width-drawWidth)/2,y=(height-drawHeight)/2;
+    ctx.drawImage(background,x,y,drawWidth,drawHeight);
+    if(window.VSARigEngine?.draw&&prepared?.rigs?.length)
+      window.VSARigEngine.draw(ctx,canvas,segment,progress,prepared,{x,y,scale});
     ctx.restore();
   }
-  window.VSAMotionEngine={draw,load,clear:()=>cache.clear(),version:"master-frame-locked1"};
+  window.VSAMotionEngine={draw,load,clear:()=>cache.clear(),version:"master-frame-cpu-rig2"};
 })();
