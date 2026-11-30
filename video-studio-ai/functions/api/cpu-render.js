@@ -1,0 +1,56 @@
+const json=(body,status=200)=>new Response(JSON.stringify(body),{
+  status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}
+});
+async function authenticate(request,env){
+  const authorization=request.headers.get("authorization")||"";
+  const token=authorization.startsWith("Bearer ")?authorization.slice(7):"";
+  if(!token)return {error:json({ok:false,error:"unauthorized",message:"Inicia sesión para enviar el video al CPU remoto."},401)};
+  if(!env.SUPABASE_URL||!env.SUPABASE_ANON_KEY)
+    return {error:json({ok:false,error:"supabase_config_missing"},503)};
+  const response=await fetch(env.SUPABASE_URL.replace(/\/$/,"")+"/auth/v1/user",{
+    headers:{apikey:env.SUPABASE_ANON_KEY,authorization:"Bearer "+token}
+  });
+  if(!response.ok)return {error:json({ok:false,error:"invalid_session",message:"La sesión de Supabase expiró."},401)};
+  return {token,user:await response.json()};
+}
+function workerConfig(env){
+  const base=String(env.CPU_RENDER_URL||"").replace(/\/$/,"");
+  const token=String(env.CPU_RENDER_TOKEN||"");
+  return base&&token?{base,token}:null;
+}
+async function forward(url,token,init={}){
+  const response=await fetch(url,{...init,headers:{
+    ...(init.headers||{}),authorization:"Bearer "+token
+  }});
+  const body=await response.json().catch(()=>({ok:false,error:"invalid_worker_response"}));
+  return json(body,response.status);
+}
+export async function onRequestGet({request,env}){
+  const auth=await authenticate(request,env);if(auth.error)return auth.error;
+  const config=workerConfig(env);
+  if(!config)return json({ok:true,available:false,mode:"cpu-remote-not-configured"});
+  const id=new URL(request.url).searchParams.get("id");
+  if(!id)return json({ok:true,available:true,mode:"cpu-only"});
+  if(!/^[0-9a-f-]{36}$/i.test(id))return json({ok:false,error:"invalid_job_id"},400);
+  return forward(config.base+"/v1/jobs/"+id,config.token,{
+    method:"GET",headers:{"x-vsa-user-id":auth.user.id}
+  });
+}
+export async function onRequestPost({request,env}){
+  const auth=await authenticate(request,env);if(auth.error)return auth.error;
+  const config=workerConfig(env);
+  if(!config)return json({ok:false,error:"cpu_worker_not_configured",message:"El trabajador CPU remoto todavía no está conectado. No se iniciará el render local ni se utilizará un servicio de pago."},503);
+  const body=await request.json().catch(()=>null);
+  if(!body||!body.manifest||typeof body.refreshToken!=="string")
+    return json({ok:false,error:"invalid_render_request",message:"Faltan la sesión y el manifiesto de producción."},400);
+  return forward(config.base+"/v1/jobs",config.token,{
+    method:"POST",
+    headers:{"content-type":"application/json","x-vsa-user-id":auth.user.id},
+    body:JSON.stringify({
+      accessToken:auth.token,
+      refreshToken:body.refreshToken,
+      expiresAt:Number(body.expiresAt)||0,
+      manifest:body.manifest
+    })
+  });
+}
