@@ -12,7 +12,31 @@
     failed:["planned","assets_ready","rendering"]
   };
   let VOICES=[];
-  function setVoices(voices){VOICES=Array.isArray(voices)?voices.map(value=>String(value||"").trim()).filter(Boolean):[];}
+  let VOICE_CATALOG=[];
+  function setVoices(voices){
+    if(Array.isArray(voices)&&voices.length&&typeof voices[0]==="object"){
+      VOICE_CATALOG=voices.filter(voice=>voice?.id).map(voice=>({...voice,id:String(voice.id)}));
+      VOICES=VOICE_CATALOG.map(voice=>voice.id);
+      return;
+    }
+    VOICES=Array.isArray(voices)?voices.map(value=>String(value||"").trim()).filter(Boolean):[];
+    if(VOICE_CATALOG.length)VOICES=VOICE_CATALOG.map(voice=>voice.id);
+  }
+  function chooseVoiceForCharacter(character,index=0){
+    if(!VOICE_CATALOG.length)return "";
+    const description=String(character?.description||"");
+    const profile=(String(character?.name||"")+" "+description).toLowerCase();
+    const feminine=/\\b(mujer|niña|chica|femenin[oa]|hembra|mamá|madre|abuela|hermana|doctora|mesera|reina)\\b/i.test(profile);
+    const masculine=/\\b(hombre|niño|chico|masculin[oa]|macho|papá|padre|abuelo|hermano|doctor|mesero|rey)\\b/i.test(profile);
+    const preferred=feminine&&!masculine?"female":masculine&&!feminine?"male":null;
+    const candidates=preferred
+      ?VOICE_CATALOG.filter(voice=>String(voice.gender||"").toLowerCase()===preferred)
+      :VOICE_CATALOG;
+    const pool=candidates.length?candidates:VOICE_CATALOG;
+    const stable=String(character?.id||character?.name||"character");
+    let hash=0;for(let i=0;i<stable.length;i++)hash=(hash*31+stable.charCodeAt(i))>>>0;
+    return pool[(hash+index)%pool.length]?.id||"";
+  }
 
   function createManifest(analysis,options={}) {
     if(!window.VSASceneEngine) throw new Error("El analizador de escenas no está disponible.");
@@ -23,7 +47,12 @@
     const plan=window.VSASceneEngine.buildProductionPlan(analysis,duration,maxSegment);
     const characterNames=[...new Set([...(Array.isArray(options.characters)?options.characters:[]),...plan.segments.flatMap(segment=>segment.dialogues.map(line=>line.character))].map(name=>String(name||"").trim()).filter(Boolean))];
     const voiceAssignments={};
-    characterNames.forEach(name=>voiceAssignments[name]="");
+    const assignedVoices=new Map();
+    characterNames.forEach((name,index)=>{
+      const voice=chooseVoiceForCharacter({id:slug(name),name},index);
+      assignedVoices.set(name,voice);
+      voiceAssignments[name]=voice;
+    });
     const segments=plan.segments.map((segment,index)=>({
       ...segment,
       id:"seg-"+String(index+1).padStart(4,"0"),
@@ -49,7 +78,7 @@
       maxSegmentSeconds:plan.maxSegmentSeconds,
       segmentDurationSeconds:plan.maxSegmentSeconds,
       totalSegments:segments.length,
-      characters:characterNames.map(name=>({id:slug(name),name,voice:"",description:""})),
+      characters:characterNames.map(name=>({id:slug(name),name,voice:assignedVoices.get(name)||"",description:""})),
       segments
     };
   }
@@ -77,7 +106,7 @@
     const clean=String(name||"").trim();
     if(!clean)throw new Error("Escribe el nombre del personaje.");
     if(manifest.characters.some(item=>item.name.toLowerCase()===clean.toLowerCase()))throw new Error("Ese personaje ya está registrado.");
-    const profile={id:slug(clean),name:clean,voice:"",description:String(description||"").trim().slice(0,1200)};
+    const profile={id:slug(clean),name:clean,voice:chooseVoiceForCharacter({id:slug(clean),name:clean,description},manifest.characters.length),description:String(description||"").trim().slice(0,1200)};
     manifest.characters.push(profile);
     manifest.segments.forEach(segment=>{segment.voiceAssignments[clean]=profile.voice;});
     manifest.updatedAt=new Date().toISOString();
