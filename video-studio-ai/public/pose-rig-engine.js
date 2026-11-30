@@ -302,9 +302,63 @@
       ...(Array.isArray(segment.actions)?segment.actions.map(action=>[action.actor,action.verb,action.target,action.manner].join(" ")):[])
     ].join(" ").toLowerCase();
   }
-  async function prepareCharacter(url){
+  // Configurable CPU sprite rigs for non-human subjects. The rig specification
+  // is authored from the same transparent derivative of the assigned master.
+  // No generative model, GPU, or replacement frame is used.
+  function makeConfiguredRig(image,reference){
+    const spec=reference?.rigSpec;
+    if(!spec||!["animal","vehicle","object","fruit","plant","robot","creature"].includes(String(spec.kind||"").toLowerCase()))
+      throw new Error("El personaje no tiene una ficha de rig especializado.");
+    const source=sourceCanvas(image);
+    if(!hasAlpha(source.ctx,source.width,source.height))
+      throw new Error("El rig especializado requiere PNG transparente derivado de la imagen maestra.");
+    const w=source.width,h=source.height,parts=[];
+    const xy=p=>({x:clamp(Number(p?.x)||0,0,1)*w,y:clamp(Number(p?.y)||0,0,1)*h});
+    const crop=(name,shape,pivot,baseAngle=0)=>{
+      const pts=shape.map(xy),center=xy(pivot||{x:.5,y:.5});
+      const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),pad=4;
+      const bounds={left:Math.min(...xs)-pad,top:Math.min(...ys)-pad,right:Math.max(...xs)+pad,bottom:Math.max(...ys)+pad};
+      parts.push(makePart(source,ctx=>{ctx.beginPath();polygon(ctx,pts);},center,name,baseAngle,bounds));
+    };
+    if(Array.isArray(spec.parts)){
+      for(const part of spec.parts){
+        if(!part?.name||!Array.isArray(part.points)||part.points.length<3)continue;
+        crop(String(part.name),part.points,part.pivot||{x:.5,y:.5});
+      }
+    }
+    if(Array.isArray(spec.wheels)){
+      for(let i=0;i<spec.wheels.length;i++){
+        const wheel=spec.wheels[i],center=xy(wheel.center),radius=clamp(Number(wheel.radius)||.05,.008,.25)*Math.min(w,h);
+        const bounds={left:center.x-radius,top:center.y-radius,right:center.x+radius,bottom:center.y+radius};
+        parts.push(makePart(source,ctx=>{ctx.beginPath();ctx.arc(center.x,center.y,radius,0,Math.PI*2);},center,"wheel"+i,0,bounds));
+      }
+    }
+    if(!parts.length){
+      const pivot=xy(spec.pivot||{x:.5,y:.5});
+      parts.push(makePart(source,ctx=>{ctx.rect(0,0,w,h);},pivot,"body",0,{left:0,top:0,right:w,bottom:h}));
+    }
+    let face=null;
+    if(spec.face){
+      const f=spec.face;
+      const pair=value=>Array.isArray(value)&&value.length===2?value.map(xy):null;
+      const leftEye=pair(f.leftEye),rightEye=pair(f.rightEye);
+      const mouthLeft=xy(f.mouthLeft),mouthRight=xy(f.mouthRight);
+      if(leftEye&&rightEye&&f.mouthLeft&&f.mouthRight){
+        face={leftEye,rightEye,mouthLeft,mouthRight,mouthTop:xy(f.mouthTop||{x:.5,y:.7}),mouthBottom:xy(f.mouthBottom||{x:.5,y:.74}),skin:String(f.skin||"transparent"),center:xy(f.center||{x:.5,y:.5})};
+      }
+    }
+    return {width:w,height:h,parts,joints:{},face,headPivot:xy(spec.pivot||{x:.5,y:.5}),kind:String(spec.kind).toLowerCase(),configured:true};
+  }
+  function configuredMotion(part,rig,action,phase){
+    const wave=Math.sin(phase*Math.PI*2);
+    if(/^wheel/i.test(part.name))return /avanza|conduce|maneja|rueda|acelera|corre|carrera/i.test(action)?phase*Math.PI*8:0;
+    if(/leg|paw|front|rear|tail|fin|wing/i.test(part.name))return /camina|caminar|corre|correr|salta|brinca|vuela|nada/i.test(action)?wave*.34:0;
+    if(part.name==="body"||part.name==="torso")return /respira|tiembla|late|flota/i.test(action)?wave*.025:0;
+    return 0;
+  }
+  async function prepareCharacter(url,reference){
     if(rigCache.has(url))return rigCache.get(url);
-    const task=loadImage(url).then(makeRig);
+    const task=loadImage(url).then(image=>makeRig(image).catch(()=>makeConfiguredRig(image,reference)));
     rigCache.set(url,task);
     try{return await task;}catch(error){rigCache.delete(url);throw error;}
   }
@@ -331,7 +385,7 @@
       const rigs=[];
       for(const reference of references){
         if(!reference.url)continue;
-        const rig=await prepareCharacter(reference.url);
+        const rig=await prepareCharacter(reference.url,reference);
         rigs.push({name:reference.character||reference.name||"Personaje",reference,rig:{...rig,characterName:reference.character||reference.name||"Personaje"},placement:"reference"});
       }
       return {background:masterFrame||null,rigs};
@@ -345,10 +399,10 @@
     rigs.forEach(({name,rig,reference,placement},index)=>{
       if(placement==="master"){
         ctx.save();ctx.translate(transform.x||0,transform.y||0);ctx.scale(transform.scale||1,transform.scale||1);
-        const order=["leftThigh","leftShin","rightThigh","rightShin","torso","leftUpperArm","leftForearm","rightUpperArm","rightForearm","head"];
+        const order=rig.configured?rig.parts.map(item=>item.name):["leftThigh","leftShin","rightThigh","rightShin","torso","leftUpperArm","leftForearm","rightUpperArm","rightForearm","head"];
         order.forEach(partName=>{
           const part=rig.parts.find(item=>item.name===partName);if(!part)return;
-          drawPart(ctx,part,motionFor(partName,action,phase));
+          drawPart(ctx,part,rig.configured?configuredMotion(part,rig,action,phase):motionFor(partName,action,phase));
           if(partName==="head")drawFace(ctx,rig,segment,phase,name,0);
         });
         ctx.restore();return;
@@ -361,7 +415,7 @@
       const centerY=Number.isFinite(Number(pos.y))?clamp(Number(pos.y),.08,.92):.60;
       const x=canvas.width*centerX-targetW/2,y=canvas.height*centerY-targetH/2;
       ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
-      const order=["leftThigh","leftShin","rightThigh","rightShin","torso","leftUpperArm","leftForearm","rightUpperArm","rightForearm","head"];
+      const order=rig.configured?rig.parts.map(item=>item.name):["leftThigh","leftShin","rightThigh","rightShin","torso","leftUpperArm","leftForearm","rightUpperArm","rightForearm","head"];
       order.forEach(partName=>{
         const part=rig.parts.find(item=>item.name===partName);if(!part)return;
         drawPart(ctx,part,motionFor(partName,action,phase));
@@ -370,5 +424,5 @@
       ctx.restore();
     });
   }
-  window.VSARigEngine={prepareSegment,draw,buildVisemes,releaseSegment:segment=>segmentCache.delete(segment),version:"cpu-master-rigid-pose3"};
+  window.VSARigEngine={prepareSegment,draw,buildVisemes,releaseSegment:segment=>segmentCache.delete(segment),version:"cpu-specialized-configured-rigs4"};
 })();
