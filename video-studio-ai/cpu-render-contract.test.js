@@ -34,4 +34,6 @@ test("the VM worker disables GPU, validates master frames, and uploads to privat
   assert.match(worker, /image\.storagePath/);
   assert.match(worker, /storage\/v1\/object\/video-renders/);
   assert.match(worker, /gpu: false/);
+  assert.match(worker, /x-vsa-user-id/);
+  assert.match(worker, /job_not_owned/);
 });
