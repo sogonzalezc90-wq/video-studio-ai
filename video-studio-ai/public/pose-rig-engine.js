@@ -284,16 +284,7 @@
     ctx.drawImage(part.canvas,part.offset.x-part.pivot.x,part.offset.y-part.pivot.y);ctx.restore();
   }
   function motionFor(name,action,phase){
-    const gait=/correr|corre|corriendo|caminar|camina|camina|andar|avanza|huye|perseguir/i.test(action);
-    const run=/correr|corre|corriendo|huye|perseguir/i.test(action);
-    const jump=/saltar|salta|salto|brinca/i.test(action);
-    const gesture=/saluda|señala|levanta|gesticula|apunta|despide/i.test(action);
-    const wave=Math.sin(phase*Math.PI*2);
-    const amp=run?.78:.48;
-    if(name.includes("Thigh"))return jump?-.32: gait?wave*amp:0;
-    if(name.includes("Shin"))return jump?.72:gait?Math.max(0,-wave)*.62:0;
-    if(name.includes("UpperArm"))return gesture&&name.startsWith("right")?-.95:gait?-wave*(run?.5:.32):0;
-    if(name.includes("Forearm"))return gesture&&name.startsWith("right")?-.42:gait?wave*.18:0;
+    if(window.VSAActionMotion?.delta)return window.VSAActionMotion.delta("human",name,action,phase);
     return 0;
   }
   function actionText(segment){
@@ -350,10 +341,7 @@
     return {width:w,height:h,parts,joints:{},face,headPivot:xy(spec.pivot||{x:.5,y:.5}),kind:String(spec.kind).toLowerCase(),configured:true};
   }
   function configuredMotion(part,rig,action,phase){
-    const wave=Math.sin(phase*Math.PI*2);
-    if(/^wheel/i.test(part.name))return /avanza|conduce|maneja|rueda|acelera|corre|carrera/i.test(action)?phase*Math.PI*8:0;
-    if(/leg|paw|front|rear|tail|fin|wing/i.test(part.name))return /camina|caminar|corre|correr|salta|brinca|vuela|nada/i.test(action)?wave*.34:0;
-    if(part.name==="body"||part.name==="torso")return /respira|tiembla|late|flota/i.test(action)?wave*.025:0;
+    if(window.VSAActionMotion?.delta)return window.VSAActionMotion.delta(rig.kind||rig.spec?.kind||"object",part.name,action,phase);
     return 0;
   }
   async function prepareCharacter(url,reference){
