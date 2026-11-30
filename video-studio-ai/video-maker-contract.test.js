@@ -15,7 +15,7 @@ test("Create Video routes every duration through the central semantic 2D engine"
 });
 test("semantic interpreter uses the free Cloudflare language model and daily quota",()=>{
  assert.ok(semantic.includes('action:"interpret_story"'));
- assert.ok(jobs.includes('@cf/meta/llama-3.2-1b-instruct'));
+ assert.ok(jobs.includes('@cf/google/gemma-4-26b-a4b-it'));
  assert.ok(jobs.includes('reserveFreeAiQuota(semanticAuth,"interpret")'));
  assert.ok(jobs.includes("semantic_interpretation_failed"));
  assert.ok(semantic.includes("schemaVersion:1"));assert.ok(semantic.includes("actions:"));
