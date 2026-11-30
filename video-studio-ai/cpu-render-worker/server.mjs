@@ -264,6 +264,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && match) {
       const job = jobs.get(match[1]);
       if (!job) return send(res, 404, { ok: false, error: "job_not_found" });
+      if (!req.headers["x-vsa-user-id"] || req.headers["x-vsa-user-id"] !== job.user.id)
+        return send(res, 403, { ok: false, error: "job_not_owned" });
       return send(res, 200, { ok: true, job: snapshot(job) });
     }
     return send(res, 404, { ok: false, error: "not_found" });
