@@ -170,6 +170,7 @@ async function listVideoJobs(request,env) {
   return json({ok:true,ready:true,status:"queue_connected",label:"Cola de trabajos conectada",jobs:rows});
 }
 async function createVideoJob(request,env,body,auth) {
+  return json({ok:false,error:"neural_video_disabled",message:"VIDEO STUDIO AI produce exclusivamente animación 2D local. La cola Wan 2.2/Kaggle GPU está deshabilitada por las reglas del proyecto."},410);
   const prompt=typeof body.prompt==="string"?body.prompt.trim():"";
   const durationSeconds=Number(body.durationSeconds);
   const segmentSeconds=Number(body.segmentSeconds||30);
