@@ -42,7 +42,7 @@ test("2D renderer requires the project's original master image and never renders
  const renderer=require("node:fs").readFileSync("public/film-renderer.js","utf8");
  const ui=require("node:fs").readFileSync("public/production-ui.js","utf8");
  assert.match(renderer,/falta la imagen maestra original del proyecto/);
- assert.match(renderer,/VSAMotionEngine\\.draw\\(ctx,canvas,segment,progress,background\\)/);
+ assert.ok(renderer.includes("window.VSAMotionEngine.draw(ctx,canvas,segment,progress,background)"));
  assert.doesNotMatch(renderer,/segment\\.assets\\.video\\?\\.url/);
  assert.doesNotMatch(ui,/Wan 2\\.2|Kaggle GPU|Generar película con movimiento real/);
  assert.doesNotMatch(ui,/Clip de video \\(opcional\\)/);
