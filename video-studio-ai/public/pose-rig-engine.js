@@ -4,7 +4,7 @@
   const POSE_MODEL="https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
   const FACE_MODEL="https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
   let tasksPromise=null;
-  const imageCache=new Map(),rigCache=new Map();
+  const imageCache=new Map(),rigCache=new Map(),segmentCache=new WeakMap();
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const point=(landmarks,index,w,h)=>({x:landmarks[index].x*w,y:landmarks[index].y*h});
   const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
@@ -101,8 +101,12 @@
       if(facePoints?.length){
         const outline=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109]
           .map(index=>({x:facePoints[index].x*w,y:facePoints[index].y*h}));
-        headPivot={x:(outline[0].x+outline[18].x)/2,y:(outline[0].y+outline[18].y)/2};
-        parts.push(makePart(source,ctx=>{ctx.beginPath();polygon(ctx,outline);},headPivot,"head",0));
+        const xs=outline.map(p=>p.x),ys=outline.map(p=>p.y);
+        const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+        headPivot={x:(left+right)/2,y:(top+bottom)/2};
+        parts.push(makePart(source,ctx=>{
+          ctx.beginPath();ctx.ellipse(headPivot.x,headPivot.y,(right-left)*.59,(bottom-top)*.59,0,0,Math.PI*2);
+        },headPivot,"head",0));
       }else{
         const earSpan=distance(P(7),P(8));
         headRadius=Math.max(18,earSpan*.58);
@@ -228,14 +232,19 @@
     imageCache.set(url,task);return task;
   }
   async function prepareSegment(segment){
-    const references=Array.isArray(segment.references?.characters)?segment.references.characters:[];
-    const rigs=[];
-    for(const reference of references){
-      if(!reference.url)continue;
-      const rig=await prepareCharacter(reference.url);
-      rigs.push({name:reference.character||reference.name||"Personaje",rig});
-    }
-    return rigs;
+    if(segmentCache.has(segment))return segmentCache.get(segment);
+    const task=(async()=>{
+      const references=Array.isArray(segment.references?.characters)?segment.references.characters:[];
+      const rigs=[];
+      for(const reference of references){
+        if(!reference.url)continue;
+        const rig=await prepareCharacter(reference.url);
+        rigs.push({name:reference.character||reference.name||"Personaje",reference,rig:{...rig,characterName:reference.character||reference.name||"Personaje"}});
+      }
+      return rigs;
+    })();
+    segmentCache.set(segment,task);
+    try{return await task;}catch(error){segmentCache.delete(segment);throw error;}
   }
   async function draw(ctx,canvas,segment,progress){
     const rigs=await prepareSegment(segment);
@@ -245,14 +254,17 @@
       const maxWidth=canvas.width*.27,maxHeight=canvas.height*.62;
       const scale=Math.min(maxWidth/rig.width,maxHeight/rig.height);
       const targetW=rig.width*scale,targetH=rig.height*scale;
-      const x=canvas.width*(.25+index*.28)-targetW/2,y=canvas.height*.28;
+      const pos=rig.reference?.position||{};
+      const centerX=Number.isFinite(Number(pos.x))?clamp(Number(pos.x),.08,.92):.25+index*.28;
+      const centerY=Number.isFinite(Number(pos.y))?clamp(Number(pos.y),.08,.92):.60;
+      const x=canvas.width*centerX-targetW/2,y=canvas.height*centerY-targetH/2;
       ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
       const order=["leftThigh","leftShin","rightThigh","rightShin","torso","leftUpperArm","leftForearm","rightUpperArm","rightForearm","head"];
       order.forEach(name=>{
         const part=rig.parts.find(item=>item.name===name);if(!part)return;
         const delta=motionFor(name,action,phase);
         drawPart(ctx,part,delta);
-        if(name==="head")drawFace(ctx,rig,segment,phase,name,0);
+        if(name==="head")drawFace(ctx,rig,segment,phase,rig.characterName,0);
       });
       ctx.restore();
     });
