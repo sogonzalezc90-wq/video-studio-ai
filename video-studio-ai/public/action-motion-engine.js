@@ -56,5 +56,22 @@
     if (action === "blink") return /eye|eyelid/.test(name) ? .12 : 0;
     return 0;
   }
-  window.VSAActionMotion = { classify, delta, version: "action-map-cpu1" };
+  function rootMotion(kind, text, phase) {
+    const value = String(text || "").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+    const type = String(kind || "object").toLowerCase();
+    const action = type === "vehicle" && /avanza/i.test(value) ? "drive" : classify(value).action;
+    const direction = /retrocede|hacia atras|se aleja|hacia la izquierda|a la izquierda/.test(value) ? -1 : 1;
+    const p = Math.max(0, Math.min(1, Number(phase) || 0));
+    const eased = p * p * (3 - 2 * p);
+    if (action === "walk") return { x: direction * .10 * eased, y: 0, rotation: 0 };
+    if (action === "run") return { x: direction * .20 * eased, y: -Math.abs(Math.sin(p * Math.PI * 4)) * .012, rotation: 0 };
+    if (action === "drive") return { x: direction * .34 * eased, y: 0, rotation: 0 };
+    if (action === "roll") return { x: direction * .22 * eased, y: 0, rotation: direction * Math.PI * 2 * p };
+    if (action === "fly") return { x: direction * .14 * eased, y: -Math.sin(p * Math.PI) * .10, rotation: 0 };
+    if (action === "swim") return { x: direction * .10 * eased, y: Math.sin(p * Math.PI * 4) * .018, rotation: 0 };
+    if (action === "jump") return { x: 0, y: -Math.sin(p * Math.PI) * .15, rotation: 0 };
+    if (action === "float") return { x: 0, y: -Math.sin(p * Math.PI * 2) * .035, rotation: 0 };
+    return { x: 0, y: 0, rotation: 0 };
+  }
+  window.VSAActionMotion = { classify, delta, rootMotion, version: "action-map-cpu2" };
 })();
