@@ -23,16 +23,17 @@
     if(VOICE_CATALOG.length)VOICES=VOICE_CATALOG.map(voice=>voice.id);
   }
   function chooseVoiceForCharacter(character,index=0){
-    if(!VOICE_CATALOG.length)return "";
+    const catalog=VOICE_CATALOG.length?VOICE_CATALOG:VOICES.map(id=>({id,gender:""}));
+    if(!catalog.length)return "";
     const description=String(character?.description||"");
     const profile=(String(character?.name||"")+" "+description).toLowerCase();
     const feminine=/\b(mujer|niña|chica|femenin[oa]|hembra|mamá|madre|abuela|hermana|doctora|mesera|reina)\b/i.test(profile);
     const masculine=/\b(hombre|niño|chico|masculin[oa]|macho|papá|padre|abuelo|hermano|doctor|mesero|rey)\b/i.test(profile);
     const preferred=feminine&&!masculine?"female":masculine&&!feminine?"male":null;
     const candidates=preferred
-      ?VOICE_CATALOG.filter(voice=>String(voice.gender||"").toLowerCase()===preferred)
-      :VOICE_CATALOG;
-    const pool=candidates.length?candidates:VOICE_CATALOG;
+      ?catalog.filter(voice=>String(voice.gender||"").toLowerCase()===preferred)
+      :catalog;
+    const pool=candidates.length?candidates:catalog;
     const stable=String(character?.id||character?.name||"character");
     let hash=0;for(let i=0;i<stable.length;i++)hash=(hash*31+stable.charCodeAt(i))>>>0;
     return pool[(hash+index)%pool.length]?.id||"";
