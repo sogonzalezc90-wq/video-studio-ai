@@ -67,9 +67,10 @@
     };
   }
   async function analyze(story){
-    const source=clean(story,MAX_STORY);
-    if(source.length<30)throw new Error("Escribe una historia de al menos 30 caracteres.");
-    if(source.length>=MAX_STORY)throw new Error("El guion supera el límite de 24,000 caracteres.");
+    const original=String(story??"").trim();
+    if(original.length<30)throw new Error("Escribe una historia de al menos 30 caracteres.");
+    if(original.length>MAX_STORY)throw new Error("El guion supera el límite de 24,000 caracteres.");
+    const source=clean(original,MAX_STORY);
     if(typeof window.VSAGetSessionToken!=="function")throw new Error("Inicia sesión para utilizar el intérprete semántico gratuito.");
     const token=await window.VSAGetSessionToken();
     const response=await fetch("/api/jobs",{
