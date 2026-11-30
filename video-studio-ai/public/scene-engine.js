@@ -455,13 +455,18 @@
         audioCuesFor(sceneRange.scene,{title:shotRange.shot.title||"Toma",description:shotRange.shot.description||""})
       ))];
       const sceneTypes=[...new Set(overlappingScenes.flatMap(range=>range.scene.types||[]))];
+      const actions=overlappingShots.flatMap(({sceneRange,shotRange})=>[
+        ...(Array.isArray(sceneRange.scene.actions)?sceneRange.scene.actions:[]),
+        ...(Array.isArray(shotRange.shot.actions)?shotRange.shot.actions:[])
+      ]);
+      const characters=[...new Set(overlappingScenes.flatMap(range=>Array.isArray(range.scene.characters)?range.scene.characters:[]))];
       segments.push({
         id:index+1,sceneIndex:primaryScene.index,shotIndex:primaryShot.shotRange.index,
         sceneNumber:String(scene.number||primaryScene.index+1),sceneTitle:scene.title||"Escena "+(primaryScene.index+1),
         shotNumber:String(shot.number||(primaryScene.index+1)+"."+(primaryShot.shotRange.index+1)),
         shotTitle:overlappingShots.length>1?promptTitle:(shot.title||"Toma "+(shot.number||1)),
         shotDescription:promptDescription,visualPrompt,
-        dialogues,audioCues,sceneTypes,mood:scene.mood||"cinematografico",
+        dialogues,actions,characters,audioCues,sceneTypes,mood:scene.mood||"cinematografico",
         audioPrompt:overlappingShots.map(({sceneRange,shotRange})=>audioDirectionsForSegment(sceneRange.scene,shotRange.shot)).filter(Boolean).join(" "),
         audioSources,
         part:1,durationSeconds:segmentDuration,startSeconds,endSeconds
