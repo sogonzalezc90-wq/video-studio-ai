@@ -16,8 +16,8 @@
   async function draw(ctx,canvas,segment,progress,background){
     const w=canvas.width,h=canvas.height,p=clamp(progress,0,1);
     if(background){
-      // A still frame receives a real camera move (push-in plus gentle pan),
-      // not a claim of character animation. Neural clips must be assigned for body motion.
+      // A still frame receives camera movement only. This is not body/face animation;
+      // independent transparent character/prop layers are required for element motion.
       const easeProgress=1-Math.pow(1-p,2);
       const scale=Math.max(w/background.width,h/background.height)*(1.035+.085*easeProgress);
       const dw=background.width*scale,dh=background.height*scale;
