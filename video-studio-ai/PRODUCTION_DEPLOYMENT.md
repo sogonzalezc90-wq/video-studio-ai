@@ -8,7 +8,7 @@ Este documento define el alcance obligatorio para todas las producciones futuras
 - No se producirán videos 3D, fotorrealistas ni videos de ningún estilo que requieran GPU.
 - No se utilizarán motores neuronales de generación de video, Wan 2.2, Kaggle ni GPU alquilada.
 - La API rechaza la creación de nuevos trabajos de video neuronales/GPU.
-- La exportación se procesa localmente en el navegador y se convierte a MP4 mediante FFmpeg WASM.
+- La exportación se procesa localmente en el navegador con WebCodecs en modo de codificación por software y Mediabunny para empaquetar MP4. No se utiliza FFmpeg WASM en la ruta principal de exportación.
 - No se añadirá ningún proveedor de pago ni fallback facturable.
 
 ## 2. Imágenes maestras: fuente visual obligatoria
@@ -38,7 +38,7 @@ El objetivo funcional es movimiento de personajes y objetos, no solo movimiento 
 
 Se podrán usar capas, recortes, máscaras, esqueletos 2D, articulaciones, deformaciones y ciclos de animación. No se debe presentar un paneo/zoom de una imagen fija como animación corporal natural.
 
-**Estado de implementación:** el compositor actual puede mover la cámara y capas PNG independientes asignadas. La extracción automática de personajes/objetos, el rig 2D universal y la animación natural de cuerpos/rostros/vehículos siguen pendientes de desarrollo y validación audiovisual real. No declarar estas capacidades terminadas hasta probarlas.
+**Estado real de implementación en `motion-preview-pilot`:** existe una primera ruta de extracción y rigging automático para personas humanas visibles en la imagen maestra. Detecta articulaciones de hombros, codos, muñecas, caderas, rodillas y tobillos; crea sprites rígidos para extremidades; y dibuja ojos, cejas, boca y visemas sincronizados con el audio de diálogo. Las expresiones son básicas y derivadas del tono semántico. No es todavía un rig universal: MediaPipe Pose no articula automáticamente frutas, vehículos, plantas, herramientas, animales cuadrúpedos ni objetos. Esas clases siguen necesitando rigs especializados. La calidad visual del recorte/inpainting, las articulaciones y la continuidad deben validarse con videos reales; las pruebas de código no certifican naturalidad.
 
 ## 5. Voces y diálogos
 
@@ -71,7 +71,7 @@ Se podrán usar capas, recortes, máscaras, esqueletos 2D, articulaciones, defor
 - Cloudflare Pages y Workers Free.
 - Supabase Free para proyectos, imágenes, recursos y resultados.
 - Speechify dentro de la cuota gratuita.
-- FFmpeg WASM y el compositor 2D local.
+- WebCodecs + Mediabunny y el compositor 2D local; la codificación usa software cuando el navegador lo permite.
 - Sin GPU, servicios de pago ni fallback facturable.
 - Respetar cuotas gratuitas y detenerse de forma clara cuando se agoten.
 
@@ -83,8 +83,22 @@ Guardar proyectos, imágenes originales, recursos animables y videos terminados.
 
 - Desarrollar en la rama `motion-preview-pilot`.
 - No modificar `main` ni desplegar a producción sin aprobación explícita.
-- Ejecutar pruebas automatizadas de sintaxis, contratos y render/audio.
+- Ejecutar pruebas automatizadas de sintaxis, contratos, identidad del fotograma maestro y render/audio.
 - Después producir videos reales de distintas historias: personas/vehículos, frutas, animales, plantas, utensilios y elencos mixtos.
 - Verificar que se usan las mismas imágenes maestras de la página, voces automáticas, diálogos, movimiento real, música, efectos, MP4, descarga y reproducción.
-- Los tests de código no sustituyen las pruebas audiovisuales reales.
+- Los tests de código no sustituyen las pruebas audiovisuales reales. La rama de pruebas aún no tiene una producción MP4 real reproducida y revisada en navegador.
 - Si una función está incompleta o no se puede conseguir sin romper estas reglas, documentar la limitación y pedir autorización antes de cambiar el alcance.
+
+## 11. Componentes activos y responsabilidades
+
+- `semantic-interpreter.js`: solicita la interpretación semántica al modelo gratuito de Workers AI y normaliza el resultado a un esquema versionado. Si el servicio o la cuota no están disponibles, falla de forma cerrada; no vuelve al analizador por reglas.
+- `scene-engine.js`: convierte el grafo semántico de escenas/tomas en segmentos, conserva acciones y diálogos, y prepara prompts y diseño sonoro. Sus reglas de clasificación son auxiliares; no son el intérprete principal.
+- `production-engine.js`: crea y valida el manifiesto, conserva continuidad, referencias, imágenes maestras y asignaciones de voz.
+- `pose-rig-engine.js`: detecta pose y rostro humano en CPU, deriva recortes rígidos y calcula visemas/expresiones básicas. No modifica el texto de los diálogos aprobados.
+- `motion-engine.js`: compone el fotograma maestro asignado y las capas rígidas derivadas de él. No genera una imagen alternativa.
+- `film-renderer.js`: prepara el audio fuera de tiempo real, dibuja los fotogramas y codifica MP4 con WebCodecs/Mediabunny.
+- `functions/api/jobs.js`: conserva las rutas de imágenes y Speechify, interpretación semántica y diagnóstico; rechaza la antigua creación de trabajos de video GPU/neuronales.
+
+## 12. Decisiones de renderizado
+
+OpenToonz es una aplicación de animación y composición de escritorio con render directo y por lotes. Es útil como herramienta externa de autoría, pero no se integra como motor ejecutable dentro de Cloudflare Pages ni sustituye al renderizador local del navegador. WPS Office es una suite de documentos, hojas de cálculo, presentaciones y PDF; no es un motor de animación o renderizado audiovisual. Para la aplicación web se mantiene WebCodecs + Mediabunny: WebCodecs codifica audio/video y Mediabunny empaqueta las pistas en MP4. La velocidad real depende del navegador, CPU, códec disponible, resolución y número de capas; todavía no se ha medido con una producción completa de 20 minutos.
