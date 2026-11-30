@@ -37,7 +37,7 @@
     if(userError)throw userError;
     if(!user)throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");
     const token=await window.VSAGetSessionToken();
-    const pending=manifest.segments.filter(segment=>!segment.assets?.image&&!segment.assets?.video);
+    const pending=manifest.segments.filter(segment=>!segment.assets?.image);
     if(!pending.length){status.textContent="Todos los segmentos ya tienen una imagen asignada.";return;}
     let completed=0;
     button.disabled=true;
@@ -134,7 +134,7 @@
     hydrateAssetUrls(manifest);
     panel.replaceChildren();
     addText(panel,"p","Producción: "+manifest.title+" · "+manifest.totalSegments+" segmentos · "+formatTime(manifest.targetSeconds)+" · Guardado en Supabase.");
-    addText(panel,"p","El manifiesto se guarda en la nube. Puedes asignar clips de video o animar capas PNG transparentes sobre los fondos. La composición por capas genera movimiento 2D; no es generación neuronal de video.","hint");
+    addText(panel,"p","El manifiesto se guarda en la nube. La producción utiliza exclusivamente las imágenes maestras del proyecto como fondos y fuentes visuales; el motor compone animación 2D por capas, sin clips de video ni motores neuronales.","hint");
     const cast=document.createElement("section");cast.className="cast-manager";
     addText(cast,"h4","Personajes de esta historia");
     const addRow=document.createElement("div");addRow.className="cast-add-row";
@@ -170,7 +170,7 @@
     generateImagesButton.id="production-generate-images-btn";
     generateImagesButton.className="primary";
     generateImagesButton.textContent="Generar fotogramas de segmentos pendientes";
-    const generationStatus=addText(generationRow,"p","Genera una imagen maestra por segmento con hasta cuatro referencias reales del proyecto (personajes, imágenes o fotogramas de video). Se guarda en Supabase antes de animarla con Wan 2.2.","hint");
+    const generationStatus=addText(generationRow,"p","Genera y guarda en Supabase los fotogramas maestros que falten. Esas mismas imágenes se utilizan directamente en la producción 2D; las capas animables se derivan de ellas sin sustituirlas.","hint");
     generationStatus.id="production-generation-status";
     generateImagesButton.addEventListener("click",async()=>{
       try{await generateSegmentImages(manifest,generateImagesButton,generationStatus);render(manifest);}
@@ -178,28 +178,12 @@
     });
     generationRow.append(generateImagesButton);
     panel.append(generationRow);
-    const neuralRow=document.createElement("div");neuralRow.className="segment-generation-controls";
-    const neuralButton=document.createElement("button");neuralButton.type="button";neuralButton.className="primary";neuralButton.textContent="Generar película con movimiento real · Wan 2.2";
-    const neuralStatus=addText(neuralRow,"p","Envía la historia a Kaggle GPU. Wan 2.2 genera movimiento de video; el trabajo requiere que el notebook esté activo. La duración debe coincidir con la película seleccionada.","hint");
-    neuralButton.addEventListener("click",()=>{
-      const queueButton=$("wan-queue-submit");
-      if(!queueButton){neuralStatus.textContent="No está disponible el envío a la cola Wan 2.2.";return;}
-      if(Number(videoDurationSelect?.value)!==Number(manifest.targetSeconds)){
-        neuralStatus.textContent="La duración del selector principal no coincide con el manifiesto. Vuelve a preparar el plan con la duración correcta.";return;
-      }
-      neuralStatus.textContent="Enviando la película a la cola Wan 2.2...";
-      queueButton.click();
-    });
-    neuralRow.append(neuralButton);panel.append(neuralRow);
     const exportRow=document.createElement("div");exportRow.className="segment-generation-controls";
-    const exportButton=document.createElement("button");exportButton.type="button";exportButton.className="secondary";exportButton.textContent="Montar fotogramas · movimiento de cámara 2D";
-    const hasNeuralClips=manifest.segments.some(segment=>Boolean(segment.assets?.video?.url));
+    const exportButton=document.createElement("button");exportButton.type="button";exportButton.className="secondary";exportButton.textContent="Producir película animada 2D";
     const hasApprovedDialogue=manifest.segments.some(segment=>(segment.dialogues||[]).length>0);
     const exportStatus=addText(exportRow, "p", hasApprovedDialogue
-      ? "El montaje 2D reutiliza las voces Speechify aprobadas y guarda sus audios para no volver a generarlos en futuras exportaciones. Se crearán automáticamente los fotogramas que falten."
-      : hasNeuralClips
-      ? "Monta los clips asignados y conserva su movimiento; música y efectos solo se añaden si están indicados entre paréntesis."
-      : "Si faltan imágenes, se generan automáticamente. Las imágenes fijas reciben movimiento de cámara y las capas separadas pueden animarse; para movimiento neuronal de cuerpos y vehículos utiliza Wan 2.2.", "hint");
+      ? "La película 2D utilizará las imágenes maestras guardadas en este proyecto, reutilizará los audios Speechify y generará automáticamente los fotogramas faltantes."
+      : "La película 2D utilizará las imágenes maestras guardadas en este proyecto. Se generarán automáticamente los fotogramas faltantes; las capas derivadas podrán animarse sin sustituir las imágenes originales.", "hint");
     exportButton.addEventListener("click",async()=>{
       exportButton.disabled=true;
       try{
@@ -222,12 +206,12 @@
           await window.VSAProductionEngine.saveManifest(manifest);
           window.VSAActiveManifest=manifest;
         }
-        const missingFrames=manifest.segments.filter(segment=>!segment.assets?.video?.url&&!segment.assets?.image?.storagePath);
+        const missingFrames=manifest.segments.filter(segment=>!segment.assets?.image?.storagePath);
         if(missingFrames.length){
           exportStatus.textContent="Generando automáticamente "+missingFrames.length+" fotogramas maestros para el montaje 2D…";
           await generateSegmentImages(manifest,exportButton,exportStatus);
         }
-        const stillMissing=manifest.segments.filter(segment=>!segment.assets?.video?.url&&!segment.assets?.image?.url);
+        const stillMissing=manifest.segments.filter(segment=>!segment.assets?.image?.url);
         if(stillMissing.length)throw new Error("No se pudieron generar los fotogramas de "+stillMissing.map(segment=>segment.id).join(", ")+". La exportación se detuvo para no entregar segmentos vacíos.");
         await window.VSAFilmRenderer.renderFilm(manifest,exportStatus);
       }
@@ -256,7 +240,6 @@
         wrap.append(select);references.append(wrap);
       };
       makeAssetSelect("Imagen de fondo de esta toma","image");
-      makeAssetSelect("Clip de video (opcional)","video");
       makeAssetSelect("Escenario / locación","environment");
       manifest.characters.forEach(character=>makeAssetSelect("Capa PNG transparente de "+character.name,"character",character.name));
       makeAssetSelect("Capa PNG transparente de vehículo / objeto","prop");
