@@ -1,104 +1,98 @@
-# Reglas definitivas de producción 2D — VIDEO STUDIO AI
+# VIDEO STUDIO AI — reglas y estado del motor 2D
 
-Este documento define el alcance obligatorio para todas las producciones futuras. No se debe cambiar ninguna regla sin autorización explícita del propietario del proyecto.
+Este documento es el contrato técnico de la aplicación. No se modifica ninguna regla sin autorización expresa.
 
-## 1. Arquitectura de producción
+## 1. Alcance obligatorio
 
-- El único motor de producción audiovisual será el compositor de animación 2D programado.
-- No se producirán videos 3D, fotorrealistas ni videos de ningún estilo que requieran GPU.
-- No se utilizarán motores neuronales de generación de video, Wan 2.2, Kaggle ni GPU alquilada.
-- La API rechaza la creación de nuevos trabajos de video neuronales/GPU.
-- La exportación se procesa localmente en el navegador con WebCodecs en modo de codificación por software y Mediabunny para empaquetar MP4. No se utiliza FFmpeg WASM en la ruta principal de exportación.
-- No se añadirá ningún proveedor de pago ni fallback facturable.
+- La aplicación produce películas 2D programadas.
+- No produce video 3D, fotorrealista neuronal ni video que requiera una GPU.
+- No usa Wan, Kaggle, ComfyUI, trabajadores GPU ni servicios de generación neuronal de video.
+- No activa proveedores de pago ni fallback facturable.
+- El render se ejecuta en el navegador con codificación por software.
+- Si se agota un cupo gratuito, falta un recurso o falla una validación, la producción se detiene con un error explícito.
 
-## 2. Imágenes maestras: fuente visual obligatoria
+El intérprete semántico usa un modelo de lenguaje de Workers AI para comprender el guion. Esto es análisis de texto, no generación neuronal de video. Se reserva un máximo preventivo de ocho interpretaciones por usuario y día. Workers AI está sujeto a la asignación global gratuita de la cuenta; no debe habilitarse un plan de pago para sortear límites.
 
-- Las imágenes generadas y guardadas desde VIDEO STUDIO AI son las fuentes visuales que se utilizan en la producción 2D.
-- El renderizador debe usar el recurso de imagen maestra guardado en el manifiesto del segmento.
-- No puede sustituir la imagen maestra por un clip de video ni por otra imagen generada durante el render.
-- Los recortes, máscaras y capas animables, cuando estén disponibles, deben derivarse de las imágenes originales y conservar la identidad visual.
-- Los fotogramas faltantes se generan desde la propia página, se guardan en el proyecto y luego se usan como sus imágenes maestras.
-- Se conservan los identificadores y rutas de almacenamiento para poder reanudar sin regenerar recursos ya guardados.
+## 2. Flujo único de producción
 
-## 3. Interpretación universal del guion
+1. El usuario introduce el guion.
+2. El intérprete semántico crea un plan versionado de escenas, tomas, personajes, acciones, diálogos y directrices de audio.
+3. El planificador distribuye escenas y tomas en segmentos de 15 o 30 segundos.
+4. Cada segmento queda asociado a una imagen maestra guardada en el proyecto.
+5. El compositor carga el recurso por su ID y ruta persistente. No genera, sustituye, reinterpreta ni aplica paneo/zoom al fotograma durante la exportación.
+6. Cuando el fotograma contiene personas detectables, MediaPipe Pose Landmarker trabaja localmente con delegado CPU. Sus máscaras se usan para extraer partes rígidas; OpenCV.js intenta reconstruir el fondo mediante inpainting clásico.
+7. Los recortes rígidos se articulan por rotación en las articulaciones. No se deforma la malla corporal.
+8. Las expresiones y visemas se componen sobre la cara; la secuencia de visemas se sincroniza aproximadamente con la duración del audio Speechify.
+9. Speechify, la música original y los efectos contextuales se mezclan fuera de tiempo real.
+10. Mediabunny y WebCodecs producen MP4 H.264/AAC con preferencia por codificación por software.
 
-El sistema debe interpretar cualquier historia y automatizar escenas, tomas, personajes, escenarios, acciones, diálogos, movimientos y diseño sonoro. No se permiten excepciones codificadas para un guion concreto.
+## 3. Imágenes maestras
 
-Debe admitir personas, animales, frutas y alimentos parlantes, vehículos, árboles y plantas, utensilios, herramientas, objetos, robots, criaturas fantásticas y combinaciones de ellos.
+- La imagen asignada en el manifiesto es la única fuente visual de cada segmento.
+- Se conserva el ID y la ruta de almacenamiento del recurso.
+- La exportación no llama a FLUX ni a otro generador para reemplazar imágenes ya asignadas.
+- Las máscaras y partes del personaje se derivan de los píxeles del fotograma maestro.
+- Para animar una persona se limpia únicamente el área de la máscara con inpainting y se superponen recortes de la imagen original. El archivo maestro guardado no se modifica.
+- El inpainting puede reconstruir imperfectamente objetos que estaban ocultos detrás del personaje. Si no se puede limpiar el fondo, el sistema conserva el fotograma original y no superpone un personaje duplicado.
 
-## 4. Animación 2D
+## 4. Rigging y animación — alcance real
 
-El objetivo funcional es movimiento de personajes y objetos, no solo movimiento de cámara:
-- expresiones faciales, ojos y boca;
-- sincronización labial con el diálogo;
-- cabeza, brazos, manos, piernas y cuerpo;
-- caminar, correr, saltar, bailar y gesticular;
-- movimiento de vehículos, ruedas y objetos;
-- interacción y continuidad entre personajes y tomas.
+Implementación disponible en esta rama:
+- MediaPipe Pose Landmarker, delegado CPU, para detectar articulaciones humanas.
+- Segmentación de la persona y extracción de recortes rígidos de torso, cabeza, brazos y piernas.
+- Rotación de extremidades alrededor de sus articulaciones; no se aplica deformación de malla al cuerpo.
+- Expresiones faciales vectoriales y formas de boca.
+- Visemas en español distribuidos dentro de la duración real del audio Speechify.
 
-Se podrán usar capas, recortes, máscaras, esqueletos 2D, articulaciones, deformaciones y ciclos de animación. No se debe presentar un paneo/zoom de una imagen fija como animación corporal natural.
+Limitaciones que deben mantenerse visibles:
+- El rig automático actual está orientado a figuras humanas detectables. No es todavía un rig universal para animales, frutas, vehículos, plantas, herramientas u objetos.
+- Los recortes rígidos pueden mostrar uniones imperfectas cuando una extremidad tapa zonas que no aparecen en la imagen original.
+- La sincronización labial actual estima visemas a partir del texto y la duración del audio; no es alineación fonética palabra por palabra.
+- La detección, segmentación e inpainting deben validarse con imágenes reales variadas antes de declarar calidad cinematográfica.
+- Los objetos y vehículos no deben presentarse como animados si solo reciben movimiento de cámara o una traslación de imagen.
 
-**Estado real de implementación en `motion-preview-pilot`:** existe una primera ruta de extracción y rigging automático para personas humanas visibles en la imagen maestra. Detecta articulaciones de hombros, codos, muñecas, caderas, rodillas y tobillos; crea sprites rígidos para extremidades; y dibuja ojos, cejas, boca y visemas sincronizados con el audio de diálogo. Las expresiones son básicas y derivadas del tono semántico. No es todavía un rig universal: MediaPipe Pose no articula automáticamente frutas, vehículos, plantas, herramientas, animales cuadrúpedos ni objetos. Esas clases siguen necesitando rigs especializados. La calidad visual del recorte/inpainting, las articulaciones y la continuidad deben validarse con videos reales; las pruebas de código no certifican naturalidad.
+OpenToonz no se integra como motor de producción web: sus herramientas de rigging/Plastic requieren preparación de escenas y trabajo de rig manual; Plastic deforma mallas, contrario a la regla de articulaciones rígidas. WPS Office no es un motor de animación ni render de video.
 
-## 5. Voces y diálogos
+## 5. Diálogos y audio
 
-- Todas las voces del catálogo español de México que el usuario escuchó y aprobó se consideran aprobadas globalmente.
-- La aprobación no depende de los personajes de una producción anterior.
-- Los personajes nuevos deben recibir automáticamente una voz del catálogo aprobado.
-- La selección debe ser estable durante toda la historia y conservar las asignaciones existentes.
-- Se mantiene Speechify dentro de la cuota gratuita.
-- Los diálogos se generan libremente según el guion actual; pueden tratar cualquier tema y no quedan congelados a historias anteriores.
-- Las voces no deben taparse ni distorsionarse en la mezcla.
+- Todas las voces del catálogo español de México que el usuario aprobó siguen disponibles globalmente.
+- Las asignaciones de voces y los diálogos existentes se conservan.
+- El intérprete semántico no debe reescribir, resumir, traducir ni corregir los diálogos.
+- Speechify se mantiene dentro de su cuota gratuita; la aplicación se detiene en el tope preventivo de 450,000 caracteres mensuales.
+- La música es instrumental original y solo se añade cuando el guion lo solicita.
+- Los efectos son contextuales, no continuos ni idénticos en todas las escenas.
+- La mezcla debe preservar la inteligibilidad de las voces.
 
-## 6. Música y efectos
+## 6. Renderizado
 
-- Música instrumental original, sin derechos de terceros, solo cuando corresponda.
-- Efectos ambientales contextuales según cada escena.
-- Las indicaciones entre paréntesis del guion definen música y sonidos solicitados.
-- No reproducir efectos de forma continua ni en escenas donde no correspondan.
-- Mantener los diálogos claros y al frente de la mezcla.
+- Resolución de salida actual: 1280×720.
+- Frecuencia: 24 fps.
+- Codificación: MP4 H.264/AAC mediante Mediabunny y WebCodecs.
+- Se solicita `hardwareAcceleration: "prefer-software"`; no se utiliza GPU como requisito.
+- Audio: mezcla offline mono a 24 kHz.
+- El render no espera el reloj real ni utiliza MediaRecorder.
+- La salida se mantiene en memoria para vista previa/descarga; películas largas pueden requerir memoria considerable del navegador.
+- La velocidad real depende de CPU, memoria, navegador y disponibilidad de códecs. No se promete una duración de render hasta medirla en el equipo.
 
-## 7. Duración y exportación
+## 7. Infraestructura y cuotas
 
-- Duración: de 15 segundos a 20 minutos.
-- Segmentos: 15 o 30 segundos.
-- Máximo contemplado: 80 segmentos.
-- Montaje automático y salida MP4.
-- Verificar duración, continuidad, audio y reproducción antes de entregar.
+- Cloudflare Pages/Workers Free.
+- Supabase Free para usuarios, proyectos, manifiestos, imágenes y recursos.
+- Workers AI solo dentro de la asignación gratuita de la cuenta.
+- Speechify dentro del límite gratuito de la aplicación.
+- Mediapipe Tasks Vision y OpenCV.js se descargan como bibliotecas de ejecución; el análisis de imagen ocurre localmente en CPU.
+- No hay fallback de pago.
 
-## 8. Infraestructura gratuita
+## 8. Validación y estado de entrega
 
-- Cloudflare Pages y Workers Free.
-- Supabase Free para proyectos, imágenes, recursos y resultados.
-- Speechify dentro de la cuota gratuita.
-- WebCodecs + Mediabunny y el compositor 2D local; la codificación usa software cuando el navegador lo permite.
-- Sin GPU, servicios de pago ni fallback facturable.
-- Respetar cuotas gratuitas y detenerse de forma clara cuando se agoten.
+Las pruebas automatizadas comprueban contratos, estructura semántica, límites de cuota, conservación de recursos, lógica de rig, visemas y sintaxis. No prueban por sí solas calidad de animación ni velocidad real.
 
-## 9. Almacenamiento
+Antes de fusionar o desplegar a producción se requiere:
+1. ejecutar el flujo autenticado con un guion real;
+2. producir un MP4 de prueba desde imágenes maestras guardadas;
+3. comprobar articulaciones, expresiones y sincronización labial en reproducción;
+4. escuchar diálogos, música y efectos;
+5. comprobar descarga, persistencia y borrado;
+6. medir velocidad y memoria en el equipo.
 
-Guardar proyectos, imágenes originales, recursos animables y videos terminados. Permitir reproducir, descargar y eliminar videos y proyectos con sus recursos asociados para administrar el espacio gratuito.
-
-## 10. Validación y despliegue
-
-- Desarrollar en la rama `motion-preview-pilot`.
-- No modificar `main` ni desplegar a producción sin aprobación explícita.
-- Ejecutar pruebas automatizadas de sintaxis, contratos, identidad del fotograma maestro y render/audio.
-- Después producir videos reales de distintas historias: personas/vehículos, frutas, animales, plantas, utensilios y elencos mixtos.
-- Verificar que se usan las mismas imágenes maestras de la página, voces automáticas, diálogos, movimiento real, música, efectos, MP4, descarga y reproducción.
-- Los tests de código no sustituyen las pruebas audiovisuales reales. La rama de pruebas aún no tiene una producción MP4 real reproducida y revisada en navegador.
-- Si una función está incompleta o no se puede conseguir sin romper estas reglas, documentar la limitación y pedir autorización antes de cambiar el alcance.
-
-## 11. Componentes activos y responsabilidades
-
-- `semantic-interpreter.js`: solicita la interpretación semántica al modelo gratuito de Workers AI y normaliza el resultado a un esquema versionado. Si el servicio o la cuota no están disponibles, falla de forma cerrada; no vuelve al analizador por reglas.
-- `scene-engine.js`: convierte el grafo semántico de escenas/tomas en segmentos, conserva acciones y diálogos, y prepara prompts y diseño sonoro. Sus reglas de clasificación son auxiliares; no son el intérprete principal.
-- `production-engine.js`: crea y valida el manifiesto, conserva continuidad, referencias, imágenes maestras y asignaciones de voz.
-- `pose-rig-engine.js`: detecta pose y rostro humano en CPU, deriva recortes rígidos y calcula visemas/expresiones básicas. No modifica el texto de los diálogos aprobados.
-- `motion-engine.js`: compone el fotograma maestro asignado y las capas rígidas derivadas de él. No genera una imagen alternativa.
-- `film-renderer.js`: prepara el audio fuera de tiempo real, dibuja los fotogramas y codifica MP4 con WebCodecs/Mediabunny.
-- `functions/api/jobs.js`: conserva las rutas de imágenes y Speechify, interpretación semántica y diagnóstico; rechaza la antigua creación de trabajos de video GPU/neuronales.
-
-## 12. Decisiones de renderizado
-
-OpenToonz es una aplicación de animación y composición de escritorio con render directo y por lotes. Es útil como herramienta externa de autoría, pero no se integra como motor ejecutable dentro de Cloudflare Pages ni sustituye al renderizador local del navegador. WPS Office es una suite de documentos, hojas de cálculo, presentaciones y PDF; no es un motor de animación o renderizado audiovisual. Para la aplicación web se mantiene WebCodecs + Mediabunny: WebCodecs codifica audio/video y Mediabunny empaqueta las pistas en MP4. La velocidad real depende del navegador, CPU, códec disponible, resolución y número de capas; todavía no se ha medido con una producción completa de 20 minutos.
+**Estado de esta rama:** se han incorporado los nuevos módulos y las rutas antiguas de Wan/Kaggle se han retirado del repositorio y de la API. No se ha realizado todavía una producción audiovisual autenticada de extremo a extremo ni se ha desplegado esta rama a `main`.
