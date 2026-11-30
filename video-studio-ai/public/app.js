@@ -553,11 +553,12 @@
 
 
   function applySpeechifyVoiceState(voices) {
-    let approved=[];
-    try{approved=JSON.parse(localStorage.getItem("vsa_speechify_approved_voices")||"[]");}catch(_){}
-    if(!Array.isArray(approved))approved=[];
-    window.VSAApprovedSpeechifyVoices=approved.filter(id=>voices.some(voice=>voice.id===id));
-    window.VSAProductionEngine?.setVoices?.(window.VSAApprovedSpeechifyVoices);
+    // The user explicitly approved every voice presented in the page catalog.
+    // Approval is global: it is not limited to the cast of a previous production.
+    const approved=voices.map(voice=>voice.id).filter(Boolean);
+    window.VSAApprovedSpeechifyVoices=approved;
+    localStorage.setItem("vsa_speechify_approved_voices",JSON.stringify(approved));
+    window.VSAProductionEngine?.setVoices?.(voices);
     ["video-voice","speechify-test-voice"].forEach(selectId=>{
       const select=$(selectId);
       if(!select)return;
