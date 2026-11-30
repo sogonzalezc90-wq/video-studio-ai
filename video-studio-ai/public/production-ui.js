@@ -395,8 +395,8 @@
     const stillMissing=manifest.segments.filter(segment=>!segment.assets?.image?.storagePath);
     if(stillMissing.length)throw new Error("Todavía faltan "+stillMissing.length+" imágenes maestras. La producción se detuvo sin sustituirlas ni enviar trabajos externos.");
     const outputStatus=$("video-message")||status;
-    outputStatus.textContent="Todas las imágenes maestras originales están listas. Iniciando producción 2D local…";
-    await window.VSAFilmRenderer.renderFilm(manifest,outputStatus);
+    outputStatus.textContent="Todas las imágenes maestras originales están listas. Enviando la producción 2D al CPU virtual…";
+    await window.VSACpuRenderer.renderFilm(manifest,outputStatus);
   };
 
   function syncFilmDurations(){
