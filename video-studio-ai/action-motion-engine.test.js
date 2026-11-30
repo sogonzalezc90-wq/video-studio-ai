@@ -27,3 +27,14 @@ test("subject-specific motion maps drive wheels, wings, fins and limbs",()=>{
  assert.notEqual(motion.delta("animal","fin_left","el pez nada",.25),0);
  assert.notEqual(motion.delta("human","leftThigh","el personaje corre",.25),0);
 });
+test("root motion translates subjects according to semantic action and direction",()=>{
+ const walk=motion.rootMotion("human","camina hacia la derecha",1);
+ const reverse=motion.rootMotion("human","camina hacia atras",1);
+ const drive=motion.rootMotion("vehicle","el auto avanza",1);
+ const jump=motion.rootMotion("human","salta",.5);
+ assert.ok(walk.x>0);
+ assert.ok(reverse.x<0);
+ assert.ok(drive.x>walk.x);
+ assert.ok(jump.y<0);
+ assert.equal(motion.rootMotion("human","permanece quieto",.5).x,0);
+});
