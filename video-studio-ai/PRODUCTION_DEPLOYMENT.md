@@ -1,73 +1,90 @@
-# Despliegue de producción — VIDEO STUDIO AI
+# Reglas definitivas de producción 2D — VIDEO STUDIO AI
 
-Esta guía corresponde a los archivos desplegados desde `main`. Cloudflare Pages usa `video-studio-ai/` como directorio raíz del proyecto y `public/` como salida.
+Este documento define el alcance obligatorio para todas las producciones futuras. No se debe cambiar ninguna regla sin autorización explícita del propietario del proyecto.
 
-## 1. GitHub y Cloudflare
+## 1. Arquitectura de producción
 
-- Rama de producción: `main`.
-- Directorio raíz de Cloudflare Pages: `video-studio-ai`.
-- Directorio de salida: `public`.
-- La aplicación web y la API de producción están en `video-studio-ai/public/` y `video-studio-ai/functions/api/jobs.js`.
-- El worker GPU y el módulo de audio están en `worker/`; Kaggle los descarga directamente del último commit de `main`.
+- El único motor de producción audiovisual será el compositor de animación 2D programado.
+- No se producirán videos 3D, fotorrealistas ni videos de ningún estilo que requieran GPU.
+- No se utilizarán motores neuronales de generación de video, Wan 2.2, Kaggle ni GPU alquilada.
+- La API rechaza la creación de nuevos trabajos de video neuronales/GPU.
+- La exportación se procesa localmente en el navegador y se convierte a MP4 mediante FFmpeg WASM.
+- No se añadirá ningún proveedor de pago ni fallback facturable.
 
-No copies los archivos de la raíz del repositorio dentro de la aplicación de Cloudflare: son archivos históricos y no están dentro del directorio raíz configurado en Pages.
+## 2. Imágenes maestras: fuente visual obligatoria
 
-## 2. Supabase
+- Las imágenes generadas y guardadas desde VIDEO STUDIO AI son las fuentes visuales que se utilizan en la producción 2D.
+- El renderizador debe usar el recurso de imagen maestra guardado en el manifiesto del segmento.
+- No puede sustituir la imagen maestra por un clip de video ni por otra imagen generada durante el render.
+- Los recortes, máscaras y capas animables, cuando estén disponibles, deben derivarse de las imágenes originales y conservar la identidad visual.
+- Los fotogramas faltantes se generan desde la propia página, se guardan en el proyecto y luego se usan como sus imágenes maestras.
+- Se conservan los identificadores y rutas de almacenamiento para poder reanudar sin regenerar recursos ya guardados.
 
-Si ya existe el proyecto y las tablas de VIDEO STUDIO AI, abre y ejecuta una sola vez el archivo completo `supabase/VIDEO_STUDIO_AI_PRODUCTION_UPGRADE.sql` en Supabase SQL Editor. Es la unión íntegra de las dos migraciones nuevas; no ejecutes además las dos migraciones por separado.
+## 3. Interpretación universal del guion
 
-Si prefieres aplicar el sistema de migraciones, ejecuta en este orden:
-1. `supabase/migrations/202611230003_free_ai_quota.sql`
-2. `supabase/migrations/202611230004_segment_master_assets.sql`
+El sistema debe interpretar cualquier historia y automatizar escenas, tomas, personajes, escenarios, acciones, diálogos, movimientos y diseño sonoro. No se permiten excepciones codificadas para un guion concreto.
 
-Las instrucciones son aditivas. No eliminan proyectos, imágenes, videos ni trabajos anteriores.
+Debe admitir personas, animales, frutas y alimentos parlantes, vehículos, árboles y plantas, utensilios, herramientas, objetos, robots, criaturas fantásticas y combinaciones de ellos.
 
-Si se trata de una instalación nueva, ejecuta primero `supabase/schema.sql` y `supabase/migrations/202611190001_video_jobs.sql`, y después el archivo completo de actualización.
+## 4. Animación 2D
 
-## 3. Cloudflare
+El objetivo funcional es movimiento de personajes y objetos, no solo movimiento de cámara:
+- expresiones faciales, ojos y boca;
+- sincronización labial con el diálogo;
+- cabeza, brazos, manos, piernas y cuerpo;
+- caminar, correr, saltar, bailar y gesticular;
+- movimiento de vehículos, ruedas y objetos;
+- interacción y continuidad entre personajes y tomas.
 
-Conserva las variables de entorno existentes:
+Se podrán usar capas, recortes, máscaras, esqueletos 2D, articulaciones, deformaciones y ciclos de animación. No se debe presentar un paneo/zoom de una imagen fija como animación corporal natural.
 
-- `SUPABASE_URL`
-- `SUPABASE_ANON_KEY`
+**Estado de implementación:** el compositor actual puede mover la cámara y capas PNG independientes asignadas. La extracción automática de personajes/objetos, el rig 2D universal y la animación natural de cuerpos/rostros/vehículos siguen pendientes de desarrollo y validación audiovisual real. No declarar estas capacidades terminadas hasta probarlas.
 
-Conserva el binding de Workers AI llamado `AI`. El generador de imágenes utiliza FLUX.2 Klein 4B con hasta cuatro referencias de imagen. La aplicación reserva un máximo de 30 imágenes y 1 solicitud de voz por usuario y día.
+## 5. Voces y diálogos
 
-**Costo cero:** la asignación gratuita de Workers AI es compartida por la cuenta. Mantén el plan Workers Free para que el exceso de cuota falle sin facturarse. Workers Paid puede cobrar el uso que supere la asignación gratuita. No habilites Workers Paid ni AI Gateway de pago. Deja `VSA_ENABLE_AI_DIALOGUE` sin configurar; los diálogos del guion se toman del manifiesto de producción.
+- Todas las voces del catálogo español de México que el usuario escuchó y aprobó se consideran aprobadas globalmente.
+- La aprobación no depende de los personajes de una producción anterior.
+- Los personajes nuevos deben recibir automáticamente una voz del catálogo aprobado.
+- La selección debe ser estable durante toda la historia y conservar las asignaciones existentes.
+- Se mantiene Speechify dentro de la cuota gratuita.
+- Los diálogos se generan libremente según el guion actual; pueden tratar cualquier tema y no quedan congelados a historias anteriores.
+- Las voces no deben taparse ni distorsionarse en la mezcla.
 
-## 4. Kaggle
+## 6. Música y efectos
 
-Importa el notebook completo:
+- Música instrumental original, sin derechos de terceros, solo cuando corresponda.
+- Efectos ambientales contextuales según cada escena.
+- Las indicaciones entre paréntesis del guion definen música y sonidos solicitados.
+- No reproducir efectos de forma continua ni en escenas donde no correspondan.
+- Mantener los diálogos claros y al frente de la mezcla.
 
-`notebooks/VIDEO_STUDIO_AI_Wan22_Supabase_Worker.ipynb`
+## 7. Duración y exportación
 
-Configura estos Kaggle Secrets, sin pegarlos en el código:
+- Duración: de 15 segundos a 20 minutos.
+- Segmentos: 15 o 30 segundos.
+- Máximo contemplado: 80 segmentos.
+- Montaje automático y salida MP4.
+- Verificar duración, continuidad, audio y reproducción antes de entregar.
 
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `GITHUB_TOKEN` (Contents: Read-only para el repositorio privado)
+## 8. Infraestructura gratuita
 
-Selecciona GPU NVIDIA e Internet y ejecuta todas las celdas en orden. La última celda descarga los dos módulos Python del último commit de `main` y arranca el trabajador. No descargues ni pegues manualmente fragmentos de los módulos.
+- Cloudflare Pages y Workers Free.
+- Supabase Free para proyectos, imágenes, recursos y resultados.
+- Speechify dentro de la cuota gratuita.
+- FFmpeg WASM y el compositor 2D local.
+- Sin GPU, servicios de pago ni fallback facturable.
+- Respetar cuotas gratuitas y detenerse de forma clara cuando se agoten.
 
-La sesión Kaggle debe permanecer activa mientras procesa. Si se interrumpe, vuelve a ejecutar el notebook para recuperar la cola.
+## 9. Almacenamiento
 
-## 5. Flujo de producción por historia
+Guardar proyectos, imágenes originales, recursos animables y videos terminados. Permitir reproducir, descargar y eliminar videos y proyectos con sus recursos asociados para administrar el espacio gratuito.
 
-1. Crea o selecciona el proyecto correcto en VIDEO STUDIO AI.
-2. Guarda en ese proyecto imágenes y videos de referencia de personajes, vestuario, objetos y escenarios.
-3. En Estudio de producción cinematográfica analiza el guion y prepara el manifiesto con la duración y tamaño de segmento elegidos.
-4. Registra cada personaje y su ficha de apariencia permanente: edad aparente, rostro, cabello, complexión, vestuario y accesorios.
-5. Asigna referencias de personajes, escenarios y objetos a las tomas correspondientes.
-6. Genera los fotogramas maestros pendientes. Cada imagen se genera con hasta cuatro referencias reales del proyecto. Si la referencia es un video, el navegador extrae un fotograma correspondiente al tiempo relativo del segmento. El fotograma maestro se guarda en Supabase antes de animar.
-7. Cuando todos los segmentos tengan su imagen maestra, envía el trabajo a Wan 2.2.
-8. El worker descarga la imagen exacta de cada segmento, la anima con I2V, encadena los últimos fotogramas dentro del segmento, conserva el manifiesto de continuidad y mezcla el audio. Los diálogos respetan sus marcas de tiempo y los efectos detectados en el plan se colocan en el inicio temporal de su segmento.
+## 10. Validación y despliegue
 
-El sistema rechaza el envío a Wan si falta una imagen maestra. Los fotogramas guardados no se repiten al reanudar. El límite interno de imágenes es 30 por día: una película de 20 minutos puede requerir varios días para completar sus imágenes maestras antes de animarse (80 imágenes si se usan segmentos de 15 segundos; 40 si se usan segmentos de 30 segundos).
-
-## 6. Límites técnicos que se mantienen visibles
-
-- Wan 2.2 genera en esta configuración a 640×352. 720p/1080p se obtiene por reescalado y no equivale a resolución neuronal nativa.
-- El audio local usa dos voces base Piper en español latino, asignación estable y variación de tono. No son diez actores distintos.
-- El diseño sonoro de producción es opt-in: solo se procesa música, ambiente o efecto indicado explícitamente entre paréntesis en la toma correspondiente. Los ambientes compatibles usan grabaciones naturales disponibles; los efectos especiales sin grabación dedicada todavía usan aproximaciones sintetizadas y deben aprobarse escuchando un MP4 de prueba antes de una película completa.
-- La continuidad visual mejora con FLUX.2 multirreferencia, imágenes maestras por segmento y encadenamiento Wan I2V, pero los modelos generativos no garantizan identidad perfecta en todos los fotogramas.
-- No se debe iniciar una película de 20 minutos hasta validar una producción corta completa con imagen, video, diálogo, ambiente, mezcla, subida y reproducción desde Supabase.
+- Desarrollar en la rama `motion-preview-pilot`.
+- No modificar `main` ni desplegar a producción sin aprobación explícita.
+- Ejecutar pruebas automatizadas de sintaxis, contratos y render/audio.
+- Después producir videos reales de distintas historias: personas/vehículos, frutas, animales, plantas, utensilios y elencos mixtos.
+- Verificar que se usan las mismas imágenes maestras de la página, voces automáticas, diálogos, movimiento real, música, efectos, MP4, descarga y reproducción.
+- Los tests de código no sustituyen las pruebas audiovisuales reales.
+- Si una función está incompleta o no se puede conseguir sin romper estas reglas, documentar la limitación y pedir autorización antes de cambiar el alcance.
