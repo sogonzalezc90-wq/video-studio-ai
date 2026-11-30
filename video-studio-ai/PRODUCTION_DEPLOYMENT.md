@@ -96,3 +96,42 @@ Antes de fusionar o desplegar a producción se requiere:
 6. medir velocidad y memoria en el equipo.
 
 **Estado de esta rama:** se han incorporado los nuevos módulos y las rutas antiguas de Wan/Kaggle se han retirado del repositorio y de la API. No se ha realizado todavía una producción audiovisual autenticada de extremo a extremo ni se ha desplegado esta rama a `main`.
+
+## Rigs especializados no humanos (CPU)
+
+El motor admite referencias transparentes derivadas de la imagen maestra con una propiedad `rigSpec`. No se debe adjuntar una imagen distinta ni generar un fotograma alternativo. Los puntos y pivotes usan coordenadas normalizadas de 0 a 1 respecto del PNG transparente.
+
+Ejemplo de vehículo:
+
+```json
+{
+  "character": "Auto rojo",
+  "url": "URL_DE_LA_CAPA_TRANSPARENTE_DERIVADA_DEL_MAESTRO",
+  "rigSpec": {
+    "kind": "vehicle",
+    "pivot": { "x": 0.5, "y": 0.55 },
+    "parts": [
+      {
+        "name": "body",
+        "pivot": { "x": 0.5, "y": 0.55 },
+        "points": [
+          { "x": 0.08, "y": 0.35 },
+          { "x": 0.28, "y": 0.18 },
+          { "x": 0.72, "y": 0.18 },
+          { "x": 0.94, "y": 0.42 },
+          { "x": 0.9, "y": 0.72 },
+          { "x": 0.1, "y": 0.72 }
+        ]
+      }
+    ],
+    "wheels": [
+      { "center": { "x": 0.25, "y": 0.76 }, "radius": 0.1 },
+      { "center": { "x": 0.76, "y": 0.76 }, "radius": 0.1 }
+    ]
+  }
+}
+```
+
+Clases admitidas: `animal`, `vehicle`, `object`, `fruit`, `plant`, `robot`, `creature`. Para animales se definen polígonos separados para torso, patas, cola, alas o aletas; para frutas/objetos parlantes se puede añadir `face` con `leftEye`, `rightEye`, `mouthLeft`, `mouthRight`, `mouthTop` y `mouthBottom`. Los nombres de piezas como `leg`, `paw`, `front`, `rear`, `tail`, `fin` o `wing` habilitan el ciclo de movimiento correspondiente; las piezas `wheel0`, `wheel1`, etc. giran cuando la acción indica avance o conducción.
+
+**Límite vigente:** el motor no deduce automáticamente todos estos polígonos desde una imagen maestra opaca. La capa transparente y su ficha geométrica deben estar preparadas; la segmentación/detección automática universal sigue pendiente. Si falta un rig o una cara necesaria para diálogo, el preflight bloquea la exportación. Esta base configurable no sustituye la validación visual de un MP4 real.
