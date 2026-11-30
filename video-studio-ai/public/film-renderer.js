@@ -88,27 +88,28 @@
   }
   async function renderFilm(manifest,status){
     if(!window.VSAProductionEngine||!window.VSAMotionEngine)throw new Error("Los motores de producción no están disponibles.");
-    const validation=window.VSAProductionEngine.validateManifest(manifest);
+    const validation=window.VSAProductionEngine.validateManifest(manifest,{requireImage:true});
     if(!validation.valid)throw new Error("La línea de tiempo no es válida: "+validation.errors.slice(0,4).join(" "));
     const segments=[...manifest.segments].sort((a,b)=>a.order-b.order);
     for(const segment of segments){
-      if(!segment.assets?.image?.url)throw new Error(segment.id+": falta la imagen maestra original del proyecto; no se sustituirá por un clip de video.");
-      const layers=[...(segment.references?.characters||[]),...(segment.references?.props||[])];
-      if(layers.some(layer=>!layer.url))throw new Error(segment.id+": hay una capa de personaje/objeto sin URL. Vuelve a seleccionar el recurso.");
+      const image=segment.assets?.image;
+      if(!image?.url||!image?.id||!image?.storagePath)
+        throw new Error(segment.id+": falta una imagen maestra asignada con ID y ruta persistente. No se generará ni sustituirá durante la exportación.");
+      if(image.type==="video")throw new Error(segment.id+": el fotograma maestro debe ser una imagen fija guardada en el proyecto.");
     }
-    if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw new Error("Este navegador no permite ensamblar video. Usa Chrome o Edge actualizado.");
-    status.textContent="Preparando voces Speechify aprobadas y pistas de audio...";
-    const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-    await audioCtx.resume();
+    if(typeof OfflineAudioContext==="undefined"||typeof VideoEncoder==="undefined")
+      throw new Error("Este navegador no ofrece el renderizador WebCodecs requerido. Actualiza Chrome o Edge; no se activará un renderizador de pago.");
+    status.textContent="Preparando voces aprobadas, efectos y mezcla de audio fuera de tiempo real...";
+    const sampleRate=24000;
+    const audioCtx=new OfflineAudioContext(1,Math.ceil((manifest.targetSeconds+.35)*sampleRate),sampleRate);
     const dialogueBuffers=await prepareApprovedDialogue(manifest,segments,audioCtx,status);
     if(!window.VSANaturalAudio)throw new Error("La biblioteca de ambientes naturales no está disponible. Actualiza la aplicación.");
     const naturalCues=segments.flatMap(segment=>Array.isArray(segment.audioSources)?(segment.audioCues||[]):[]);
     const natural=await window.VSANaturalAudio.load(audioCtx,naturalCues,message=>{status.textContent=message;});
-    const destination=audioCtx.createMediaStreamDestination(),master=audioCtx.createGain(),limiter=audioCtx.createDynamicsCompressor();
+    const master=audioCtx.createGain(),limiter=audioCtx.createDynamicsCompressor();
     limiter.threshold.value=-10;limiter.knee.value=3;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.18;
-    master.gain.value=.88;master.connect(limiter);limiter.connect(destination);
-    const music=audioCtx.createGain();music.gain.value=dialogueBuffers.size ? .16 : .24;music.connect(master);
-    // Music is opt-in too: render it only when a shot explicitly requests it in parentheses.
+    master.gain.value=.88;master.connect(limiter);limiter.connect(audioCtx.destination);
+    const music=audioCtx.createGain();music.gain.value=dialogueBuffers.size?.16:.24;music.connect(master);
     const scoreForDirective=directive=>/suspenso|suspense|misterio|tensión|tension/i.test(directive)
       ?[146.83,174.61,220,293.66]
       :/acción|accion|persecución|persecucion|adrenalina/i.test(directive)
@@ -117,109 +118,128 @@
           ?[261.63,329.63,392,523.25]:[220,261.63,329.63,392];
     const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=720;
     const ctx=canvas.getContext("2d",{alpha:false});
-    const stream=canvas.captureStream(24);
-    destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
-    const type=recorderType(),recorder=new MediaRecorder(stream,type?{mimeType:type,videoBitsPerSecond:2200000}:undefined);
-    const chunks=[];
-    recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
-    const stopped=new Promise((resolve,reject)=>{recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||"video/webm"}));recorder.onerror=()=>reject(new Error("Falló la grabación de la película."));});
-    recorder.start(1000);
+    if(!ctx)throw new Error("No se pudo crear el lienzo de composición 2D.");
+    const prepared=[];
     let elapsed=0;
-    try{
-      for(let i=0;i<segments.length;i++){
-        const segment=segments[i],duration=Number(segment.durationSeconds);
-        status.textContent="Montando segmento "+(i+1)+" de "+segments.length+" · "+segment.id;
-        const image=new Image();image.crossOrigin="anonymous";image.src=segment.assets.image.url;
-        await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error("No se pudo abrir la imagen maestra original de "+segment.id+"."));});
-        const background=image;
-        const segmentStart=audioCtx.currentTime+.08;
-        (Array.isArray(segment.audioSources)?segment.audioSources:[]).forEach(source=>{
-          const offset=Math.max(0,Math.min(duration,Number(source.offsetSeconds)||0));
-          const span=Math.max(0,Math.min(duration-offset,Number(source.durationSeconds)||0));
-          const directives=[...String(source.text||"").matchAll(/\\(([^()]{2,500})\\)/g)].map(match=>match[1].toLowerCase());
-          const musicDirective=directives.find(value=>/(música|musica|banda sonora|score)/i.test(value)&&!/(sin música|sin musica|no music)/i.test(value));
-          if(!musicDirective||span<=0)return;
-          const score=scoreForDirective(musicDirective),beat=/acción|accion|persecución|persecucion/i.test(musicDirective) ? 0.34 : 0.48;
-          for(let t=0,n=0;t<span;t+=beat,n++){
-            const root=score[n%score.length],at=segmentStart+offset+t;
-            cueMusicPluck(audioCtx,music,at,root,.34,.035);
-            if(n%3===1)cueMusicPluck(audioCtx,music,at+.12,root*2,.22,.009);
-          }
-        });
-        (segment.dialogues||[]).forEach((line,index)=>{
-          const buffer=dialogueBuffers.get(segment.id+":"+index);if(!buffer)throw new Error("Falta el audio Speechify aprobado de "+line.character+" en "+segment.id+".");
-          const voice=audioCtx.createBufferSource(),gain=audioCtx.createGain(),voiceFilter=audioCtx.createBiquadFilter(),voiceCompressor=audioCtx.createDynamicsCompressor();
-          voice.buffer=buffer;
-          let energy=0,count=0,peak=0;
-          for(let channel=0;channel<buffer.numberOfChannels;channel++){
-            const samples=buffer.getChannelData(channel),stride=Math.max(1,Math.floor(samples.length/16000));
-            for(let n=0;n<samples.length;n+=stride){const sample=Math.abs(samples[n]);energy+=sample*sample;count++;peak=Math.max(peak,sample);}
-          }
-          const rms=Math.sqrt(energy/Math.max(1,count));
-          if(buffer.duration<.15||rms<.0005||peak<.002)throw new Error("Una voz quedó vacía o casi inaudible; se canceló la exportación para no entregar una película sin diálogo.");
-          gain.gain.value=Math.min(8,.24/Math.max(.0001,rms),.90/Math.max(.0001,peak));
-          voiceFilter.type="highpass";voiceFilter.frequency.value=85;
-          voiceCompressor.threshold.value=-18;voiceCompressor.knee.value=8;voiceCompressor.ratio.value=4;
-          voiceCompressor.attack.value=.003;voiceCompressor.release.value=.16;
-          voice.connect(gain);gain.connect(voiceFilter);voiceFilter.connect(voiceCompressor);voiceCompressor.connect(master);
-          const at=Number.isFinite(line.atSeconds)?line.atSeconds:Math.min(duration-.5,.6+(index*duration/Math.max(1,segment.dialogues.length)));
-          voice.start(segmentStart+Math.max(0,Math.min(duration-.1,at)));
-        });
-        const cues=Array.isArray(segment.audioSources)?(segment.audioCues||[]):[];
-        cues.forEach(cue=>{
-          if(window.VSANaturalAudio.assetKeys([cue]).length){
-            const level=(segment.dialogues||[]).length ? .66 : .88;
-            natural.play(master,cue,segmentStart,duration,level);
-          }else if(cue==="impacto"){
-            cueTone(audioCtx,master,segmentStart,105,.22,.035,"triangle");
-          }else if(cue==="tazas_vasos"){
-            for(let k=0;k<3;k++){
-              const at=segmentStart+Math.min(duration-.2,.8+k*1.5);
-              cueTone(audioCtx,master,at,1450+k*170,.12,.012,"sine");
-              cueTone(audioCtx,master,at+.04,2100+k*90,.08,.007,"sine");
-            }
-          }else if(cue==="risas"){
-            cueTone(audioCtx,master,segmentStart+1.2,520,.18,.006,"triangle");
-            cueTone(audioCtx,master,segmentStart+1.42,650,.18,.005,"triangle");
-          }else if(cue==="caja_registradora"){
-            cueTone(audioCtx,master,segmentStart+.4,1450,.08,.012,"sine");
-            cueTone(audioCtx,master,segmentStart+.58,1750,.08,.010,"sine");
-          }else if(cue==="equipo_medico"||cue==="alarma"||cue==="timbre_escolar"||cue==="campanas_iglesia"){
-            cueTone(audioCtx,master,segmentStart+.5,880,.45,.012,"sine");
-          }
-        });
-
-        const endAt=performance.now()+duration*1000;
-        while(performance.now()<endAt){
-          const progress=1-(endAt-performance.now())/(duration*1000);
-          await window.VSAMotionEngine.draw(ctx,canvas,segment,progress,background);
-          await new Promise(resolve=>requestAnimationFrame(resolve));
-          if(Math.floor((elapsed+progress*duration))%5===0)status.textContent="Montaje "+(i+1)+"/"+segments.length+" · "+Math.floor(elapsed+progress*duration)+" / "+manifest.targetSeconds+" segundos";
+    for(let i=0;i<segments.length;i++){
+      const segment=segments[i],duration=Number(segment.durationSeconds);
+      status.textContent="Verificando imagen maestra "+(i+1)+" de "+segments.length+" · "+segment.id;
+      const image=await window.VSAMotionEngine.load(segment.assets.image.url);
+      if(!image)throw new Error(segment.id+": no se pudo cargar la imagen maestra asignada.");
+      prepared.push({segment,image,start:elapsed,duration});
+      const segmentStart=elapsed+.08;
+      (Array.isArray(segment.audioSources)?segment.audioSources:[]).forEach(source=>{
+        const offset=Math.max(0,Math.min(duration,Number(source.offsetSeconds)||0));
+        const span=Math.max(0,Math.min(duration-offset,Number(source.durationSeconds)||0));
+        const directives=[...String(source.text||"").matchAll(/\(([^()]{2,500})\)/g)].map(match=>match[1].toLowerCase());
+        const musicDirective=directives.find(value=>/(música|musica|banda sonora|score)/i.test(value)&&!/(sin música|sin musica|no music)/i.test(value));
+        if(!musicDirective||span<=0)return;
+        const score=scoreForDirective(musicDirective),beat=/acción|accion|persecución|persecucion/i.test(musicDirective)?.34:.48;
+        for(let t=0,n=0;t<span;t+=beat,n++){
+          const root=score[n%score.length],at=segmentStart+offset+t;
+          cueMusicPluck(audioCtx,music,at,root,.34,.035);
+          if(n%3===1)cueMusicPluck(audioCtx,music,at+.12,root*2,.22,.009);
         }
-        elapsed+=duration;
-      }
-      recorder.stop();
-      const webmBlob=await stopped;
-      if(!webmBlob.size)throw new Error("El archivo final quedó vacío.");
-      if(typeof window.VSAConvertToMp4!=="function")throw new Error("No está disponible el conversor MP4 local. No se entregará un formato distinto al solicitado.");
-      status.textContent="Animación 2D terminada. Convirtiendo el montaje a MP4 en este equipo…";
-      const blob=await window.VSAConvertToMp4(webmBlob);
-      if(!blob.size||blob.type!=="video/mp4")throw new Error("La conversión no produjo un MP4 válido.");
-      const url=URL.createObjectURL(blob);
-      const preview=$("video-preview"),link=$("video-download");
-      if(preview){preview.src=url;$("video-preview-wrap")?.classList.remove("hidden");}
-      if(link){link.href=url;link.download="video-studio-ai-pelicula.mp4";link.textContent="Descargar película MP4";}
-      window.dispatchEvent(new CustomEvent("vsa-video-created",{detail:{blob,extension:"mp4",mime:"video/mp4"}}));
-      status.textContent="Película 2D ensamblada y convertida a MP4: "+segments.length+" segmentos · "+Math.floor(manifest.targetSeconds/60)+" min. Imágenes maestras originales, voces aprobadas y audio contextual conservados.";
-      return blob;
-    }catch(error){
-      if(recorder.state!=="inactive"){try{recorder.stop();}catch(_){}}
-      throw error;
-    }finally{
-      stream.getTracks().forEach(track=>track.stop());
-      
-      await audioCtx.close();
+      });
+      (segment.dialogues||[]).forEach((line,index)=>{
+        const buffer=dialogueBuffers.get(segment.id+":"+index);
+        if(!buffer)throw new Error("Falta el audio Speechify aprobado de "+line.character+" en "+segment.id+".");
+        const voice=audioCtx.createBufferSource(),gain=audioCtx.createGain(),voiceFilter=audioCtx.createBiquadFilter(),voiceCompressor=audioCtx.createDynamicsCompressor();
+        voice.buffer=buffer;
+        let energy=0,count=0,peak=0;
+        for(let channel=0;channel<buffer.numberOfChannels;channel++){
+          const samples=buffer.getChannelData(channel),stride=Math.max(1,Math.floor(samples.length/16000));
+          for(let n=0;n<samples.length;n+=stride){const sample=Math.abs(samples[n]);energy+=sample*sample;count++;peak=Math.max(peak,sample);}
+        }
+        const rms=Math.sqrt(energy/Math.max(1,count));
+        if(buffer.duration<.15||rms<.0005||peak<.002)throw new Error("Una voz quedó vacía o casi inaudible; se canceló la exportación para no entregar una película sin diálogo.");
+        gain.gain.value=Math.min(8,.24/Math.max(.0001,rms),.90/Math.max(.0001,peak));
+        voiceFilter.type="highpass";voiceFilter.frequency.value=85;
+        voiceCompressor.threshold.value=-18;voiceCompressor.knee.value=8;voiceCompressor.ratio.value=4;
+        voiceCompressor.attack.value=.003;voiceCompressor.release.value=.16;
+        voice.connect(gain);gain.connect(voiceFilter);voiceFilter.connect(voiceCompressor);voiceCompressor.connect(master);
+        const at=Number.isFinite(line.atSeconds)?line.atSeconds:Math.min(duration-.5,.6+(index*duration/Math.max(1,segment.dialogues.length)));
+        voice.start(segmentStart+Math.max(0,Math.min(duration-.1,at)));
+      });
+      const cues=Array.isArray(segment.audioSources)?(segment.audioCues||[]):[];
+      cues.forEach(cue=>{
+        if(window.VSANaturalAudio.assetKeys([cue]).length){
+          const level=(segment.dialogues||[]).length?.66:.88;
+          natural.play(master,cue,segmentStart,duration,level);
+        }else if(cue==="impacto"){
+          cueTone(audioCtx,master,segmentStart,105,.22,.035,"triangle");
+        }else if(cue==="tazas_vasos"){
+          for(let k=0;k<3;k++){
+            const at=segmentStart+Math.min(duration-.2,.8+k*1.5);
+            cueTone(audioCtx,master,at,1450+k*170,.12,.012,"sine");
+            cueTone(audioCtx,master,at+.04,2100+k*90,.08,.007,"sine");
+          }
+        }else if(cue==="risas"){
+          cueTone(audioCtx,master,segmentStart+1.2,520,.18,.006,"triangle");
+          cueTone(audioCtx,master,segmentStart+1.42,650,.18,.005,"triangle");
+        }else if(cue==="caja_registradora"){
+          cueTone(audioCtx,master,segmentStart+.4,1450,.08,.012,"sine");
+          cueTone(audioCtx,master,segmentStart+.58,1750,.08,.010,"sine");
+        }else if(cue==="equipo_medico"||cue==="alarma"||cue==="timbre_escolar"||cue==="campanas_iglesia"){
+          cueTone(audioCtx,master,segmentStart+.5,880,.45,.012,"sine");
+        }
+      });
+      elapsed+=duration;
     }
+
+    status.textContent="Mezclando audio en memoria y comprobando códecs MP4...";
+    const mixedAudio=await audioCtx.startRendering();
+    const media=await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/+esm");
+    const {Output,BufferTarget,CanvasSource,AudioBufferSource,Mp4OutputFormat,Quality,getFirstEncodableVideoCodec,getFirstEncodableAudioCodec}=media;
+    const format=new Mp4OutputFormat();
+    const videoQuality=new Quality({bitrate:1500000});
+    const audioQuality=new Quality({bitrate:96000});
+    const videoCodec=await getFirstEncodableVideoCodec(format.getSupportedVideoCodecs(),{
+      width:canvas.width,height:canvas.height,quality:videoQuality,hardwareAcceleration:"prefer-software"
+    });
+    const audioCodec=await getFirstEncodableAudioCodec(format.getSupportedAudioCodecs(),{
+      numberOfChannels:1,sampleRate,quality:audioQuality
+    });
+    if(!videoCodec||!audioCodec)
+      throw new Error("Este navegador no dispone de codificadores MP4 H.264/AAC por software compatibles. No se activará GPU ni servicios externos.");
+    const target=new BufferTarget();
+    const output=new Output({format,target});
+    const videoSource=new CanvasSource(canvas,{
+      codec:videoCodec,quality:videoQuality,hardwareAcceleration:"prefer-software",
+      latencyMode:"quality",keyFrameInterval:2
+    });
+    const audioSource=new AudioBufferSource({codec:audioCodec,quality:audioQuality});
+    output.addVideoTrack(videoSource,{frameRate:24});
+    output.addAudioTrack(audioSource);
+    output.setMetadataTags({title:manifest.title||"VIDEO STUDIO AI",artist:"VIDEO STUDIO AI"});
+    await output.start();
+    const framesPerSecond=24,totalFrames=Math.round(manifest.targetSeconds*framesPerSecond);
+    let frameIndex=0;
+    for(const item of prepared){
+      const frames=Math.round(item.duration*framesPerSecond);
+      for(let localFrame=0;localFrame<frames;localFrame++){
+        const progress=frames<=1?1:localFrame/(frames-1);
+        await window.VSAMotionEngine.draw(ctx,canvas,item.segment,progress,item.image);
+        await videoSource.add(frameIndex/framesPerSecond,1/framesPerSecond);
+        frameIndex++;
+        if(frameIndex%120===0||frameIndex===totalFrames)
+          status.textContent="Renderizado acelerado por fotogramas · "+Math.round(frameIndex/totalFrames*100)+"% · "+frameIndex+" / "+totalFrames;
+      }
+    }
+    await audioSource.add(mixedAudio);
+    videoSource.close();audioSource.close();
+    status.textContent="Finalizando MP4 H.264/AAC mediante WebCodecs por software...";
+    await output.finalize();
+    const buffer=target.buffer;
+    if(!buffer||!buffer.byteLength)throw new Error("El renderizador no produjo un MP4 válido.");
+    const blob=new Blob([buffer],{type:"video/mp4"});
+    const url=URL.createObjectURL(blob);
+    const preview=$("video-preview"),link=$("video-download");
+    if(preview){preview.src=url;$("video-preview-wrap")?.classList.remove("hidden");}
+    if(link){link.href=url;link.download="video-studio-ai-pelicula.mp4";link.textContent="Descargar película MP4";}
+    window.dispatchEvent(new CustomEvent("vsa-video-created",{detail:{blob,extension:"mp4",mime:"video/mp4"}}));
+    status.textContent="MP4 H.264/AAC terminado: "+segments.length+" segmentos · "+Math.floor(manifest.targetSeconds/60)+" min. Imágenes maestras asignadas sin regeneración ni movimientos de cámara; audio mezclado y codificación por software.";
+    return blob;
   }
   window.VSAFilmRenderer={renderFilm};
 })();
