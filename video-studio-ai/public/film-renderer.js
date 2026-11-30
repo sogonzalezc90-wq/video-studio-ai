@@ -199,14 +199,18 @@
         elapsed+=duration;
       }
       recorder.stop();
-      const blob=await stopped;
-      if(!blob.size)throw new Error("El archivo final quedó vacío.");
+      const webmBlob=await stopped;
+      if(!webmBlob.size)throw new Error("El archivo final quedó vacío.");
+      if(typeof window.VSAConvertToMp4!=="function")throw new Error("No está disponible el conversor MP4 local. No se entregará un formato distinto al solicitado.");
+      status.textContent="Animación 2D terminada. Convirtiendo el montaje a MP4 en este equipo…";
+      const blob=await window.VSAConvertToMp4(webmBlob);
+      if(!blob.size||blob.type!=="video/mp4")throw new Error("La conversión no produjo un MP4 válido.");
       const url=URL.createObjectURL(blob);
       const preview=$("video-preview"),link=$("video-download");
       if(preview){preview.src=url;$("video-preview-wrap")?.classList.remove("hidden");}
-      if(link){link.href=url;link.download="video-studio-ai-pelicula.webm";link.textContent="Descargar película WebM";}
-      window.dispatchEvent(new CustomEvent("vsa-video-created",{detail:{blob,extension:"webm",mime:"video/webm"}}));
-      status.textContent="Película ensamblada: "+segments.length+" segmentos · "+Math.floor(manifest.targetSeconds/60)+" min · WebM. Voces aprobadas conservadas; música y efectos añadidos únicamente donde se indicaron entre paréntesis.";
+      if(link){link.href=url;link.download="video-studio-ai-pelicula.mp4";link.textContent="Descargar película MP4";}
+      window.dispatchEvent(new CustomEvent("vsa-video-created",{detail:{blob,extension:"mp4",mime:"video/mp4"}}));
+      status.textContent="Película 2D ensamblada y convertida a MP4: "+segments.length+" segmentos · "+Math.floor(manifest.targetSeconds/60)+" min. Imágenes maestras originales, voces aprobadas y audio contextual conservados.";
       return blob;
     }catch(error){
       if(recorder.state!=="inactive"){try{recorder.stop();}catch(_){}}
