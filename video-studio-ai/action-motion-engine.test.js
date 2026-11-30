@@ -1,6 +1,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
+const vm=require("node:vm");
 const source=fs.readFileSync("public/action-motion-engine.js","utf8");
 test("action map covers locomotion and object interactions without GPU",()=>{
  for(const action of ["jump","run","walk","fly","swim","drive","roll","turn","wave","point","reach","open","close","breathe","shake","float","blink"])
@@ -12,4 +13,17 @@ test("action map dispatches motion by subject part",()=>{
  assert.match(source,/if \(action === "fly"\)/);
  assert.match(source,/if \(action === "swim"\)/);
  assert.match(source,/if \(action === "wave"\)/);
+});
+const sandbox={window:{}};
+vm.runInNewContext(source,sandbox);
+const motion=sandbox.window.VSAActionMotion;
+test("semantic action map recognizes Spanish action verbs",()=>{
+ const cases=[["corriendo","run"],["camina hacia la puerta","walk"],["salta","jump"],["vuela","fly"],["nada","swim"],["conduce","drive"],["señala","point"],["saluda","wave"],["respira","breathe"],["tiembla","shake"],["parpadea","blink"]];
+ for(const [text,expected] of cases)assert.equal(motion.classify(text).action,expected,text);
+});
+test("subject-specific motion maps drive wheels, wings, fins and limbs",()=>{
+ assert.ok(motion.delta("vehicle","wheel0","el auto acelera",.25)>0);
+ assert.notEqual(motion.delta("animal","wing_left","el ave vuela",.25),0);
+ assert.notEqual(motion.delta("animal","fin_left","el pez nada",.25),0);
+ assert.notEqual(motion.delta("human","leftThigh","el personaje corre",.25),0);
 });
