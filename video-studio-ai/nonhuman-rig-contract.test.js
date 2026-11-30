@@ -6,7 +6,7 @@ test("specialized non-human rig contract is present and CPU-only",()=>{
  const source=fs.readFileSync("public/pose-rig-engine.js","utf8");
  for(const kind of ['"animal"','"vehicle"','"object"','"fruit"','"plant"','"robot"','"creature"'])
   assert.ok(source.includes(kind),"missing supported rig kind "+kind);
- for(const token of ["function makeConfiguredRig","reference?.rigSpec","spec.parts","spec.wheels","function configuredMotion","cpu-specialized-configured-rigs5"])
+ for(const token of ["function makeConfiguredRig","reference?.rigSpec","spec.parts","spec.wheels","function configuredMotion","cpu-specialized-configured-rigs6"])
   assert.ok(source.includes(token),"missing specialized rig feature "+token);
  assert.ok(!source.includes('delegate:"GPU"'));
 });
