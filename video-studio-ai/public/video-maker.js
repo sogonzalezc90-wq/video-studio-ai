@@ -50,108 +50,19 @@
 
   async function createVideo(){
     const button=$("create-video-btn");
-    let recorder=null,stream=null,audioContext=null,stopAudio=null,raf=0,hasDialogue=false;
     try{
-      const duration=Number($("video-duration").value)||30;
-      if(duration>=15){
-        if(typeof window.VSAProduce2DFilm!=="function")
-          throw new Error("El módulo de producción no terminó de cargar. Actualiza la página con Ctrl+F5 e inténtalo de nuevo.");
-        setMessage("Preparando la película 2D: organizando escenas y generando únicamente las imágenes maestras que falten…");
-        await window.VSAProduce2DFilm();
-        setMessage("La producción 2D terminó. Puedes reproducir y descargar el video.");
-        return;
-      }
-      const imageElement=$("generation-preview");
-      if(!imageElement?.src || $("generation-preview-wrap")?.classList.contains("hidden")){
-        throw new Error("Primero genera una imagen con IA. Después podrás convertirla en un clip de 15 o 30 segundos.");
-      }
-      if(!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream){
-        throw new Error("Este navegador no permite grabar el video. Prueba con la versión más reciente de Chrome o Edge.");
-      }
-      const includeAudio=$("video-audio").checked;
+      const duration=Number($("video-duration").value)||0;
+      if(!Number.isInteger(duration)||duration<15||duration>1200)
+        throw new Error("La duración debe estar entre 15 segundos y 20 minutos.");
+      if(typeof window.VSAProduce2DFilm!=="function")
+        throw new Error("El módulo de producción 2D no terminó de cargar. Actualiza la página e inténtalo de nuevo.");
       button.disabled=true;
-      button.textContent="Preparando video...";
-      setMessage("Preparando la escena. Mantén esta pestaña abierta hasta terminar.");
-      const image=new Image();
-      image.src=imageElement.src;
-      await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error("No se pudo cargar la imagen generada."));});
-      const canvas=document.createElement("canvas");
-      canvas.width=1280;canvas.height=720;
-      const ctx=canvas.getContext("2d",{alpha:false});
-      stream=canvas.captureStream(24);
-      if(includeAudio){
-        const AudioCtx=window.AudioContext||window.webkitAudioContext;
-        if(!AudioCtx) throw new Error("El navegador no permite generar audio. Desactiva la opción de audio e inténtalo de nuevo.");
-        audioContext=new AudioCtx();
-        await audioContext.resume();
-        const destination=audioContext.createMediaStreamDestination();
-        const story=$("video-story")?.value.trim()||"";
-        const analysis=window.VSASceneEngine?.analyze(story)||{scenes:[],counts:{}};
-        hasDialogue=Boolean(analysis.hasDialogue);
-        if(!hasDialogue)setMessage("No se detectaron líneas de diálogo. Solo se añadirá música o sonido ambiental cuando lo indiques expresamente entre paréntesis. Para incluir voces, escribe las intervenciones como: Personaje: texto.");
-        if(!window.VSASceneEngine?.buildAudio)
-          throw new Error("El motor de sonido no está disponible. Actualiza la página con Ctrl+F5; no se generará un video con zumbido de sustitución.");
-        stopAudio=await window.VSASceneEngine.buildAudio(audioContext,destination,duration,analysis);
-        if(analysis.hasDialogue) throw new Error("Este montaje corto no puede regenerar ni sustituir diálogos Speechify aprobados. Para conservar exactamente las voces y sus audios, prepara el segmento en Estudio de producción y envíalo por Wan 2.2.");
-        destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
-      }
-      const mimeType=chooseRecorderType();
-      recorder=new MediaRecorder(stream,mimeType?{mimeType,videoBitsPerSecond:4500000,audioBitsPerSecond:192000}:undefined);
-      const chunks=[];
-      recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data);};
-      const stopped=new Promise((resolve,reject)=>{
-        recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||"video/webm"}));
-        recorder.onerror=()=>reject(new Error("El navegador encontró un error al grabar el video."));
-      });
-      const start=performance.now();
-      const render=now=>{
-        const elapsed=now-start;
-        const progress=Math.min(1,elapsed/(duration*1000));
-        drawCinematicFrame(ctx,canvas,image,progress);
-        setMessage("Creando video: "+Math.min(duration,Math.floor(elapsed/1000))+" de "+duration+" segundos...");
-        if(progress<1) raf=requestAnimationFrame(render);
-        else if(recorder.state!=="inactive") recorder.stop();
-      };
-      drawCinematicFrame(ctx,canvas,image,0);
-      recorder.start(250);
-      raf=requestAnimationFrame(render);
-      const webmBlob=await stopped;
-      cancelAnimationFrame(raf);
-      stream.getTracks().forEach(track=>track.stop());
-      if(stopVoices) stopVoices();
-      if(stopAudio) stopAudio();
-      if(audioContext) await audioContext.close();
-
-      setMessage("Video grabado. Preparando archivo MP4 gratuito en tu navegador...");
-      let finalBlob=webmBlob,extension="webm",mime="video/webm";
-      try{
-        finalBlob=await convertToMp4(webmBlob);
-        extension="mp4";mime="video/mp4";
-      }catch(conversionError){
-        console.warn("Conversión MP4 no disponible; se conserva WebM:",conversionError);
-      }
-      const url=URL.createObjectURL(finalBlob);
-      const preview=$("video-preview");
-      const oldUrl=preview.dataset.objectUrl;
-      if(oldUrl) URL.revokeObjectURL(oldUrl);
-      preview.src=url;preview.dataset.objectUrl=url;
-      const link=$("video-download");
-      link.href=url;
-      link.download="video-studio-ai."+extension;
-      link.textContent="Descargar video "+extension.toUpperCase();
-      $("video-preview-wrap").classList.remove("hidden");
-      window.dispatchEvent(new CustomEvent("vsa-video-created",{detail:{blob:finalBlob,extension,mime}}));
-      setMessage(extension==="mp4"
-        ?"¡Video MP4 creado! Incluye movimiento de cámara"+(includeAudio?" y los sonidos expresamente indicados"+(hasDialogue?" con voces en español.":"."):"." )+" Puedes reproducirlo y descargarlo."
-        :"El video se creó correctamente en formato WebM. La conversión gratuita a MP4 no estuvo disponible en este navegador; puedes descargar el WebM.");
+      button.textContent="Produciendo película 2D…";
+      setMessage("Interpretando el guion, preparando las imágenes maestras originales y organizando la producción 2D…");
+      await window.VSAProduce2DFilm();
+      setMessage("La producción 2D terminó. Reproduce y descarga el MP4.");
     }catch(error){
-      cancelAnimationFrame(raf);
-      if(recorder&&recorder.state!=="inactive"){try{recorder.stop();}catch(_){}}
-      if(stream)stream.getTracks().forEach(track=>track.stop());
-      if(stopVoices)stopVoices();
-      if(stopAudio)stopAudio();
-      if(audioContext){try{await audioContext.close();}catch(_){}}
-      setMessage(error.message||"No se pudo crear el video.",true);
+      setMessage(error.message||"No se pudo producir el video 2D.",true);
     }finally{
       button.disabled=false;
       button.textContent="Crear video gratis";
