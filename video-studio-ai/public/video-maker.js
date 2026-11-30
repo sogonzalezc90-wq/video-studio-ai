@@ -51,12 +51,12 @@
     let recorder=null,stream=null,audioContext=null,stopAudio=null,raf=0,hasDialogue=false;
     try{
       const duration=Number($("video-duration").value)||30;
-      if(duration>30){
-        if(typeof window.VSAEnsureFilmReadyAndQueue!=="function")
+      if(duration>=15){
+        if(typeof window.VSAProduce2DFilm!=="function")
           throw new Error("El módulo de producción no terminó de cargar. Actualiza la página con Ctrl+F5 e inténtalo de nuevo.");
-        setMessage("Preparando la película: creando el plan y generando las imágenes maestras que necesita Wan 2.2…");
-        await window.VSAEnsureFilmReadyAndQueue();
-        setMessage("Las imágenes maestras están listas. Se ha enviado la película a la cola Wan 2.2; consulta su estado en Motor neuronal · Cola GPU.");
+        setMessage("Preparando la película 2D: organizando escenas y generando únicamente las imágenes maestras que falten…");
+        await window.VSAProduce2DFilm();
+        setMessage("La producción 2D terminó. Puedes reproducir y descargar el video.");
         return;
       }
       const imageElement=$("generation-preview");
