@@ -26,7 +26,11 @@
           title:clean(shot?.title,120)||"Toma "+(shotIndex+1),
           description:clean(shot?.description,2400),
           duration:Number.isFinite(duration)&&duration>0?duration:null,
-          dialogues
+          dialogues,
+          actions:(Array.isArray(shot?.actions)?shot.actions:[]).slice(0,60).map(action=>({
+            actor:clean(action?.actor,80),verb:clean(action?.verb,80),
+            target:clean(action?.target,120),manner:clean(action?.manner,180)
+          }))
         };
       });
       const sceneDialogues=(Array.isArray(scene?.dialogues)?scene.dialogues:[]).slice(0,40).flatMap(line=>{
