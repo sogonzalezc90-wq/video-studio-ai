@@ -46,11 +46,10 @@ test("Speechify batches enforce per-request and total character limits without a
   assert.match(jobs, /billing:"speechify-free-only"/);
 });
 
-test("Wan 2.2 reuses saved approved Speechify MP3 paths and does not synthesize dialogue again", () => {
-  assert.match(jobs, /speechify_audio_not_prepared/);
-  assert.ok(jobs.includes('auth.user.id+"/"+projectId+"/speechify/"+speechifyBatchId+"/'));
-  assert.ok(jobs.includes('speechAudioPaths.some(path=>typeof path!=="string"||!path.startsWith(expectedPrefix)'));
-  assert.ok(jobs.includes("line.audio_storage_path=speechAudioPaths[index]"));
-  assert.match(jobs, /effects:\[\]/);
-  assert.doesNotMatch(jobs, /synthesizeSpeechify\(line\.text/);
+test("neural video job submission is disabled while Speechify remains available for 2D",()=>{
+  assert.match(jobs,/neural_video_disabled/);
+  assert.match(jobs,/exclusivamente animación 2D local/);
+  assert.match(jobs,/return json\(\{ok:false,error:"neural_video_disabled"/);
+  assert.match(jobs,/action==="generate_speech_batch"/);
+  assert.match(jobs,/synthesizeSpeechify/);
 });
