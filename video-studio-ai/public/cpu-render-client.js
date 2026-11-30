@@ -31,8 +31,10 @@
     let lastStatus="";
     while(Date.now()<deadline){
       await sleep(2500);
+      const {data:currentSession,error:sessionError}=await supabase.auth.getSession();
+      if(sessionError||!currentSession?.session?.access_token)throw new Error("La sesión de Supabase expiró durante la espera del CPU remoto. Inicia sesión y consulta el trabajo antes de reenviarlo.");
       const poll=await fetch("/api/cpu-render?id="+encodeURIComponent(id),{
-        cache:"no-store",headers:{authorization:"Bearer "+session.access_token}
+        cache:"no-store",headers:{authorization:"Bearer "+currentSession.session.access_token}
       });
       const payload=await poll.json().catch(()=>({}));
       if(!poll.ok||!payload.ok||!payload.job)
