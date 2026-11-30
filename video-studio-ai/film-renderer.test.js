@@ -31,7 +31,8 @@ test("master frame is loaded by persistent ID and storage path without regenerat
  const renderer=read("public/film-renderer.js"),motion=read("public/motion-engine.js"),ui=read("public/production-ui.js");
  for(const part of ["image?.id","image?.storagePath","No se generará ni sustituirá durante la exportación"])
    assert.ok(renderer.includes(part),part);
- assert.ok(motion.includes("ctx.drawImage(masterFrame"));
+ assert.ok(motion.includes("prepareSegment(segment,masterFrame)"));
+ assert.ok(motion.includes("ctx.drawImage(background"));
  assert.ok(!/zoom|panX|panY|createLinearGradient/.test(motion));
  assert.ok(!renderer.includes("segment.assets.video?.url"));
  assert.ok(ui.includes("const pending=manifest.segments.filter(segment=>!segment.assets?.image);"));
