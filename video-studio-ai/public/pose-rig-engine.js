@@ -250,11 +250,11 @@
     const rigs=await prepareSegment(segment);
     if(!rigs.length)return;
     const action=actionText(segment),phase=clamp(progress,0,1);
-    rigs.forEach(({name,rig},index)=>{
+    rigs.forEach(({name,rig,reference},index)=>{
       const maxWidth=canvas.width*.27,maxHeight=canvas.height*.62;
       const scale=Math.min(maxWidth/rig.width,maxHeight/rig.height);
       const targetW=rig.width*scale,targetH=rig.height*scale;
-      const pos=rig.reference?.position||{};
+      const pos=reference?.position||{};
       const centerX=Number.isFinite(Number(pos.x))?clamp(Number(pos.x),.08,.92):.25+index*.28;
       const centerY=Number.isFinite(Number(pos.y))?clamp(Number(pos.y),.08,.92):.60;
       const x=canvas.width*centerX-targetW/2,y=canvas.height*centerY-targetH/2;
