@@ -214,7 +214,7 @@
           mouthLeft:xy(61),mouthRight:xy(291),mouthTop:xy(13),mouthBottom:xy(14),
           skin:cheekColor(),center:xy(1)};
       }
-      return {width:w,height:h,parts,joints,face,headPivot,source:image};
+      return {width:w,height:h,parts,joints,face,headPivot};
     });
   }
   function buildVisemes(text,duration){
@@ -370,5 +370,5 @@
       ctx.restore();
     });
   }
-  window.VSARigEngine={prepareSegment,draw,buildVisemes,version:"cpu-master-rigid-pose2"};
+  window.VSARigEngine={prepareSegment,draw,buildVisemes,releaseSegment:segment=>segmentCache.delete(segment),version:"cpu-master-rigid-pose2"};
 })();
