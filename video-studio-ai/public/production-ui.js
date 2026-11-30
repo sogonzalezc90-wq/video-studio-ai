@@ -343,6 +343,11 @@
       render(manifest);
     }else{
       hydrateAssetUrls(manifest);
+      if(!manifest.semanticPlan){
+        manifest.semanticPlan=await window.VSASemanticInterpreter.analyze(story);
+        await window.VSAProductionEngine.saveManifest(manifest);
+        window.VSAActiveManifest=manifest;
+      }
     }
 
     // Upgrade only the sound-design fields of older saved manifests. Preserve
