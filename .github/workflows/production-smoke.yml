@@ -29,6 +29,7 @@ jobs:
             "/pose-rig-engine.js?v=20261130-cpu-rig6" \
             "/motion-engine.js?v=20261130-master-frame-cpu4" \
             "/film-renderer.js?v=20261130-webcodecs-cpu3" \
+            "/cpu-render-client.js?v=20261130-remote-cpu1" \
             "/video-maker.js?v=20261130-webcodecs1"; do
             has "$asset" "$html" || { echo "Missing deployed asset: $asset"; exit 1; }
           done
@@ -38,14 +39,15 @@ jobs:
           motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/motion-engine.js?v=20261130-master-frame-cpu4")
           renderer=$(curl --fail --silent --show-error "$PRODUCTION_URL/film-renderer.js?v=20261130-webcodecs-cpu3")
           maker=$(curl --fail --silent --show-error "$PRODUCTION_URL/video-maker.js?v=20261130-webcodecs1")
+          cpu_client=$(curl --fail --silent --show-error "$PRODUCTION_URL/cpu-render-client.js?v=20261130-remote-cpu1")
           api=$(curl --fail --silent --show-error "$PRODUCTION_URL/api/jobs")
           for token in 'action:"interpret_story"' '@cf/google/gemma-4-26b-a4b-it' 'normalizePlan'; do
             has "$token" "$semantic" || { echo "Semantic interpreter missing $token"; exit 1; }
           done
-          for token in 'function makeConfiguredRig' 'cpu-specialized-configured-rigs5' 'delegate:"CPU"' 'outputSegmentationMasks:true' 'cv.inpaint' 'buildVisemes' 'drawPart' 'drawFace'; do
+          for token in 'function makeConfiguredRig' 'cpu-specialized-configured-rigs6' 'delegate:"CPU"' 'outputSegmentationMasks:true' 'cv.inpaint' 'buildVisemes' 'drawPart' 'drawFace'; do
             has "$token" "$rig" || { echo "CPU rig engine missing $token"; exit 1; }
           done
-          for token in 'function classify(text)' 'function delta(kind,partName,text,phase)' 'action-map-cpu1'; do
+          for token in 'function classify(text)' 'function delta(kind,partName,text,phase)' 'action-map-cpu2'; do
             has "$token" "$action_motion" || { echo "Action motion map missing $token"; exit 1; }
           done
           for token in 'prepareSegment(segment,masterFrame)' 'ctx.drawImage(background' 'master-frame-cpu-rig4'; do
@@ -55,6 +57,9 @@ jobs:
             has "$token" "$renderer" || { echo "MP4 renderer missing $token"; exit 1; }
           done
           has 'VSAProduce2DFilm' "$maker" || { echo "Single 2D production entry point is missing"; exit 1; }
+          for token in '/api/cpu-render' 'remote-cpu-playwright1' 'No se utilizará el procesador local'; do
+            has "$token" "$cpu_client" || { echo "Remote CPU client missing $token"; exit 1; }
+          done
           has 'workers-ai-free-allocation-only-no-paid-fallback' "$api" || { echo "Free-only billing policy is missing"; exit 1; }
           has '"neuralVideo":false' "$api" || { echo "Neural video must remain disabled"; exit 1; }
           if grep -Eq 'createVideoJob|listVideoJobs|onRequestDelete|Wan 2.2|Kaggle' <<< "$api"; then
