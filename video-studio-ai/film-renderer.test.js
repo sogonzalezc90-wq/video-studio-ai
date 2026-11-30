@@ -75,6 +75,6 @@ test("motion preflight refuses still-frame exports when an expected character or
  const source=read("public/film-renderer.js");
  assert.ok(source.includes("const expectedNames="));
  assert.ok(source.includes("const facialRigs="));
- assert.ok(source.includes("requiere rigs especializados"));
+ assert.ok(source.includes("requieren rigs especializados"));
  assert.ok(source.includes("evitar labios sin sincronía"));
 });
