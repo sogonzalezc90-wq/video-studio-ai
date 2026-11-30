@@ -207,14 +207,14 @@
         const rgb=[0,1,2].map(i=>Math.round((sample[0][i]+sample[1][i])/2));
         return "rgb("+rgb.join(",")+")";
       };
-      let face=null;
+      let faceData=null;
       if(facePoints){
         const xy=index=>({x:facePoints[index].x*w,y:facePoints[index].y*h});
-        face={leftEye:[xy(33),xy(133)],rightEye:[xy(362),xy(263)],
+        faceData={leftEye:[xy(33),xy(133)],rightEye:[xy(362),xy(263)],
           mouthLeft:xy(61),mouthRight:xy(291),mouthTop:xy(13),mouthBottom:xy(14),
           skin:cheekColor(),center:xy(1)};
       }
-      return {width:w,height:h,parts,joints,face,headPivot};
+      return {width:w,height:h,parts,joints,face:faceData,headPivot};
     });
   }
   function buildVisemes(text,duration){
