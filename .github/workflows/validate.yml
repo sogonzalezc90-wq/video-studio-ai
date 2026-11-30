@@ -38,6 +38,7 @@ jobs:
         run: |
           node --check video-studio-ai/cpu-render-worker/server.mjs
           node --input-type=module --check < video-studio-ai/functions/api/cpu-render.js
+          echo "Remote rendering is CPU-only; no local-render or paid fallback is enabled."
       - name: Run JavaScript contract tests
         run: npm test
         working-directory: video-studio-ai
