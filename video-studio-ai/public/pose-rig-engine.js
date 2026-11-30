@@ -293,6 +293,14 @@
       ...(Array.isArray(segment.actions)?segment.actions.map(action=>[action.actor,action.verb,action.target,action.manner].join(" ")):[])
     ].join(" ").toLowerCase();
   }
+  function actionTextFor(segment,character){
+    const name=String(character||"").trim().toLowerCase();
+    const matching=(Array.isArray(segment.actions)?segment.actions:[])
+      .filter(action=>String(action.actor||"").trim().toLowerCase()===name);
+    if(matching.length)return matching.map(action=>[action.verb,action.target,action.manner].join(" ")).join(" ");
+    const actorCount=new Set((segment.actions||[]).map(action=>String(action.actor||"").trim().toLowerCase()).filter(Boolean)).size;
+    return actorCount<=1?actionText(segment):[segment.shotDescription,segment.shotTitle].join(" ");
+  }
   // Configurable CPU sprite rigs for non-human subjects. The rig specification
   // is authored from the same transparent derivative of the assigned master.
   // No generative model, GPU, or replacement frame is used.
@@ -391,10 +399,16 @@
   }
   function draw(ctx,canvas,segment,progress,prepared,transform={}){
     const rigs=prepared?.rigs||[];
-    const action=actionText(segment),phase=clamp(progress,0,1);
+    const phase=clamp(progress,0,1);
     rigs.forEach(({name,rig,reference,placement},index)=>{
+      const action=actionTextFor(segment,name);
+      const root=window.VSAActionMotion?.rootMotion
+        ?window.VSAActionMotion.rootMotion(rig.kind||reference?.rigSpec?.kind||"human",action,phase)
+        :{x:0,y:0,rotation:0};
       if(placement==="master"){
-        ctx.save();ctx.translate(transform.x||0,transform.y||0);ctx.scale(transform.scale||1,transform.scale||1);
+        ctx.save();
+        ctx.translate((transform.x||0)+root.x*canvas.width,(transform.y||0)+root.y*canvas.height);
+        ctx.scale(transform.scale||1,transform.scale||1);
         const order=rig.configured?rig.parts.map(item=>item.name):["leftThigh","leftShin","rightThigh","rightShin","torso","leftUpperArm","leftForearm","rightUpperArm","rightForearm","head"];
         order.forEach(partName=>{
           const part=rig.parts.find(item=>item.name===partName);if(!part)return;
@@ -408,8 +422,8 @@
       const scale=Math.min(maxWidth/rig.width,maxHeight/rig.height);
       const targetW=rig.width*scale,targetH=rig.height*scale;
       const pos=reference?.position||{};
-      const centerX=Number.isFinite(Number(pos.x))?clamp(Number(pos.x),.08,.92):.25+index*.28;
-      const centerY=Number.isFinite(Number(pos.y))?clamp(Number(pos.y),.08,.92):.60;
+      const centerX=Number.isFinite(Number(pos.x))?clamp(Number(pos.x)+root.x,.04,.96):clamp(.25+index*.28+root.x,.04,.96);
+      const centerY=Number.isFinite(Number(pos.y))?clamp(Number(pos.y)+root.y,.04,.96):clamp(.60+root.y,.04,.96);
       const x=canvas.width*centerX-targetW/2,y=canvas.height*centerY-targetH/2;
       ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
       const order=rig.configured?rig.parts.map(item=>item.name):["leftThigh","leftShin","rightThigh","rightShin","torso","leftUpperArm","leftForearm","rightUpperArm","rightForearm","head"];
@@ -422,5 +436,5 @@
       ctx.restore();
     });
   }
-  window.VSARigEngine={prepareSegment,draw,buildVisemes,releaseSegment:segment=>segmentCache.delete(segment),version:"cpu-specialized-configured-rigs5"};
+  window.VSARigEngine={prepareSegment,draw,buildVisemes,releaseSegment:segment=>segmentCache.delete(segment),version:"cpu-specialized-configured-rigs6"};
 })();
