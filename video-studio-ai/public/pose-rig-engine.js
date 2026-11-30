@@ -299,7 +299,7 @@
       .filter(action=>String(action.actor||"").trim().toLowerCase()===name);
     if(matching.length)return matching.map(action=>[action.verb,action.target,action.manner].join(" ")).join(" ");
     const actorCount=new Set((segment.actions||[]).map(action=>String(action.actor||"").trim().toLowerCase()).filter(Boolean)).size;
-    return actorCount<=1?actionText(segment):[segment.shotDescription,segment.shotTitle].join(" ");
+    return actorCount<=1?actionText(segment):"";
   }
   // Configurable CPU sprite rigs for non-human subjects. The rig specification
   // is authored from the same transparent derivative of the assigned master.
