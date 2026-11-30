@@ -51,7 +51,7 @@ jobs:
           done
           has 'VSAProduce2DFilm' "$maker" || { echo "Single 2D production entry point is missing"; exit 1; }
           has 'workers-ai-free-allocation-only-no-paid-fallback' "$api" || { echo "Free-only billing policy is missing"; exit 1; }
-          has '"neuralVideo":false' "$api" || has 'neuralVideo' "$api" || { echo "Neural video must remain disabled"; exit 1; }
+          has '"neuralVideo":false' "$api" || { echo "Neural video must remain disabled"; exit 1; }
           if grep -Eq 'createVideoJob|listVideoJobs|onRequestDelete|Wan 2.2|Kaggle' <<< "$api"; then
             echo "Legacy neural video queue code is still deployed"
             exit 1
