@@ -23,7 +23,7 @@
     const drawWidth=masterFrame.naturalWidth*scale,drawHeight=masterFrame.naturalHeight*scale;
     ctx.drawImage(masterFrame,(width-drawWidth)/2,(height-drawHeight)/2,drawWidth,drawHeight);
     // Animated cut-outs may be composited only when a validated rigid rig exists.
-    if(segment.rig&&window.VSARigEngine?.draw){
+    if(window.VSARigEngine?.draw&&Array.isArray(segment.references?.characters)&&segment.references.characters.length){
       await window.VSARigEngine.draw(ctx,canvas,segment,progress);
     }
     ctx.restore();
