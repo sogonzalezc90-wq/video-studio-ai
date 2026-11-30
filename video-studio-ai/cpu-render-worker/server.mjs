@@ -160,9 +160,12 @@ async function renderOnCpu(job) {
         if (signedError || !data?.signedUrl) throw new Error("No se pudo renovar la URL de la imagen maestra " + segment.id + ".");
         image.url = data.signedUrl;
       }
-      return { userId: user.id, segments: manifest.segments.length };
+      const { data: sessionData, error: sessionError } = await sb.auth.getSession();
+      if (sessionError || !sessionData?.session?.access_token) throw new Error("No se pudo renovar la sesión para guardar el MP4.");
+      return { userId: user.id, segments: manifest.segments.length, accessToken: sessionData.session.access_token };
     }, job.manifest);
     if (prepared.userId !== job.user.id) throw new Error("La sesión cambió de usuario durante el renderizado.");
+    job.accessToken = prepared.accessToken;
 
     await page.evaluate(async manifest => {
       const status = document.getElementById("video-message") || document.createElement("p");
