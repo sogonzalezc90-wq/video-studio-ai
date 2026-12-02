@@ -17,7 +17,23 @@
     ["breathe", /respira|respirar|respiracion/],
     ["shake", /tiembla|temblar|sacude|sacudir/],
     ["float", /flota|flotar|suspende|suspendido/],
-    ["blink", /parpadea|parpadear|guina/]
+    ["blink", /parpadea|parpadear|guina/],
+    ["talk", /hablar|habla|hablando|conversar|conversa|dialogar|dialoga|decir|dice|explicar|explica/],
+    ["laugh", /reir|rie|riendo|carcajada|carcajear|sonreir|sonrie/],
+    ["work", /trabajar|trabaja|reparar|repara|ajustar|ajusta|soldar|suelda|construir|construye|martillar|taladrar|cortar|atornillar/],
+    ["dance", /bailar|baila|bailando|danza|danzar/],
+    ["fight", /pelear|pelea|golpear|golpea|golpeando|patear|patea|luchar|lucha|atacar|ataca|boxear/],
+    ["sit", /sentarse|sienta|sentado|sentada|se sienta/],
+    ["stand", /levantarse|se levanta|ponerse de pie|de pie/],
+    ["clap", /aplaudir|aplaude|aplaudiendo|palmadas/],
+    ["type", /teclear|escribir|escribe|escribiendo|mecanografiar|teclea/],
+    ["eat", /comer|come|masticar|mastica/],
+    ["drink", /beber|bebe|sorber/],
+    ["push", /empujar|empuja|empujando/],
+    ["pull", /jalar|jala|tirar de|arrastrar|arrastra/],
+    ["throw", /lanzar|lanza|arrojar|arroja/],
+    ["catch", /atrapar|atrapa|recibir|recibe/],
+    ["hug", /abrazar|abraza|abrazando/]
   ];
   function classify(text) {
     const value = String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -35,6 +51,15 @@
     const isFin = /fin|aleta/.test(name);
     const isTail = /tail|cola/.test(name);
     const isLimb = /leg|paw|arm|fore|shin|thigh|limb|pata|brazo|pierna|front|rear/.test(name);
+    const isArm = /arm|hand|fore|brazo|mano|wing|ala/.test(name);
+    const isLeg = /leg|paw|shin|thigh|pata|pierna/.test(name);
+    if(action==="idle"){
+      if(type==="human")return /torso|body/.test(name)?wave*.025:/head/.test(name)?wave*.012:isLimb?wave*.008:0;
+      if(type==="animal")return isTail?wave*.025:/body|torso|core/.test(name)?wave*.018:isLimb?wave*.02:0;
+      if(type==="plant")return /leaf|petal|stem/.test(name)?wave*.035:0;
+      if(type==="vehicle")return /body|chassis|suspension/.test(name)?wave*.006:0;
+      return /body|core|fruit|object|creature/.test(name)?wave*.015:0;
+    }
     if (type === "vehicle" && isWheel) return action === "drive" || action === "run" || action === "roll" ? phase * Math.PI * 8 : 0;
     if (action === "jump") return isLimb ? wave * .55 * side : /body|torso/.test(name) ? Math.max(0, Math.sin(phase * Math.PI * 2)) * -.08 : 0;
     if (action === "run" || action === "walk") {
@@ -54,6 +79,19 @@
     if (action === "shake") return /body|torso|head|core/.test(name) ? wave * .07 : 0;
     if (action === "float") return /body|torso|core|leaf|petal/.test(name) ? wave * .025 : 0;
     if (action === "blink") return /eye|eyelid/.test(name) ? .12 : 0;
+    if (action === "talk") return /head/.test(name)?wave*.018:/torso|body/.test(name)?wave*.01:0;
+    if (action === "laugh") return /head/.test(name)?wave*.055:/torso|body/.test(name)?wave*.075:isArm?wave*.12:0;
+    if (action === "work") return isArm?wave*.38:/torso|body/.test(name)?wave*.025:0;
+    if (action === "dance") return isLimb?wave*.62:/torso|body|core/.test(name)?wave*.22:isTail||isWing?wave*.3:0;
+    if (action === "fight") return isArm?wave*.82:isLeg?wave*.42:/torso|body|core/.test(name)?wave*.16:0;
+    if (action === "sit") return isLeg?-.38:/torso|body/.test(name)?.12:0;
+    if (action === "stand") return isLeg?.32:/torso|body/.test(name)?-.12:0;
+    if (action === "clap") return isArm?wave*.48:0;
+    if (action === "type") return isArm?wave*.16:0;
+    if (action === "eat"||action === "drink") return isArm?-.34:/head/.test(name)?wave*.035:0;
+    if (action === "push"||action === "pull") return isArm?wave*.52:/torso|body/.test(name)?wave*.13:0;
+    if (action === "throw"||action === "catch") return isArm?wave*.72:/torso|body/.test(name)?wave*.1:0;
+    if (action === "hug") return isArm?wave*.5:/torso|body/.test(name)?wave*.04:0;
     return 0;
   }
   function rootMotion(kind, text, phase) {
@@ -71,6 +109,10 @@
     if (action === "swim") return { x: direction * .10 * eased, y: Math.sin(p * Math.PI * 4) * .018, rotation: 0 };
     if (action === "jump") return { x: 0, y: -Math.sin(p * Math.PI) * .15, rotation: 0 };
     if (action === "float") return { x: 0, y: -Math.sin(p * Math.PI * 2) * .035, rotation: 0 };
+    if (action === "dance") return { x: Math.sin(p * Math.PI * 4) * .018, y: -Math.abs(Math.sin(p * Math.PI * 4)) * .012, rotation: 0 };
+    if (action === "fight") return { x: direction * .035 * eased, y: 0, rotation: direction * .025 * Math.sin(p * Math.PI * 2) };
+    if (action === "push"||action === "pull") return { x: direction * .025 * eased, y: 0, rotation: 0 };
+    if (action === "laugh") return { x: 0, y: -Math.abs(Math.sin(p * Math.PI * 4)) * .012, rotation: 0 };
     return { x: 0, y: 0, rotation: 0 };
   }
   window.VSAActionMotion = { classify, delta, rootMotion, version: "action-map-cpu2" };
