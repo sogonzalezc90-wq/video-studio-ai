@@ -132,6 +132,10 @@
     }
     if(typeof OfflineAudioContext==="undefined"||typeof VideoEncoder==="undefined")
       throw new Error("Este navegador no ofrece el renderizador WebCodecs requerido. Actualiza Chrome o Edge; no se activará un renderizador de pago.");
+    if(!window.VSANaturalAudio)throw new Error("La biblioteca de ambientes naturales no está disponible. Actualiza la aplicación.");
+    const naturalCues=segments.flatMap(segment=>(Array.isArray(segment.audioSources)?segment.audioSources:[])
+      .flatMap(source=>Array.isArray(source.cues)?source.cues:[]));
+    await window.VSANaturalAudio.verifyAssets(naturalCues);
     status.textContent="Preparando voces aprobadas, efectos y mezcla de audio fuera de tiempo real...";
     const sampleRate=24000;
     const audioCtx=new OfflineAudioContext(1,Math.ceil(manifest.targetSeconds*sampleRate),sampleRate);
@@ -148,11 +152,6 @@
         }];
       });
     });
-    if(!window.VSANaturalAudio)throw new Error("La biblioteca de ambientes naturales no está disponible. Actualiza la aplicación.");
-    const naturalCues=segments.flatMap(segment=>(Array.isArray(segment.audioSources)?segment.audioSources:[])
-      .flatMap(source=>Array.isArray(source.cues)?source.cues:[]));
-    const unsupported=window.VSANaturalAudio.unsupportedCues?.(naturalCues)||[];
-    if(unsupported.length)throw new Error("Faltan grabaciones reales para los efectos: "+unsupported.join(", ")+". No se añadieron pitidos ni ruido sintético.");
     const natural=await window.VSANaturalAudio.load(audioCtx,naturalCues,message=>{status.textContent=message;});
     const master=audioCtx.createGain(),limiter=audioCtx.createDynamicsCompressor();
     limiter.threshold.value=-10;limiter.knee.value=3;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.18;
