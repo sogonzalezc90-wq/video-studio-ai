@@ -153,6 +153,23 @@
     const master=audioCtx.createGain(),limiter=audioCtx.createDynamicsCompressor();
     limiter.threshold.value=-10;limiter.knee.value=3;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.18;
     master.gain.value=.88;master.connect(limiter);limiter.connect(audioCtx.destination);
+    const dialogueBus=audioCtx.createGain();dialogueBus.gain.value=.94;dialogueBus.connect(master);
+    let dialogueSegmentStart=0;
+    for(const segment of segments){
+      for(let index=0;index<(segment.dialogues||[]).length;index++){
+        const line=segment.dialogues[index],buffer=dialogueBuffers.get(segment.id+":"+index);
+        if(!buffer)throw new Error(segment.id+": falta el audio Speechify aprobado de "+(line.character||"un personaje")+". No se exportará una película sin su diálogo.");
+        const at=Number.isFinite(line.atSeconds)?Math.max(0,line.atSeconds):0;
+        const startAt=dialogueSegmentStart+at;
+        if(startAt>=manifest.targetSeconds)throw new Error(segment.id+": el diálogo de "+(line.character||"un personaje")+" comienza fuera de la duración del video.");
+        const voiceSource=audioCtx.createBufferSource(),voiceGain=audioCtx.createGain();
+        voiceSource.buffer=buffer;
+        voiceGain.gain.setValueAtTime(.94,startAt);
+        voiceSource.connect(voiceGain);voiceGain.connect(dialogueBus);
+        voiceSource.start(startAt);
+      }
+      dialogueSegmentStart+=Number(segment.durationSeconds)||0;
+    }
     const music=audioCtx.createGain();music.gain.value=dialogueBuffers.size?.16:.24;music.connect(master);
     const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=720;
     const ctx=canvas.getContext("2d",{alpha:false});
@@ -179,7 +196,7 @@
       if(speakers.length&&facialRigs<speakers.length)
         throw new Error(segment.id+": no se detectaron suficientes rostros para sincronizar los diálogos de "+speakers.length+" personaje(s). No se alteró el audio aprobado y se detuvo la exportación para evitar labios sin sincronía.");
       prepared.push({segment,image,rig,start:elapsed,duration});
-      const segmentStart=elapsed+.08;
+      const segmentStart=elapsed;
       (Array.isArray(segment.audioSources)?segment.audioSources:[]).forEach(source=>{
         const offset=Math.max(0,Math.min(duration,Number(source.offsetSeconds)||0));
         const span=Math.max(0,Math.min(duration-offset,Number(source.durationSeconds)||0));
