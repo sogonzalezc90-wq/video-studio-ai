@@ -115,7 +115,24 @@
       }
     };
   }
+  const CUE_LABELS={
+    impact:"impactos o choques",skid:"neumáticos derrapando",animal:"rugidos de animales",
+    dog:"ladridos",cat:"maullidos",horse:"relinchos o galopes",bus:"autobús",
+    gym:"gimnasio",train:"tren",aircraft:"avión o helicóptero",insects:"insectos",
+    fire:"fuego",pages:"pasar páginas",elevator:"elevador",cups:"tazas o vasos",
+    cash:"caja registradora",laughter:"risas",school_bell:"timbre escolar",
+    church_bell:"campanas de iglesia",phone:"teléfono",gunshot:"disparos",
+    explosion:"explosiones",glass:"cristales rompiéndose",applause:"aplausos"
+  };
+  function unsupportedCues(cues){
+    return [...new Set((cues||[]).filter(cue=>!assetKeys([cue]).length))];
+  }
   async function verifyAssets(cues) {
+    const unsupported=unsupportedCues(cues);
+    if(unsupported.length){
+      const labels=unsupported.map(cue=>CUE_LABELS[cue]||cue);
+      throw new Error("Aún no hay grabaciones reales licenciadas para estos efectos: "+labels.join(", ")+". Se detuvo la producción antes de generar imágenes para no sustituirlos por pitidos ni ruido sintético.");
+    }
     const keys=assetKeys(cues);
     const context=typeof OfflineAudioContext==="function"?new OfflineAudioContext(1,1,24000):null;
     if(keys.length&&!context)throw new Error("El navegador no puede validar los archivos de audio antes de producir.");
@@ -131,5 +148,5 @@
     }
     return {ok:true,keys:verified};
   }
-  window.VSANaturalAudio = { load, verifyAssets, assetKeys, sources: ASSETS, version: "natural5" };
+  window.VSANaturalAudio = { load, verifyAssets, unsupportedCues, assetKeys, sources: ASSETS, version: "natural6" };
 })();
