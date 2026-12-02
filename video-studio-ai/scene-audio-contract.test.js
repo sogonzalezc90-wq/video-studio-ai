@@ -100,7 +100,7 @@ test("unsupported requested sound effects are rejected instead of replaced with 
   assert.match(audio,/grabaciones reales licenciadas/);
   assert.match(audio,/no sustituirlos por pitidos ni ruido sintético/);
   const renderer=fs.readFileSync(path.join(__dirname,"public/film-renderer.js"),"utf8");
-  assert.match(renderer,/VSANaturalAudio\.unsupportedCues/);
+  assert.match(renderer,/VSANaturalAudio\.verifyAssets\(naturalCues\)/);
   assert.doesNotMatch(renderer,/function cueTone/);
 });
 
