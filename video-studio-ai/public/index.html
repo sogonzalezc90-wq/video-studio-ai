@@ -125,7 +125,7 @@
           <button id="cpu-worker-check" class="secondary" type="button">Comprobar trabajador CPU remoto</button>
           <p id="cpu-worker-status" class="message" role="status">Comprueba la conexión antes de iniciar una producción.</p>
         </div>
-        <p class="help-text">El runner 9apes se utiliza para validaciones temporales; no es el servidor de render permanente. La producción solo comienza cuando el trabajador CPU remoto responde. Si está desconectado, no se generan imágenes ni se consumen cuotas.</p>
+        <p class="help-text">El runner 9apes se utiliza para validaciones temporales; no es el servidor de render permanente. La producción solo comienza cuando el trabajador CPU remoto responde y detecta rigs animables. Si está desconectado o falta un rig, no se exportará una imagen fija como video.</p>
         <button id="create-video-btn" class="primary" type="button">Crear video</button>
         <p id="video-message" class="message" role="status"></p>
         <div id="video-preview-wrap" class="hidden">
