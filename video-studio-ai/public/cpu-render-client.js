@@ -9,10 +9,9 @@
     if(error||!data?.session?.access_token||!data?.session?.refresh_token)
       throw new Error("La sesión de Supabase expiró. Vuelve a iniciar sesión antes de enviar el render.");
     const session=data.session;
-    const availability=await fetch("/api/cpu-render",{method:"GET",cache:"no-store",headers:{authorization:"Bearer "+session.access_token}});
-    const ready=await availability.json().catch(()=>({}));
-    if(!availability.ok||!ready.available)
-      throw new Error(ready.message||"El trabajador CPU remoto todavía no está conectado. No se utilizará el procesador local ni un servicio de pago.");
+    const workerReady=await checkAvailability(status);
+    if(!workerReady)
+      throw new Error(status?.textContent||"El trabajador CPU remoto no está listo. No se iniciará el render ni se utilizará el procesador local.");
     if(status)status.textContent="Enviando manifiesto e imágenes maestras al trabajador CPU remoto…";
     const response=await fetch("/api/cpu-render",{
       method:"POST",
@@ -92,7 +91,6 @@
         set("No conectado: el trabajador CPU remoto no está configurado o no responde. No se iniciará producción local ni se utilizará un servicio de pago.");
         return false;
       }
-      const memoryGiB=Number(result.health?.totalMemoryBytes||0)/1024**3;
       set("Trabajador CPU conectado · "+(result.capabilities?.renderer||"motor declarado")+" · hasta "+(Number(result.capabilities?.maxDurationSeconds||0)/60||"?")+" min y "+(result.capabilities?.maxSegments||"?")+" segmentos. Los códecs se validan al iniciar el render.");
       return true;
     }catch(error){
