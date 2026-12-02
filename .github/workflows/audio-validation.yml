@@ -6,6 +6,9 @@ on:
     paths:
       - "video-studio-ai/worker/**"
       - "video-studio-ai/public/scene-engine.js"
+      - "video-studio-ai/public/natural-audio.js"
+      - "video-studio-ai/scene-engine.test.js"
+      - "video-studio-ai/scripts/download-audio-assets.sh"
       - "video-studio-ai/public/semantic-interpreter.js"
       - "video-studio-ai/public/pose-rig-engine.js"
       - "video-studio-ai/public/film-renderer.js"
@@ -22,9 +25,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Validate JavaScript syntax
+      - name: Validate JavaScript and audio downloader syntax
         run: |
           node --check video-studio-ai/public/scene-engine.js
+          node --check video-studio-ai/public/natural-audio.js
+          bash -n video-studio-ai/scripts/download-audio-assets.sh
           node --check video-studio-ai/public/semantic-interpreter.js
           node --check video-studio-ai/public/pose-rig-engine.js
           node --check video-studio-ai/public/natural-audio.js
