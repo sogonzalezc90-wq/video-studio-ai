@@ -28,7 +28,7 @@ jobs:
             "/action-motion-engine.js?v=20261130-action-map1" \
             "/pose-rig-engine.js?v=20261130-cpu-rig6" \
             "/motion-engine.js?v=20261130-master-frame-cpu4" \
-            "/film-renderer.js?v=20261202-shot-audio6" \
+            "/film-renderer.js?v=20261202-shot-audio7" \
             "/natural-audio.js?v=20261202-natural-audio7" \
             "/scene-engine.js?v=20261202-shot-scoped-audio3" \
             "/app.js?v=20261202-render-assets3" \
@@ -41,7 +41,7 @@ jobs:
           action_motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/action-motion-engine.js?v=20261130-action-map1")
           rig=$(curl --fail --silent --show-error "$PRODUCTION_URL/pose-rig-engine.js?v=20261130-cpu-rig6")
           motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/motion-engine.js?v=20261130-master-frame-cpu4")
-          renderer=$(curl --fail --silent --show-error "$PRODUCTION_URL/film-renderer.js?v=20261202-shot-audio6")
+          renderer=$(curl --fail --silent --show-error "$PRODUCTION_URL/film-renderer.js?v=20261202-shot-audio7")
           maker=$(curl --fail --silent --show-error "$PRODUCTION_URL/video-maker.js?v=20261202-remote-progress1")
           cpu_client=$(curl --fail --silent --show-error "$PRODUCTION_URL/cpu-render-client.js?v=20261202-remote-cpu5")
           scene=$(curl --fail --silent --show-error "$PRODUCTION_URL/scene-engine.js?v=20261202-shot-scoped-audio3")
