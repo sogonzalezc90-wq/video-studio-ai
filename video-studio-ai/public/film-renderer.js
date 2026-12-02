@@ -184,7 +184,7 @@
         const offset=Math.max(0,Math.min(duration,Number(source.offsetSeconds)||0));
         const span=Math.max(0,Math.min(duration-offset,Number(source.durationSeconds)||0));
         if(span<=0)return;
-        const directives=[...String(source.text||"").matchAll(/\\(([^()]{2,500})\\)/g)].map(match=>match[1].toLowerCase());
+        const directives=[...String(source.text||"").matchAll(/\(([^()]{2,500})\)/g)].map(match=>match[1].toLowerCase());
         const musicDirective=directives.find(value=>/(música|musica|banda sonora|score)/i.test(value)&&!/(sin música|sin musica|no music)/i.test(value));
         if(musicDirective)scheduleOriginalMusic(audioCtx,music,segmentStart+offset,span,musicDirective);
       });
