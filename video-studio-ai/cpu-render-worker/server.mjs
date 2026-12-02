@@ -66,38 +66,80 @@ function validateManifest(manifest) {
       throw Object.assign(new Error("Cada segmento debe conservar su imagen maestra fija, ID y ruta original."), { status: 400 });
   }
 }
+async function deleteUploadedObject(path, job) {
+  const endpoint=SUPABASE_URL+"/storage/v1/object/video-renders/"+path.split("/").map(encodeURIComponent).join("/");
+  await fetch(endpoint,{method:"DELETE",headers:{apikey:SUPABASE_ANON_KEY,authorization:"Bearer "+job.accessToken}}).catch(()=>{});
+}
 async function uploadMp4(bytes, job) {
-  const path = job.user.id + "/" + job.manifest.projectId + "/cpu-render/" + job.id + ".mp4";
-  const endpoint = SUPABASE_URL + "/storage/v1/object/video-renders/" + path.split("/").map(encodeURIComponent).join("/");
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      authorization: "Bearer " + job.accessToken,
-      "content-type": "video/mp4",
-      "x-upsert": "false"
+  const path=job.user.id+"/"+job.manifest.projectId+"/cpu-render/"+job.id+".mp4";
+  const endpoint=SUPABASE_URL+"/storage/v1/object/video-renders/"+path.split("/").map(encodeURIComponent).join("/");
+  const owner=await verifyUser(job.accessToken);
+  if(owner.id!==job.user.id)throw new Error("La sesión expiró o cambió de propietario antes de guardar el MP4.");
+  const response=await fetch(endpoint,{
+    method:"POST",
+    headers:{
+      apikey:SUPABASE_ANON_KEY,
+      authorization:"Bearer "+job.accessToken,
+      "content-type":"video/mp4",
+      "x-upsert":"false"
     },
-    body: bytes
+    body:bytes
   });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error("No se pudo guardar el MP4 en video-renders: HTTP " + response.status + " " + detail.slice(0, 240));
+  if(!response.ok){
+    const detail=await response.text().catch(()=>"");
+    throw new Error("No se pudo guardar el MP4 en video-renders: HTTP "+response.status+" "+detail.slice(0,240));
   }
-  const signedResponse = await fetch(SUPABASE_URL + "/storage/v1/object/sign/video-renders/" +
-    path.split("/").map(encodeURIComponent).join("/"), {
-      method: "POST",
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        authorization: "Bearer " + job.accessToken,
-        "content-type": "application/json"
+  let assetId=null;
+  try{
+    const fileName="VIDEO-STUDIO-AI-"+job.id+".mp4";
+    const assetResponse=await fetch(SUPABASE_URL+"/rest/v1/project_assets?select=id",{
+      method:"POST",
+      headers:{
+        apikey:SUPABASE_ANON_KEY,
+        authorization:"Bearer "+job.accessToken,
+        "content-type":"application/json",
+        prefer:"return=representation"
       },
-      body: JSON.stringify({ expiresIn: 86400 })
+      body:JSON.stringify({
+        project_id:job.manifest.projectId,
+        user_id:job.user.id,
+        storage_path:path,
+        file_name:fileName,
+        mime_type:"video/mp4",
+        asset_type:"video",
+        storage_bucket:"video-renders"
+      })
     });
-  const signed = await signedResponse.json().catch(() => ({}));
-  if (!signedResponse.ok || !(signed.signedURL || signed.signedUrl))
-    throw new Error("El MP4 se guardó, pero no se pudo crear el enlace temporal de descarga.");
-  const signedUrl = new URL(signed.signedURL || signed.signedUrl, SUPABASE_URL).href;
-  return { storagePath: path, signedUrl };
+    const records=await assetResponse.json().catch(()=>[]);
+    if(!assetResponse.ok||!Array.isArray(records)||!records[0]?.id)
+      throw new Error("El MP4 se subió, pero no se pudo registrar en la biblioteca del proyecto: HTTP "+assetResponse.status+" "+JSON.stringify(records).slice(0,260));
+    assetId=records[0].id;
+    const signedResponse=await fetch(SUPABASE_URL+"/storage/v1/object/sign/video-renders/"+
+      path.split("/").map(encodeURIComponent).join("/"),{
+      method:"POST",
+      headers:{
+        apikey:SUPABASE_ANON_KEY,
+        authorization:"Bearer "+job.accessToken,
+        "content-type":"application/json"
+      },
+      body:JSON.stringify({expiresIn:86400})
+    });
+    const signed=await signedResponse.json().catch(()=>({}));
+    if(!signedResponse.ok||!(signed.signedURL||signed.signedUrl))
+      throw new Error("No se pudo crear el enlace temporal de descarga del MP4.");
+    return {
+      storagePath:path,assetId,signedUrl:new URL(signed.signedURL||signed.signedUrl,SUPABASE_URL).href
+    };
+  }catch(error){
+    if(assetId){
+      await fetch(SUPABASE_URL+"/rest/v1/project_assets?id=eq."+encodeURIComponent(assetId),{
+        method:"DELETE",
+        headers:{apikey:SUPABASE_ANON_KEY,authorization:"Bearer "+job.accessToken}
+      }).catch(()=>{});
+    }
+    await deleteUploadedObject(path,job);
+    throw error;
+  }
 }
 async function renderOnCpu(job) {
   job.status = "starting";
