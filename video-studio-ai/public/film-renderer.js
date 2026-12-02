@@ -99,7 +99,7 @@
       throw new Error("Este navegador no ofrece el renderizador WebCodecs requerido. Actualiza Chrome o Edge; no se activará un renderizador de pago.");
     status.textContent="Preparando voces aprobadas, efectos y mezcla de audio fuera de tiempo real...";
     const sampleRate=24000;
-    const audioCtx=new OfflineAudioContext(1,Math.ceil((manifest.targetSeconds+.35)*sampleRate),sampleRate);
+    const audioCtx=new OfflineAudioContext(1,Math.ceil(manifest.targetSeconds*sampleRate),sampleRate);
     const dialogueBuffers=await prepareApprovedDialogue(manifest,segments,audioCtx,status);
     segments.forEach(segment=>{
       segment.visemeTracks=(segment.dialogues||[]).flatMap((line,index)=>{
@@ -114,7 +114,8 @@
       });
     });
     if(!window.VSANaturalAudio)throw new Error("La biblioteca de ambientes naturales no está disponible. Actualiza la aplicación.");
-    const naturalCues=segments.flatMap(segment=>Array.isArray(segment.audioSources)?(segment.audioCues||[]):[]);
+    const naturalCues=segments.flatMap(segment=>(Array.isArray(segment.audioSources)?segment.audioSources:[])
+      .flatMap(source=>Array.isArray(source.cues)?source.cues:[]));
     const natural=await window.VSANaturalAudio.load(audioCtx,naturalCues,message=>{status.textContent=message;});
     const master=audioCtx.createGain(),limiter=audioCtx.createDynamicsCompressor();
     limiter.threshold.value=-10;limiter.knee.value=3;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.18;
@@ -185,28 +186,34 @@
         const at=Number.isFinite(line.atSeconds)?line.atSeconds:Math.min(duration-.5,.6+(index*duration/Math.max(1,segment.dialogues.length)));
         voice.start(segmentStart+Math.max(0,Math.min(duration-.1,at)));
       });
-      const cues=Array.isArray(segment.audioSources)?(segment.audioCues||[]):[];
-      cues.forEach(cue=>{
-        if(window.VSANaturalAudio.assetKeys([cue]).length){
-          const level=(segment.dialogues||[]).length?.66:.88;
-          natural.play(master,cue,segmentStart,duration,level);
-        }else if(cue==="impacto"){
-          cueTone(audioCtx,master,segmentStart,105,.22,.035,"triangle");
-        }else if(cue==="tazas_vasos"){
-          for(let k=0;k<3;k++){
-            const at=segmentStart+Math.min(duration-.2,.8+k*1.5);
-            cueTone(audioCtx,master,at,1450+k*170,.12,.012,"sine");
-            cueTone(audioCtx,master,at+.04,2100+k*90,.08,.007,"sine");
+      (Array.isArray(segment.audioSources)?segment.audioSources:[]).forEach(source=>{
+        const offset=Math.max(0,Math.min(duration,Number(source.offsetSeconds)||0));
+        const span=Math.max(0,Math.min(duration-offset,Number(source.durationSeconds)||0));
+        if(span<=0)return;
+        const cueStart=segmentStart+offset;
+        const cues=Array.isArray(source.cues)?source.cues:[];
+        cues.forEach(cue=>{
+          if(window.VSANaturalAudio.assetKeys([cue]).length){
+            const level=(segment.dialogues||[]).length?.66:.88;
+            natural.play(master,cue,cueStart,span,level);
+          }else if(cue==="impact"||cue==="impacto"){
+            cueTone(audioCtx,master,cueStart,105,.22,.035,"triangle");
+          }else if(cue==="cups"||cue==="tazas_vasos"){
+            for(let k=0;k<3;k++){
+              const at=cueStart+Math.min(Math.max(0,span-.2),.35+k*Math.min(1.2,span/4));
+              cueTone(audioCtx,master,at,1450+k*170,.12,.012,"sine");
+              cueTone(audioCtx,master,at+.04,2100+k*90,.08,.007,"sine");
+            }
+          }else if(cue==="laughter"||cue==="risas"){
+            cueTone(audioCtx,master,cueStart+Math.min(.25,span*.15),520,.18,.006,"triangle");
+            cueTone(audioCtx,master,cueStart+Math.min(.48,span*.3),650,.18,.005,"triangle");
+          }else if(cue==="cash"||cue==="caja_registradora"){
+            cueTone(audioCtx,master,cueStart+.12,1450,.08,.012,"sine");
+            cueTone(audioCtx,master,cueStart+.28,1750,.08,.010,"sine");
+          }else if(cue==="medical"||cue==="alarm"||cue==="school_bell"||cue==="church_bell"){
+            cueTone(audioCtx,master,cueStart+Math.min(.12,span*.1),880,.45,.012,"sine");
           }
-        }else if(cue==="risas"){
-          cueTone(audioCtx,master,segmentStart+1.2,520,.18,.006,"triangle");
-          cueTone(audioCtx,master,segmentStart+1.42,650,.18,.005,"triangle");
-        }else if(cue==="caja_registradora"){
-          cueTone(audioCtx,master,segmentStart+.4,1450,.08,.012,"sine");
-          cueTone(audioCtx,master,segmentStart+.58,1750,.08,.010,"sine");
-        }else if(cue==="equipo_medico"||cue==="alarma"||cue==="timbre_escolar"||cue==="campanas_iglesia"){
-          cueTone(audioCtx,master,segmentStart+.5,880,.45,.012,"sine");
-        }
+        });
       });
       elapsed+=duration;
     }
