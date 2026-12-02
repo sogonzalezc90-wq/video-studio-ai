@@ -8,7 +8,7 @@ Este documento es el contrato técnico de la aplicación. No se modifica ninguna
 - No produce video 3D, fotorrealista neuronal ni video que requiera una GPU.
 - No usa Wan, Kaggle, ComfyUI, trabajadores GPU ni servicios de generación neuronal de video.
 - No activa proveedores de pago ni fallback facturable.
-- El render se ejecuta en el navegador con codificación por software.
+- El render se ejecuta en Chromium headless dentro de un trabajador remoto CPU-only, con codificación por software. Nunca se utiliza el equipo del usuario como fallback.
 - Si se agota un cupo gratuito, falta un recurso o falla una validación, la producción se detiene con un error explícito.
 
 El intérprete semántico usa un modelo de lenguaje de Workers AI para comprender el guion. Esto es análisis de texto, no generación neuronal de video. Se reserva un máximo preventivo de ocho interpretaciones por usuario y día. Workers AI está sujeto a la asignación global gratuita de la cuenta; no debe habilitarse un plan de pago para sortear límites.
@@ -24,7 +24,7 @@ El intérprete semántico usa un modelo de lenguaje de Workers AI para comprende
 7. Los recortes rígidos se articulan por rotación en las articulaciones. No se deforma la malla corporal.
 8. Las expresiones y visemas se componen sobre la cara; la secuencia de visemas se sincroniza aproximadamente con la duración del audio Speechify.
 9. Speechify, la música original y los efectos contextuales se mezclan fuera de tiempo real.
-10. Mediabunny y WebCodecs producen MP4 H.264/AAC con preferencia por codificación por software.
+10. Chromium remoto ejecuta Mediabunny y WebCodecs para producir MP4 H.264/AAC con preferencia por codificación por software.
 
 ## 3. Imágenes maestras
 
@@ -71,16 +71,16 @@ OpenToonz no se integra como motor de producción web: sus herramientas de riggi
 - Se solicita `hardwareAcceleration: "prefer-software"`; no se utiliza GPU como requisito.
 - Audio: mezcla offline mono a 24 kHz.
 - El render no espera el reloj real ni utiliza MediaRecorder.
-- La salida se mantiene en memoria para vista previa/descarga; películas largas pueden requerir memoria considerable del navegador.
+- El trabajador remoto mantiene la mezcla de audio y el MP4 en memoria; películas largas pueden requerir varios GB de RAM. No se habilita producción de 20 minutos hasta medir memoria y velocidad reales.
 - La velocidad real depende de CPU, memoria, navegador y disponibilidad de códecs. No se promete una duración de render hasta medirla en el equipo.
 
-## 7. Infraestructura y cuotas
+## 7. Infraestructura y cuotas\n\nEl runner 9apes de GitHub Actions es efímero y sirve para pruebas/validaciones; no debe confundirse con el trabajador HTTP permanente requerido por `CPU_RENDER_URL`. No se debe apuntar `CPU_RENDER_URL` a una ejecución de workflow que termina al completar el job.
 
 - Cloudflare Pages/Workers Free.
 - Supabase Free para usuarios, proyectos, manifiestos, imágenes y recursos.
 - Workers AI solo dentro de la asignación gratuita de la cuenta.
 - Speechify dentro del límite gratuito de la aplicación.
-- Mediapipe Tasks Vision y OpenCV.js se descargan como bibliotecas de ejecución; el análisis de imagen ocurre localmente en CPU.
+- MediaPipe Tasks Vision y OpenCV.js se descargan como bibliotecas de ejecución; el análisis de imagen ocurre en CPU dentro del trabajador remoto.
 - No hay fallback de pago.
 
 ## 8. Validación y estado de entrega
@@ -95,7 +95,7 @@ Antes de fusionar o desplegar a producción se requiere:
 5. comprobar descarga, persistencia y borrado;
 6. medir velocidad y memoria en el equipo.
 
-**Estado de esta rama:** se han incorporado los nuevos módulos y las rutas antiguas de Wan/Kaggle se han retirado del repositorio y de la API. No se ha realizado todavía una producción audiovisual autenticada de extremo a extremo ni se ha desplegado esta rama a `main`.
+**Estado de esta rama:** el cliente remoto, el trabajador Playwright y la persistencia de MP4 están implementados en el código. Falta ejecutar el runner 9apes, desplegar el servicio HTTP persistente, aplicar la migración de biblioteca y completar una producción autenticada de extremo a extremo. Esta rama no se ha fusionado en `main` ni desplegado a producción.
 
 ## Rigs especializados no humanos (CPU)
 
