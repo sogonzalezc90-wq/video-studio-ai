@@ -25,7 +25,7 @@ jobs:
             "/film-renderer.js?v=20261202-shot-audio2" \
             "/natural-audio.js?v=20261202-natural-audio7" \
             "/scene-engine.js?v=20261202-shot-scoped-audio3" \
-            "/app.js?v=20261202-render-assets2" \
+            "/app.js?v=20261202-render-assets3" \
             "/cpu-render-client.js?v=20261202-remote-cpu3" \
             "/production-ui.js?v=20261202-preflight2" \
             "/video-maker.js?v=20261202-remote-progress1"; do
@@ -40,7 +40,7 @@ jobs:
           cpu_client=$(curl --fail --silent --show-error "$PRODUCTION_URL/cpu-render-client.js?v=20261202-remote-cpu3")
           scene=$(curl --fail --silent --show-error "$PRODUCTION_URL/scene-engine.js?v=20261202-shot-scoped-audio3")
           natural_audio=$(curl --fail --silent --show-error "$PRODUCTION_URL/natural-audio.js?v=20261202-natural-audio7")
-          app=$(curl --fail --silent --show-error "$PRODUCTION_URL/app.js?v=20261202-render-assets2")
+          app=$(curl --fail --silent --show-error "$PRODUCTION_URL/app.js?v=20261202-render-assets3")
           api=$(curl --fail --silent --show-error "$PRODUCTION_URL/api/jobs")
           for token in 'cues:audioCuesFor' 'audioVersion:"20261202-shot-scoped-audio3"'; do
             has "$token" "$scene" || { echo "Shot-scoped audio planner missing $token"; exit 1; }
