@@ -51,6 +51,7 @@ test("idle rigs keep subtle movement and explicit work animates human limbs",()=
  assert.notEqual(motion.delta("human","leftUpperArm","repara",.25),0);
  assert.notEqual(motion.delta("human","leftForearm","aplaude",.25),0);
  assert.notEqual(motion.delta("human","leftThigh","baila",.25),0);
+ assert.notEqual(motion.delta("robot","leftArm","",.25),0);
 });
 test("vehicle driving translates the vehicle and rotates its wheels",()=>{
  assert.ok(motion.rootMotion("vehicle","el automóvil acelera",1).x>0);
