@@ -603,7 +603,15 @@
       const {data:{user},error:userError}=await client().auth.getUser();
       if(userError) throw userError;
       if(!user) throw new Error("Inicia sesión nuevamente para guardar el video.");
-      const {blob,extension,mime}=event.detail||{};
+      const detail=event.detail||{};
+      if(detail.remoteCpu&&detail.storagePath&&detail.assetId){
+        await loadAssets();
+        const registered=(window.VSAAvailableAssets||[]).some(asset=>String(asset.id)===String(detail.assetId));
+        if(!registered)throw new Error("El MP4 se guardó en video-renders, pero no apareció en la biblioteca. Actualiza la biblioteca y verifica la migración de Supabase.");
+        message("video-message","¡MP4 terminado en CPU remoto y registrado en la biblioteca privada del proyecto!");
+        return;
+      }
+      const {blob,extension,mime}=detail;
       if(!blob||!extension||!mime) throw new Error("No se recibió el archivo de video.");
       const fileName="video-"+Date.now()+"."+extension;
       const path=user.id+"/"+projectId+"/"+fileName;
