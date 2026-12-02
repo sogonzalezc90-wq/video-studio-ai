@@ -32,6 +32,9 @@ jobs:
           node --check video-studio-ai/public/production-ui.js
           node --check video-studio-ai/public/video-maker.js
           node --check video-studio-ai/public/cpu-render-client.js
+          node --check video-studio-ai/scene-engine.test.js
+          node --check video-studio-ai/scene-audio-contract.test.js
+          node --check video-studio-ai/film-renderer.test.js
       - name: Validate shared audio asset downloader
         run: bash -n video-studio-ai/scripts/download-audio-assets.sh
       - name: Check Cloudflare Pages Function syntax
