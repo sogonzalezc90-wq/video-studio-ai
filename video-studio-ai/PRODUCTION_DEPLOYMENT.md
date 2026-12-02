@@ -61,6 +61,7 @@ OpenToonz no se integra como motor de producción web: sus herramientas de riggi
 - Speechify se mantiene dentro de su cuota gratuita; la aplicación se detiene en el tope preventivo de 450,000 caracteres mensuales.
 - La música es instrumental original y solo se añade cuando el guion lo solicita.
 - Los efectos son contextuales, no continuos ni idénticos en todas las escenas.
+- Cada efecto se reproduce solo en el intervalo de la toma que lo solicita. Si no existe una grabación real licenciada para el efecto, el preflight detiene la producción antes de generar imágenes; no se inventa un pitido como sustituto.
 - La mezcla debe preservar la inteligibilidad de las voces.
 
 ## 6. Renderizado
