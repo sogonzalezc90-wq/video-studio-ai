@@ -38,6 +38,9 @@ jobs:
             console.log(JSON.stringify({arch: os.arch(), memoryGiB: +(os.totalmem()/1024**3).toFixed(1), cpus: os.cpus().length}));
           '
 
+      - name: Download the real licensed ambience files used by the renderer
+        run: bash video-studio-ai/scripts/download-audio-assets.sh video-studio-ai/public/audio
+
       - name: Install the pinned Playwright worker dependency
         working-directory: video-studio-ai/cpu-render-worker
         run: npm install --no-audit --no-fund
