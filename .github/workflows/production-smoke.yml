@@ -29,7 +29,7 @@ jobs:
             "/pose-rig-engine.js?v=20261130-cpu-rig6" \
             "/motion-engine.js?v=20261130-master-frame-cpu4" \
             "/film-renderer.js?v=20261130-webcodecs-cpu3" \
-            "/cpu-render-client.js?v=20261130-remote-cpu1" \
+            "/cpu-render-client.js?v=20261202-remote-cpu3" \
             "/video-maker.js?v=20261130-webcodecs1"; do
             has "$asset" "$html" || { echo "Missing deployed asset: $asset"; exit 1; }
           done
@@ -57,7 +57,7 @@ jobs:
             has "$token" "$renderer" || { echo "MP4 renderer missing $token"; exit 1; }
           done
           has 'VSAProduce2DFilm' "$maker" || { echo "Single 2D production entry point is missing"; exit 1; }
-          for token in '/api/cpu-render' 'remote-cpu-playwright1' 'No se utilizará el procesador local'; do
+          for token in '/api/cpu-render' 'remote-cpu-playwright2' 'No se utilizará el procesador local'; do
             has "$token" "$cpu_client" || { echo "Remote CPU client missing $token"; exit 1; }
           done
           has 'workers-ai-free-allocation-only-no-paid-fallback' "$api" || { echo "Free-only billing policy is missing"; exit 1; }
