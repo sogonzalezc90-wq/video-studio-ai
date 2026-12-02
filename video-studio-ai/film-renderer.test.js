@@ -36,6 +36,15 @@ test("original instrumental music uses layered chords, bass and melody only on e
  assert.match(source,/!\/\(sin música\|sin musica\|no music\)\/i\.test/);
 });
 
+test("approved Speechify buffers are mixed into the audio track at their exact segment times",()=>{
+ const source=read("public/film-renderer.js");
+ assert.match(source,/const dialogueBus=audioCtx\.createGain\(\)/);
+ assert.match(source,/dialogueBuffers\.get\(segment\.id\+":"\+index\)/);
+ assert.match(source,/voiceSource\.start\(startAt\)/);
+ assert.match(source,/segmentStart=elapsed/);
+ assert.doesNotMatch(source,/segmentStart=elapsed\+\.08/);
+});
+
 test("offline audio duration matches the requested film duration exactly",()=>{
  const source=read("public/film-renderer.js");
  assert.match(source,/OfflineAudioContext\(1,Math\.ceil\(manifest\.targetSeconds\*sampleRate\),sampleRate\)/);
