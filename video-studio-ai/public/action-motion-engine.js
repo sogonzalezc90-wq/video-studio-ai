@@ -42,6 +42,7 @@
   }
   function delta(kind, partName, text, phase) {
     const wave = Math.sin(phase * Math.PI * 2);
+    const rapidWave = Math.sin(phase * Math.PI * 8);
     const name = String(partName || "").toLowerCase();
     const type = String(kind || "object").toLowerCase();
     const action = type === "vehicle" && /avanza/i.test(String(text || "")) ? "drive" : classify(text).action;
@@ -81,13 +82,13 @@
     if (action === "blink") return /eye|eyelid/.test(name) ? .12 : 0;
     if (action === "talk") return /head/.test(name)?wave*.018:/torso|body/.test(name)?wave*.01:0;
     if (action === "laugh") return /head/.test(name)?wave*.055:/torso|body/.test(name)?wave*.075:isArm?wave*.12:0;
-    if (action === "work") return isArm?wave*.38:/torso|body/.test(name)?wave*.025:0;
-    if (action === "dance") return isLimb?wave*.62:/torso|body|core/.test(name)?wave*.22:isTail||isWing?wave*.3:0;
-    if (action === "fight") return isArm?wave*.82:isLeg?wave*.42:/torso|body|core/.test(name)?wave*.16:0;
+    if (action === "work") return isArm?rapidWave*.38:/torso|body/.test(name)?wave*.025:0;
+    if (action === "dance") return isLimb?rapidWave*.62:/torso|body|core/.test(name)?rapidWave*.22:isTail||isWing?rapidWave*.3:0;
+    if (action === "fight") return isArm?rapidWave*.82:isLeg?rapidWave*.42:/torso|body|core/.test(name)?wave*.16:0;
     if (action === "sit") return isLeg ? -.38 : /torso|body/.test(name) ? .12 : 0;
     if (action === "stand") return isLeg ? .32 : /torso|body/.test(name) ? -.12 : 0;
-    if (action === "clap") return isArm?wave*.48:0;
-    if (action === "type") return isArm?wave*.16:0;
+    if (action === "clap") return isArm?rapidWave*.48:0;
+    if (action === "type") return isArm?rapidWave*.16:0;
     if (action === "eat"||action === "drink") return isArm ? -.34 : /head/.test(name) ? wave*.035 : 0;
     if (action === "push"||action === "pull") return isArm?wave*.52:/torso|body/.test(name)?wave*.13:0;
     if (action === "throw"||action === "catch") return isArm?wave*.72:/torso|body/.test(name)?wave*.1:0;
