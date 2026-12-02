@@ -38,3 +38,21 @@ test("root motion translates subjects according to semantic action and direction
  assert.ok(jump.y<0);
  assert.equal(motion.rootMotion("human","permanece quieto",.5).x,0);
 });
+
+test("CPU action interpreter recognizes common dialogue, work and interaction actions",()=>{
+ assert.equal(motion.classify("El mecánico repara el motor").action,"work");
+ assert.equal(motion.classify("Los hermanos conversan en la cafetería").action,"talk");
+ assert.equal(motion.classify("La fruta baila").action,"dance");
+ assert.equal(motion.classify("El personaje se sienta").action,"sit");
+ assert.equal(motion.classify("El personaje aplaude").action,"clap");
+});
+test("idle rigs keep subtle movement and explicit work animates human limbs",()=>{
+ assert.notEqual(motion.delta("human","torso","",.25),0);
+ assert.notEqual(motion.delta("human","leftUpperArm","repara",.25),0);
+ assert.notEqual(motion.delta("human","leftForearm","aplaude",.25),0);
+ assert.notEqual(motion.delta("human","leftThigh","baila",.25),0);
+});
+test("vehicle driving translates the vehicle and rotates its wheels",()=>{
+ assert.ok(motion.rootMotion("vehicle","el automóvil acelera",1).x>0);
+ assert.ok(motion.delta("vehicle","wheel0","el automóvil acelera",.5)>0);
+});
