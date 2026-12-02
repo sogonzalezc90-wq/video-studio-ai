@@ -56,4 +56,8 @@ test("idle rigs keep subtle movement and explicit work animates human limbs",()=
 test("vehicle driving translates the vehicle and rotates its wheels",()=>{
  assert.ok(motion.rootMotion("vehicle","el automóvil acelera",1).x>0);
  assert.ok(motion.delta("vehicle","wheel0","el automóvil acelera",.5)>0);
+ assert.equal(motion.classify("El auto derrapa en la curva").action,"skid");
+ assert.equal(motion.classify("El auto choca contra una barrera").action,"crash");
+ assert.notEqual(motion.delta("vehicle","body","choca",.48),0);
+ assert.notEqual(motion.rootMotion("vehicle","derrapa",.5).rotation,0);
 });
