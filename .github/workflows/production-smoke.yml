@@ -41,6 +41,7 @@ jobs:
           scene=$(curl --fail --silent --show-error "$PRODUCTION_URL/scene-engine.js?v=20261202-shot-scoped-audio3")
           natural_audio=$(curl --fail --silent --show-error "$PRODUCTION_URL/natural-audio.js?v=20261202-natural-audio7")
           app=$(curl --fail --silent --show-error "$PRODUCTION_URL/app.js?v=20261202-render-assets3")
+          production_ui=$(curl --fail --silent --show-error "$PRODUCTION_URL/production-ui.js?v=20261202-preflight2")
           api=$(curl --fail --silent --show-error "$PRODUCTION_URL/api/jobs")
           for token in 'cues:audioCuesFor' 'audioVersion:"20261202-shot-scoped-audio3"'; do
             has "$token" "$scene" || { echo "Shot-scoped audio planner missing $token"; exit 1; }
@@ -48,7 +49,10 @@ jobs:
           for token in 'verifyAssets' 'natural7'; do
             has "$token" "$natural_audio" || { echo "Natural audio preflight missing $token"; exit 1; }
           done
-          for token in 'storage_bucket' 'assetPathsByBucket'; do
+          for token in 'checkAvailability(outputStatus)' 'VSANaturalAudio.verifyAssets(requestedCues)' 'No se consumirán cuotas de imágenes'; do
+            has "$token" "$production_ui" || { echo "Production preflight missing $token"; exit 1; }
+          done
+          for token in 'storage_bucket' 'assetPathsByBucket' 'collectNestedObjects' 'Include unindexed Speechify voice files'; do
             has "$token" "$app" || { echo "Project render library lifecycle missing $token"; exit 1; }
           done
           for token in 'action:"interpret_story"' '@cf/google/gemma-4-26b-a4b-it' 'normalizePlan'; do
@@ -63,7 +67,7 @@ jobs:
           for token in 'prepareSegment(segment,masterFrame)' 'ctx.drawImage(background' 'master-frame-cpu-rig4'; do
             has "$token" "$motion" || { echo "Master frame compositor missing $token"; exit 1; }
           done
-          for token in 'OfflineAudioContext' 'mediabunny@1.66.5' 'new CanvasSource' 'new AudioBufferSource' 'hardwareAcceleration:"prefer-software"' 'No se generará ni sustituirá durante la exportación' 'const expectedNames=' 'evitar labios sin sincronía' 'natural.play(master,cue,cueStart,span,level)'; do
+          for token in 'OfflineAudioContext' 'mediabunny@1.66.5' 'new CanvasSource' 'new AudioBufferSource' 'hardwareAcceleration:"prefer-software"' 'No se generará ni sustituirá durante la exportación' 'const expectedNames=' 'evitar labios sin sincronía' 'natural.play(master,cue,cueStart,span,level)' 'scheduleOriginalMusic'; do
             has "$token" "$renderer" || { echo "MP4 renderer missing $token"; exit 1; }
           done
           has 'VSAProduce2DFilm' "$maker" || { echo "Single 2D production entry point is missing"; exit 1; }
