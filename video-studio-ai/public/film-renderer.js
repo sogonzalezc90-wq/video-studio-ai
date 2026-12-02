@@ -9,6 +9,45 @@
     gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
     osc.connect(filter);filter.connect(gain);gain.connect(dest);osc.start(when);osc.stop(when+duration+.02);
   }
+  function scheduleOriginalMusic(ctx,dest,when,duration,directive){
+    const mood=/suspenso|suspense|misterio|tensión|tension/i.test(directive)?"minor-dark":
+      /acción|accion|persecución|persecucion|adrenalina/i.test(directive)?"minor-drive":
+      /romántica|romantica|romance|amor/i.test(directive)?"major-warm":"major-neutral";
+    const roots=mood==="minor-dark"?[110,98,103.83,98]:
+      mood==="minor-drive"?[110,130.81,146.83,123.47]:
+      mood==="major-warm"?[130.81,174.61,196,164.81]:[146.83,130.81,174.61,196];
+    const third=mood==="major-warm"||mood==="major-neutral"?1.25992:1.18921;
+    const bar=2.4;
+    for(let offset=0,index=0;offset<duration;offset+=bar,index++){
+      const span=Math.min(bar,duration-offset),root=roots[index%roots.length],at=when+offset;
+      const chord=[root,root*third,root*1.4983];
+      chord.forEach((frequency,n)=>{
+        const osc=ctx.createOscillator(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+        osc.type=n===1?"triangle":"sine";osc.frequency.setValueAtTime(frequency,at);
+        filter.type="lowpass";filter.frequency.setValueAtTime(n===0?620:1180,at);filter.Q.value=.45;
+        const peak=n===0?.022:.014;
+        gain.gain.setValueAtTime(.0001,at);
+        gain.gain.linearRampToValueAtTime(peak,at+Math.min(.55,span*.22));
+        gain.gain.setValueAtTime(peak,at+Math.max(.1,span-.42));
+        gain.gain.linearRampToValueAtTime(.0001,at+span);
+        osc.connect(filter);filter.connect(gain);gain.connect(dest);
+        osc.start(at);osc.stop(at+span+.02);
+      });
+      const bass=ctx.createOscillator(),bassFilter=ctx.createBiquadFilter(),bassGain=ctx.createGain();
+      bass.type="triangle";bass.frequency.setValueAtTime(root/2,at);
+      bassFilter.type="lowpass";bassFilter.frequency.value=180;
+      bassGain.gain.setValueAtTime(.0001,at);
+      bassGain.gain.linearRampToValueAtTime(.025,at+.07);
+      bassGain.gain.exponentialRampToValueAtTime(.0001,at+Math.min(1.1,span));
+      bass.connect(bassFilter);bassFilter.connect(bassGain);bassGain.connect(dest);
+      bass.start(at);bass.stop(at+Math.min(1.15,span)+.02);
+      const melody=[chord[0]*2,chord[1]*2,chord[2]*2,chord[1]*2];
+      for(let step=0;step<4;step++){
+        const noteAt=at+.18+step*.48;
+        if(noteAt+.22<at+span)cueMusicPluck(ctx,dest,noteAt,melody[(step+index)%melody.length],.22,.012);
+      }
+    }
+  }
   async function prepareApprovedDialogue(manifest,segments,audioCtx,status){
     const lines=segments.flatMap(segment=>(segment.dialogues||[]).map((line,index)=>({segment,line,index})));
     const buffers=new Map();
@@ -115,12 +154,6 @@
     limiter.threshold.value=-10;limiter.knee.value=3;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.18;
     master.gain.value=.88;master.connect(limiter);limiter.connect(audioCtx.destination);
     const music=audioCtx.createGain();music.gain.value=dialogueBuffers.size?.16:.24;music.connect(master);
-    const scoreForDirective=directive=>/suspenso|suspense|misterio|tensión|tension/i.test(directive)
-      ?[146.83,174.61,220,293.66]
-      :/acción|accion|persecución|persecucion|adrenalina/i.test(directive)
-        ?[196,246.94,293.66,392]
-        :/romántica|romantica|romance/i.test(directive)
-          ?[261.63,329.63,392,523.25]:[220,261.63,329.63,392];
     const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=720;
     const ctx=canvas.getContext("2d",{alpha:false});
     if(!ctx)throw new Error("No se pudo crear el lienzo de composición 2D.");
@@ -147,6 +180,14 @@
         throw new Error(segment.id+": no se detectaron suficientes rostros para sincronizar los diálogos de "+speakers.length+" personaje(s). No se alteró el audio aprobado y se detuvo la exportación para evitar labios sin sincronía.");
       prepared.push({segment,image,rig,start:elapsed,duration});
       const segmentStart=elapsed+.08;
+      (Array.isArray(segment.audioSources)?segment.audioSources:[]).forEach(source=>{
+        const offset=Math.max(0,Math.min(duration,Number(source.offsetSeconds)||0));
+        const span=Math.max(0,Math.min(duration-offset,Number(source.durationSeconds)||0));
+        if(span<=0)return;
+        const directives=[...String(source.text||"").matchAll(/\\(([^()]{2,500})\\)/g)].map(match=>match[1].toLowerCase());
+        const musicDirective=directives.find(value=>/(música|musica|banda sonora|score)/i.test(value)&&!/(sin música|sin musica|no music)/i.test(value));
+        if(musicDirective)scheduleOriginalMusic(audioCtx,music,segmentStart+offset,span,musicDirective);
+      });
       (Array.isArray(segment.audioSources)?segment.audioSources:[]).forEach(source=>{
         const offset=Math.max(0,Math.min(duration,Number(source.offsetSeconds)||0));
         const span=Math.max(0,Math.min(duration-offset,Number(source.durationSeconds)||0));
