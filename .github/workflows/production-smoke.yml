@@ -67,7 +67,7 @@ jobs:
           for token in 'prepareSegment(segment,masterFrame)' 'ctx.drawImage(background' 'master-frame-cpu-rig4'; do
             has "$token" "$motion" || { echo "Master frame compositor missing $token"; exit 1; }
           done
-          for token in 'OfflineAudioContext' 'mediabunny@1.66.5' 'new CanvasSource' 'new AudioBufferSource' 'hardwareAcceleration:"prefer-software"' 'No se generará ni sustituirá durante la exportación' 'const expectedNames=' 'evitar labios sin sincronía' 'natural.play(master,cue,cueStart,span,level)' 'scheduleOriginalMusic' 'voiceSource.start(startAt)' 'dialogueBus=audioCtx.createGain()'; do
+          for token in 'OfflineAudioContext' 'mediabunny@1.66.5' 'new CanvasSource' 'new AudioBufferSource' 'hardwareAcceleration:"prefer-software"' 'No se generará ni sustituirá durante la exportación' 'const expectedNames=' 'evitar labios sin sincronía' 'natural.play(master,cue,cueStart,span,level)' 'scheduleOriginalMusic' 'voiceSource.start(startAt)' 'dialogueBus=audioCtx.createGain()' 'no se detectó ningún rig animable'; do
             has "$token" "$renderer" || { echo "MP4 renderer missing $token"; exit 1; }
           done
           has 'VSAProduce2DFilm' "$maker" || { echo "Single 2D production entry point is missing"; exit 1; }
