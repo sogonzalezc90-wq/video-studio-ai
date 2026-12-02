@@ -22,11 +22,26 @@ test("Speechify audio is cached and approved dialogue is not rewritten",()=>{
 });
 test("music and ambience are scheduled only from explicit scene directions",()=>{
  const source=read("public/film-renderer.js");
- for(const part of ["function cueMusicPluck","const musicDirective=directives.find","natural.play(master,cue,segmentStart,duration,level)","limiter.threshold.value=-10"])
+ for(const part of ["function cueMusicPluck","function scheduleOriginalMusic","const musicDirective=directives.find","natural.play(master,cue,cueStart,span,level)","limiter.threshold.value=-10"])
    assert.ok(source.includes(part),part);
  assert.ok(!source.includes("cueNoise(audioCtx,master"));
  assert.ok(!source.includes("cueMurmur(audioCtx,master"));
 });
+test("original instrumental music uses layered chords, bass and melody only on explicit music directions",()=>{
+ const source=read("public/film-renderer.js");
+ assert.match(source,/function scheduleOriginalMusic/);
+ assert.match(source,/const chord=\[root,root\*third,root\*1\.4983\]/);
+ assert.match(source,/const bass=ctx\.createOscillator/);
+ assert.match(source,/if\(musicDirective\)scheduleOriginalMusic/);
+ assert.match(source,/!\/\(sin música\|sin musica\|no music\)\/i\.test/);
+});
+
+test("offline audio duration matches the requested film duration exactly",()=>{
+ const source=read("public/film-renderer.js");
+ assert.match(source,/OfflineAudioContext\(1,Math\.ceil\(manifest\.targetSeconds\*sampleRate\),sampleRate\)/);
+ assert.doesNotMatch(source,/manifest\.targetSeconds\+\.35/);
+});
+
 test("master frame is loaded by persistent ID and storage path without regeneration",()=>{
  const renderer=read("public/film-renderer.js"),motion=read("public/motion-engine.js"),ui=read("public/production-ui.js");
  for(const part of ["image?.id","image?.storagePath","No se generará ni sustituirá durante la exportación"])
