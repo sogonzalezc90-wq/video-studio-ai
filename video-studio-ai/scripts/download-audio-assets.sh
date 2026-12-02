@@ -33,6 +33,10 @@ download cafe.ogg "https://upload.wikimedia.org/wikipedia/commons/5/54/Cafe_ambi
 download city.ogg "https://upload.wikimedia.org/wikipedia/commons/5/5d/Sunday_in_the_city_street_noise1.ogg"
 download engine.ogg "https://upload.wikimedia.org/wikipedia/commons/9/98/Maserati_GranTurismo_S_Exhaust.ogg"
 download engine_start.ogg "https://upload.wikimedia.org/wikipedia/commons/e/eb/Starting_a_car_and_driving.ogg"
+echo "68fbf4f697ef7f846e9ace5acd183645328bedcb  $DESTINATION/engine_start.ogg" | sha1sum --check --status || {
+  echo "El checksum de engine_start.ogg no coincide con Wikimedia Commons." >&2
+  exit 1
+}
 download workshop.ogg "https://upload.wikimedia.org/wikipedia/commons/d/d2/Mowing_and_sawing_etc.ogg"
 download door.ogg "https://upload.wikimedia.org/wikipedia/commons/7/74/Door_handle_creaking.ogg"
 download water.ogg "https://upload.wikimedia.org/wikipedia/commons/2/26/Flowing-water-100019.ogg"
