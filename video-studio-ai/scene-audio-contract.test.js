@@ -55,11 +55,37 @@ test("per-shot audio source ranges cover the segment without moving a cue into a
   assert.ok(Math.abs(sources.reduce((sum,row)=>sum+row.durationSeconds,0)-15)<0.001);
 });
 
+test("stores contextual sound cues on their exact shot audio source",()=>{
+  const analysis=engine.analyze([
+    "ESCENA 1 — TALLER",
+    "TOMA 1.1 — Reparación (5 segundos)",
+    "(Herramientas de taller y motor de automóvil).",
+    "TOMA 1.2 — Conversación (10 segundos)",
+    "Dos personas conversan sin sonidos adicionales."
+  ].join("\n"));
+  const plan=engine.buildProductionPlan(analysis,15,15);
+  const sources=plan.segments[0].audioSources;
+  assert.deepEqual(Array.from(sources[0].cues),["workshop","engine"]);
+  assert.deepEqual(Array.from(sources[1].cues),[]);
+  assert.equal(sources[0].offsetSeconds,0);
+  assert.equal(sources[0].durationSeconds,5);
+  assert.equal(sources[1].offsetSeconds,5);
+  assert.equal(sources[1].durationSeconds,10);
+});
+
 test("long-film renderer does not add a global score or reuse legacy inferred cues",()=>{
   const renderer=fs.readFileSync(path.join(__dirname,"public/film-renderer.js"),"utf8");
   assert.match(renderer,/const musicDirective=directives\.find/);
   assert.match(renderer,/Array\.isArray\(segment\.audioSources\)/);
   assert.doesNotMatch(renderer,/for\(let t=0,n=0;t<manifest\.targetSeconds/);
+});
+
+test("renderer schedules sound cues at their own shot offsets rather than across the full segment",()=>{
+  const source=fs.readFileSync(path.join(__dirname,"public/film-renderer.js"),"utf8");
+  assert.match(source,/source\.cues/);
+  assert.match(source,/const cueStart=segmentStart\+offset/);
+  assert.match(source,/natural\.play\(master,cue,cueStart,span,level\)/);
+  assert.doesNotMatch(source,/natural\.play\(master,cue,segmentStart,duration,level\)/);
 });
 
 test("environmental ambience is included only when the location sound is explicitly parenthesized",()=>{
