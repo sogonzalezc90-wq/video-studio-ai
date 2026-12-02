@@ -39,9 +39,20 @@ export async function onRequestGet({request,env}){
       const health=await healthResponse.json().catch(()=>({}));
       if(!healthResponse.ok||!health.ok||health.mode!=="cpu-only"||health.gpu!==false)
         return json({ok:true,available:false,mode:"cpu-remote-unhealthy",message:"El trabajador CPU remoto no superó la comprobación de salud."},503);
+      const capabilityResponse=await fetch(config.base+"/v1/capabilities",{
+        headers:{authorization:"Bearer "+config.token,accept:"application/json"},
+        signal:AbortSignal.timeout(5000)
+      });
+      const capabilities=await capabilityResponse.json().catch(()=>({}));
+      if(!capabilityResponse.ok||!capabilities.ok||capabilities.mode!=="cpu-only"||capabilities.gpu!==false
+          ||Number(capabilities.maxDurationSeconds)<1200||Number(capabilities.maxSegments)<80)
+        return json({ok:true,available:false,mode:"cpu-remote-capability-mismatch",message:"El trabajador remoto no anuncia las capacidades CPU requeridas para 20 minutos y 80 segmentos."},503);
       return json({ok:true,available:true,mode:"cpu-only",health:{
         architecture:health.architecture,cpuThreads:health.cpuThreads,
         totalMemoryBytes:health.totalMemoryBytes,active:health.active,queued:health.queued
+      },capabilities:{
+        renderer:capabilities.renderer,maxDurationSeconds:capabilities.maxDurationSeconds,
+        maxSegments:capabilities.maxSegments,concurrency:capabilities.concurrency
       }});
     }catch{
       return json({ok:true,available:false,mode:"cpu-remote-unreachable",message:"No se pudo contactar el trabajador CPU remoto."},503);
