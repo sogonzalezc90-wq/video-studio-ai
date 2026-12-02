@@ -231,18 +231,17 @@ test("routes new explicit industrial, street, kitchen and hospital effects", () 
 });
 
 test("exposes the current audio engine version", () => {
-  assert.equal(engine.audioVersion, "20261130-semantic-audio1");
+  assert.equal(engine.audioVersion, "20261202-shot-scoped-audio3");
 });
 
-test("short-video engine loads recorded ambience and does not synthesize environmental noise", () => {
+test("scene engine scopes real ambience to shot ranges and renderer mixes it without synthetic noise", () => {
   const source = fs.readFileSync("public/scene-engine.js", "utf8");
-  assert.match(source, /function addMusicPluck/);
-  assert.match(source, /async function buildAudio/);
-  assert.match(source, /await window\.VSANaturalAudio\.load/);
-  assert.match(source, /natural\.play\(master,cue,when,len,scene\.dialogues\?\.length \? \.55 : \.72\)/);
-  assert.match(source, /compressor\.threshold\.value=-12/);
-  assert.match(source, /audioVersion:"20261130-semantic-audio1"/);
-  assert.doesNotMatch(source, /if\(s\.types\.includes\("rain"\)\)noise/);
+  const renderer = fs.readFileSync("public/film-renderer.js", "utf8");
+  assert.match(source, /audioSources=overlappingShots\.map/);
+  assert.match(source, /cues:audioCuesFor/);
+  assert.match(source, /audioVersion:"20261202-shot-scoped-audio3"/);
+  assert.match(renderer, /natural\.play\(master,cue,cueStart,span,level\)/);
+  assert.doesNotMatch(renderer, /function cueTone/);
 });
 
 test("natural sound library exposes real recorded files for expanded scene cues", () => {
