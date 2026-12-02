@@ -25,6 +25,15 @@ test("the Cloudflare proxy requires a user session and private worker secret", (
   assert.match(proxy, /accessToken:auth\.token/);
 });
 
+test("remote CPU availability and project asset migration are checked before image quota use",()=>{
+  const client=read("public/cpu-render-client.js");
+  const ui=read("public/production-ui.js");
+  assert.match(client,/select\("storage_bucket"\)/);
+  assert.match(client,/202612020001_register_cpu_video_assets\.sql/);
+  assert.ok(ui.indexOf("checkAvailability(outputStatus)")<ui.indexOf("VSASemanticInterpreter.analyze(story)"));
+  assert.match(ui,/VSANaturalAudio\.verifyAssets\(requestedCues\)/);
+});
+
 test("the VM worker disables GPU, validates master frames, and uploads to private video storage", () => {
   const worker = read("cpu-render-worker/server.mjs");
   assert.match(worker, /--disable-gpu/);
@@ -33,6 +42,9 @@ test("the VM worker disables GPU, validates master frames, and uploads to privat
   assert.match(worker, /image\?\.id/);
   assert.match(worker, /image\.storagePath/);
   assert.match(worker, /storage\/v1\/object\/video-renders/);
+  assert.match(worker, /storage_bucket:"video-renders"/);
+  assert.match(worker, /rest\/v1\/project_assets/);
+  assert.match(worker, /assetId/);
   assert.match(worker, /gpu: false/);
   assert.match(worker, /x-vsa-user-id/);
   assert.match(worker, /job_not_owned/);
