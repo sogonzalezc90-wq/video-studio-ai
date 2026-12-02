@@ -294,7 +294,12 @@ const server = http.createServer(async (req, res) => {
       return send(res, 503, { ok: false, error: "worker_not_configured" });
     if (!authorized(req)) return send(res, 401, { ok: false, error: "unauthorized" });
     if (req.method === "GET" && url.pathname === "/v1/capabilities")
-      return send(res, 200, { ok: true, renderer: "VSAFilmRenderer", mode: "cpu-only", gpu: false, maxDurationSeconds: 1200, maxSegments: 80, concurrency: 1 });
+      return send(res, 200, {
+        ok: true, renderer: "VSAFilmRenderer", mode: "cpu-only", gpu: false,
+        maxDurationSeconds: 1200, maxSegments: 80, concurrency: 1,
+        testedDurationSeconds: 15, testedSegments: 1,
+        testedRealAudio: true, testedSpeechifyDialogue: false, testedRigMotion: false
+      });
     if (req.method === "POST" && url.pathname === "/v1/jobs") {
       const body = await readBody(req);
       if (queue.length >= MAX_QUEUE) return send(res, 429, { ok: false, error: "cpu_queue_full", message: "La cola CPU está llena. Intenta más tarde." });
