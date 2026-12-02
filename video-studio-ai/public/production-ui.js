@@ -215,6 +215,7 @@
           (Array.isArray(segment.audioSources)?segment.audioSources:[]).flatMap(source=>Array.isArray(source.cues)?source.cues:[])
         );
         await window.VSANaturalAudio.verifyAssets(requestedCues);
+        validateApprovedDialogueAssignments(manifest);
         const missingFrames=manifest.segments.filter(segment=>!segment.assets?.image?.storagePath);
         if(missingFrames.length){
           exportStatus.textContent="Generando automáticamente "+missingFrames.length+" fotogramas maestros para el montaje 2D…";
@@ -313,6 +314,23 @@
       render(manifest);
     }catch(error){panel.textContent="No se pudo preparar el manifiesto: "+error.message;}
   }
+  function validateApprovedDialogueAssignments(manifest){
+    const approved=new Set(window.VSAProductionEngine?.VOICES||window.VSAApprovedSpeechifyVoices||[]);
+    const characters=new Map((manifest.characters||[]).map(character=>[String(character.name||"").toLowerCase(),character]));
+    const cached=new Set((manifest.speechifyAudio||[]).filter(item=>item?.storagePath).map(item=>item.key));
+    const missing=[];
+    for(const segment of manifest.segments||[]){
+      (segment.dialogues||[]).forEach((line,index)=>{
+        const key=segment.id+":"+index;
+        if(cached.has(key))return;
+        const character=characters.get(String(line.character||"").toLowerCase());
+        const voice=String(line.voice||character?.voice||"").trim();
+        if(!voice||!approved.has(voice))missing.push(line.character||"personaje sin nombre");
+      });
+    }
+    if(missing.length)throw new Error("Antes de generar imágenes, asigna una voz Speechify aprobada a: "+[...new Set(missing)].join(", ")+". Los diálogos no se reescribirán ni sustituirán.");
+  }
+
   // Single production entry point: every duration is rendered by the remote CPU 2D compositor.
   // It uses the exact master images saved in this project and never submits a neural/GPU job.
   window.VSAProduce2DFilm=async function(){
@@ -401,6 +419,7 @@
       (Array.isArray(segment.audioSources)?segment.audioSources:[]).flatMap(source=>Array.isArray(source.cues)?source.cues:[])
     );
     await window.VSANaturalAudio.verifyAssets(requestedCues);
+    validateApprovedDialogueAssignments(manifest);
 
     const generateButton=$("production-generate-images-btn");
     const status=$("production-generation-status");
