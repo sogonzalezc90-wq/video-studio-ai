@@ -19,7 +19,7 @@ permissions:
 
 concurrency:
   group: vsa-9apes-cpu-render-validation
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   cpu-render-smoke:
