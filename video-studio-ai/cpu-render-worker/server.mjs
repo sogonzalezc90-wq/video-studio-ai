@@ -10,9 +10,26 @@ const SUPABASE_ANON_KEY = String(process.env.SUPABASE_ANON_KEY || "");
 const WORKER_TOKEN = String(process.env.CPU_WORKER_TOKEN || "");
 const MAX_BODY = 4 * 1024 * 1024;
 const MAX_QUEUE = 3;
+const MAX_RETAINED_JOBS = 100;
+const JOB_RETENTION_MS = 24 * 60 * 60 * 1000;
 const jobs = new Map();
 const queue = [];
 let active = false;
+
+function pruneJobs() {
+  const cutoff = Date.now() - JOB_RETENTION_MS;
+  const terminal = [];
+  for (const [id, job] of jobs) {
+    if (job.status !== "completed" && job.status !== "failed") continue;
+    if (job.updatedAt < cutoff) jobs.delete(id);
+    else terminal.push([id, job]);
+  }
+  terminal.sort((a, b) => a[1].updatedAt - b[1].updatedAt);
+  while (terminal.length > MAX_RETAINED_JOBS) {
+    const [id] = terminal.shift();
+    jobs.delete(id);
+  }
+}
 
 function send(res, status, value) {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -273,11 +290,16 @@ async function renderOnCpu(job) {
 async function drainQueue() {
   if (active) return;
   active = true;
-  while (queue.length) {
-    const job = queue.shift();
-    await renderOnCpu(job);
+  try {
+    while (queue.length) {
+      const job = queue.shift();
+      await renderOnCpu(job);
+    }
+  } finally {
+    active = false;
+    // Recover queued work if an unexpected error escapes an individual job.
+    if (queue.length) void drainQueue();
   }
-  active = false;
 }
 function snapshot(job) {
   return {
@@ -301,6 +323,7 @@ const server = http.createServer(async (req, res) => {
         testedRealAudio: true, testedSpeechifyDialogue: false, testedRigMotion: false
       });
     if (req.method === "POST" && url.pathname === "/v1/jobs") {
+      pruneJobs();
       const body = await readBody(req);
       if (queue.length >= MAX_QUEUE) return send(res, 429, { ok: false, error: "cpu_queue_full", message: "La cola CPU está llena. Intenta más tarde." });
       const accessToken = String(body.accessToken || "");
@@ -321,6 +344,7 @@ const server = http.createServer(async (req, res) => {
     }
     const match = url.pathname.match(/^\/v1\/jobs\/([0-9a-f-]{36})$/i);
     if (req.method === "GET" && match) {
+      pruneJobs();
       const job = jobs.get(match[1]);
       if (!job) return send(res, 404, { ok: false, error: "job_not_found" });
       if (!req.headers["x-vsa-user-id"] || req.headers["x-vsa-user-id"] !== job.user.id)
