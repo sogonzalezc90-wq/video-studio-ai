@@ -26,7 +26,7 @@ jobs:
             "/natural-audio.js?v=20261202-natural-audio7" \
             "/scene-engine.js?v=20261202-shot-scoped-audio3" \
             "/app.js?v=20261202-render-assets3" \
-            "/cpu-render-client.js?v=20261202-remote-cpu4" \
+            "/cpu-render-client.js?v=20261202-remote-cpu5" \
             "/production-ui.js?v=20261202-preflight2" \
             "/video-maker.js?v=20261202-remote-progress1"; do
             has "$asset" "$html" || { echo "Missing deployed asset: $asset"; exit 1; }
@@ -37,7 +37,7 @@ jobs:
           motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/motion-engine.js?v=20261130-master-frame-cpu4")
           renderer=$(curl --fail --silent --show-error "$PRODUCTION_URL/film-renderer.js?v=20261202-shot-audio5")
           maker=$(curl --fail --silent --show-error "$PRODUCTION_URL/video-maker.js?v=20261202-remote-progress1")
-          cpu_client=$(curl --fail --silent --show-error "$PRODUCTION_URL/cpu-render-client.js?v=20261202-remote-cpu4")
+          cpu_client=$(curl --fail --silent --show-error "$PRODUCTION_URL/cpu-render-client.js?v=20261202-remote-cpu5")
           scene=$(curl --fail --silent --show-error "$PRODUCTION_URL/scene-engine.js?v=20261202-shot-scoped-audio3")
           natural_audio=$(curl --fail --silent --show-error "$PRODUCTION_URL/natural-audio.js?v=20261202-natural-audio7")
           app=$(curl --fail --silent --show-error "$PRODUCTION_URL/app.js?v=20261202-render-assets3")
