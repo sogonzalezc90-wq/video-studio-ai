@@ -32,6 +32,8 @@ jobs:
           node --check video-studio-ai/public/production-ui.js
           node --check video-studio-ai/public/video-maker.js
           node --check video-studio-ai/public/cpu-render-client.js
+      - name: Validate shared audio asset downloader
+        run: bash -n video-studio-ai/scripts/download-audio-assets.sh
       - name: Check Cloudflare Pages Function syntax
         run: node --input-type=module --check < video-studio-ai/functions/api/jobs.js
       - name: Check remote CPU worker and proxy syntax
