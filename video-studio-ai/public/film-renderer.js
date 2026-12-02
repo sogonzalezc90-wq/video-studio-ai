@@ -26,21 +26,25 @@
         osc.type=n===1?"triangle":"sine";osc.frequency.setValueAtTime(frequency,at);
         filter.type="lowpass";filter.frequency.setValueAtTime(n===0?620:1180,at);filter.Q.value=.45;
         const peak=n===0?.022:.014;
+        const attack=Math.min(.55,span*.22),release=Math.min(.42,span*.25);
+        const sustainEnd=Math.max(attack,span-release);
         gain.gain.setValueAtTime(.0001,at);
-        gain.gain.linearRampToValueAtTime(peak,at+Math.min(.55,span*.22));
-        gain.gain.setValueAtTime(peak,at+Math.max(.1,span-.42));
+        gain.gain.linearRampToValueAtTime(peak,at+attack);
+        gain.gain.setValueAtTime(peak,at+sustainEnd);
         gain.gain.linearRampToValueAtTime(.0001,at+span);
         osc.connect(filter);filter.connect(gain);gain.connect(dest);
         osc.start(at);osc.stop(at+span+.02);
       });
-      const bass=ctx.createOscillator(),bassFilter=ctx.createBiquadFilter(),bassGain=ctx.createGain();
-      bass.type="triangle";bass.frequency.setValueAtTime(root/2,at);
-      bassFilter.type="lowpass";bassFilter.frequency.value=180;
-      bassGain.gain.setValueAtTime(.0001,at);
-      bassGain.gain.linearRampToValueAtTime(.025,at+.07);
-      bassGain.gain.exponentialRampToValueAtTime(.0001,at+Math.min(1.1,span));
-      bass.connect(bassFilter);bassFilter.connect(bassGain);bassGain.connect(dest);
-      bass.start(at);bass.stop(at+Math.min(1.15,span)+.02);
+      if(span>.08){
+        const bass=ctx.createOscillator(),bassFilter=ctx.createBiquadFilter(),bassGain=ctx.createGain();
+        bass.type="triangle";bass.frequency.setValueAtTime(root/2,at);
+        bassFilter.type="lowpass";bassFilter.frequency.value=180;
+        bassGain.gain.setValueAtTime(.0001,at);
+        bassGain.gain.linearRampToValueAtTime(.025,at+Math.min(.07,span*.2));
+        bassGain.gain.exponentialRampToValueAtTime(.0001,at+Math.min(1.1,span));
+        bass.connect(bassFilter);bassFilter.connect(bassGain);bassGain.connect(dest);
+        bass.start(at);bass.stop(at+Math.min(1.15,span)+.02);
+      }
       const melody=[chord[0]*2,chord[1]*2,chord[2]*2,chord[1]*2];
       for(let step=0;step<4;step++){
         const noteAt=at+.18+step*.48;
@@ -162,6 +166,8 @@
         const at=Number.isFinite(line.atSeconds)?Math.max(0,line.atSeconds):0;
         const startAt=dialogueSegmentStart+at;
         if(startAt>=manifest.targetSeconds)throw new Error(segment.id+": el diálogo de "+(line.character||"un personaje")+" comienza fuera de la duración del video.");
+        if(startAt+buffer.duration>manifest.targetSeconds+.05)
+          throw new Error(segment.id+": el diálogo aprobado de "+(line.character||"un personaje")+" rebasa el final del video. Ajusta el tiempo del guion para no cortar palabras.");
         const voiceSource=audioCtx.createBufferSource(),voiceGain=audioCtx.createGain();
         voiceSource.buffer=buffer;
         voiceGain.gain.setValueAtTime(.94,startAt);
