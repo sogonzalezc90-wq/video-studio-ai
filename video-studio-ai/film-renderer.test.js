@@ -36,6 +36,11 @@ test("original instrumental music uses layered chords, bass and melody only on e
  assert.match(source,/!\/\(sin música\|sin musica\|no music\)\/i\.test/);
 });
 
+test("real sound assets are validated before any missing Speechify speech is generated",()=>{
+ const source=read("public/film-renderer.js");
+ assert.ok(source.indexOf("await window.VSANaturalAudio.verifyAssets(naturalCues)")<source.indexOf("prepareApprovedDialogue(manifest,segments,audioCtx,status)"));
+});
+
 test("approved Speechify buffers are mixed into the audio track at their exact segment times",()=>{
  const source=read("public/film-renderer.js");
  assert.match(source,/const dialogueBus=audioCtx\.createGain\(\)/);
