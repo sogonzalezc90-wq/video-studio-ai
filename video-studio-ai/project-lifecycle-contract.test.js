@@ -27,6 +27,12 @@ test("project deletion protects active video jobs and removes all project media"
   assert.ok(app.includes('from("projects").delete()'));
 });
 
+test("remote CPU MP4 event refreshes the library without uploading a duplicate local copy",()=>{
+  assert.ok(app.includes("detail.remoteCpu&&detail.storagePath&&detail.assetId"));
+  assert.ok(app.includes("await loadAssets()"));
+  assert.ok(app.includes("String(asset.id)===String(detail.assetId)"));
+});
+
 test("project creation verifies the saved row before reporting success", () => {
   assert.ok(app.includes('.from("projects").insert(attempt.record)'));
   assert.ok(app.includes("refreshed.some(project=>project.id===savedProject.id)"));
