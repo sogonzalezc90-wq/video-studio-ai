@@ -41,13 +41,13 @@ jobs:
           maker=$(curl --fail --silent --show-error "$PRODUCTION_URL/video-maker.js?v=20261130-webcodecs1")
           cpu_client=$(curl --fail --silent --show-error "$PRODUCTION_URL/cpu-render-client.js?v=20261202-remote-cpu3")
           scene=$(curl --fail --silent --show-error "$PRODUCTION_URL/scene-engine.js?v=20261202-shot-scoped-audio2")
-          natural_audio=$(curl --fail --silent --show-error "$PRODUCTION_URL/natural-audio.js?v=20261202-natural-audio5")
+          natural_audio=$(curl --fail --silent --show-error "$PRODUCTION_URL/natural-audio.js?v=20261202-natural-audio6")
           app=$(curl --fail --silent --show-error "$PRODUCTION_URL/app.js?v=20261202-render-assets1")
           api=$(curl --fail --silent --show-error "$PRODUCTION_URL/api/jobs")
           for token in 'cues:audioCuesFor' 'audioVersion:"20261202-shot-scoped-audio2"'; do
             has "$token" "$scene" || { echo "Shot-scoped audio planner missing $token"; exit 1; }
           done
-          for token in 'verifyAssets' 'natural5'; do
+          for token in 'verifyAssets' 'natural6'; do
             has "$token" "$natural_audio" || { echo "Natural audio preflight missing $token"; exit 1; }
           done
           for token in 'storage_bucket' 'assetPathsByBucket'; do
