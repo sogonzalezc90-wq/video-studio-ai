@@ -23,7 +23,7 @@ Do not put a Supabase service-role key on this worker. The worker receives a use
 ## Install and run
 
 ```sh
-npm ci
+npm install --no-audit --no-fund
 npx playwright install --with-deps chromium
 npm start
 ```
