@@ -82,6 +82,7 @@ OpenToonz no se integra como motor de producción web: sus herramientas de riggi
 - Workers AI solo dentro de la asignación gratuita de la cuenta.
 - Speechify dentro del límite gratuito de la aplicación.
 - MediaPipe Tasks Vision y OpenCV.js se descargan como bibliotecas de ejecución; el análisis de imagen ocurre en CPU dentro del trabajador remoto.
+- El rig automático de esta versión detecta personas (hasta cuatro poses por imagen maestra). Animales, vehículos, frutas, plantas, robots y objetos usan rigs especializados con PNG transparente y `rigSpec`; no existe todavía un auto-rig universal para esas categorías.
 - No hay fallback de pago.
 
 ## 8. Validación y estado de entrega
