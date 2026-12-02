@@ -34,6 +34,7 @@ Estudio audiovisual privado en Cloudflare Pages y Supabase. Esta rama reconstruy
 - Antes de producir, la interfaz comprueba que el trabajador CPU remoto responda y anuncie compatibilidad de hasta 20 minutos y 80 segmentos.
 - Antes de generar imágenes, valida que los archivos de audio solicitados existan y puedan decodificarse.
 - Los efectos se programan dentro del intervalo exacto de la toma que los solicita, no durante todo el segmento.
+- Si un efecto solicitado no tiene una grabación real licenciada en la biblioteca, la producción se detiene antes de generar imágenes; no se sustituye por pitidos ni ruido sintético.
 - Los MP4 terminados se registran en `project_assets` con `storage_bucket='video-renders'` para que aparezcan en la biblioteca y se eliminen junto con el proyecto.
 - Para bases Supabase existentes, aplicar `supabase/migrations/202612020001_register_cpu_video_assets.sql` antes de habilitar la producción remota.
 - 9apes ofrece runners temporales para GitHub Actions; no es por sí mismo un servidor HTTP persistente para `cpu-render-worker`. La interfaz bloquea la producción si el trabajador permanente no está conectado.
