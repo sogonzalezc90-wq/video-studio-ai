@@ -112,8 +112,8 @@ try {
         characters: [], actions: [], dialogues: [],
         assets: { image: { id: "fixture-master-001", storagePath: "fixture/master.png", type: "image", url: imageUrl } },
         references: { characters: [], environment: null, props: [] },
-        audioSources: [{ offsetSeconds: 0, durationSeconds: 15, text: "Taller mecánico al atardecer (música de suspenso, ambiente de taller, motor de automóvil)." }],
-        audioCues: ["herramientas_taller", "motor_automovil"]
+        audioSources: [{ offsetSeconds: 0, durationSeconds: 15, text: "Taller mecánico al atardecer (música de suspenso, ambiente de taller, motor de automóvil).", cues: ["workshop", "engine"] }],
+        audioCues: ["workshop", "engine"]
       }]
     };
     const validation = window.VSAProductionEngine.validateManifest(manifest, { requireImage: true });
