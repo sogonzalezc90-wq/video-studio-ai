@@ -13,7 +13,7 @@
         throw new Error("La duración debe estar entre 15 segundos y 20 minutos.");
       if(typeof window.VSAProduce2DFilm!=="function")
         throw new Error("El motor central de producción 2D no terminó de cargar. Actualiza la página e inténtalo de nuevo.");
-      button.disabled=true;button.textContent="Produciendo película 2D…";
+      button.disabled=true;button.textContent="Preparando película 2D remota…";
       setMessage("Interpretando semánticamente el guion, verificando imágenes maestras y preparando el renderizador MP4 por software…");
       await window.VSAProduce2DFilm();
       setMessage("La producción 2D terminó. Reproduce y descarga el MP4.");
