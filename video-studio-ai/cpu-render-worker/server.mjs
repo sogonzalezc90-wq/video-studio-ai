@@ -219,10 +219,22 @@ async function renderOnCpu(job) {
       window.__vsaCpuRenderBlob = await response.blob();
     }, job.manifest);
 
-    const meta = await page.evaluate(() => ({
-      size: window.__vsaCpuRenderBlob?.size || 0,
-      type: window.__vsaCpuRenderBlob?.type || ""
-    }));
+    const meta = await page.evaluate(async () => {
+      const sessionResult=await window.VSASupabaseClient().auth.getSession();
+      if(sessionResult.error||!sessionResult.data?.session?.access_token)
+        throw new Error("La sesión de Supabase expiró antes de guardar el MP4.");
+      const userResult=await window.VSASupabaseClient().auth.getUser();
+      if(userResult.error||!userResult.data?.user)
+        throw new Error("No se pudo volver a verificar al propietario antes de guardar el MP4.");
+      return {
+        size:window.__vsaCpuRenderBlob?.size||0,
+        type:window.__vsaCpuRenderBlob?.type||"",
+        accessToken:sessionResult.data.session.access_token,
+        userId:userResult.data.user.id
+      };
+    });
+    if(meta.userId!==job.user.id)throw new Error("La sesión cambió de propietario antes de guardar el MP4.");
+    job.accessToken=meta.accessToken;
     if (!meta.size || meta.type !== "video/mp4") throw new Error("El motor no produjo un MP4 válido.");
     const chunks = [];
     const chunkSize = 4 * 1024 * 1024;
