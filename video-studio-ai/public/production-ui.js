@@ -313,7 +313,7 @@
       render(manifest);
     }catch(error){panel.textContent="No se pudo preparar el manifiesto: "+error.message;}
   }
-  // Single production entry point: every duration is rendered by the local 2D compositor.
+  // Single production entry point: every duration is rendered by the remote CPU 2D compositor.
   // It uses the exact master images saved in this project and never submits a neural/GPU job.
   window.VSAProduce2DFilm=async function(){
     if(typeof window.VSALoadSpeechifyVoices==="function")await window.VSALoadSpeechifyVoices();
@@ -414,7 +414,7 @@
     const stillMissing=manifest.segments.filter(segment=>!segment.assets?.image?.storagePath);
     if(stillMissing.length)throw new Error("Todavía faltan "+stillMissing.length+" imágenes maestras. La producción se detuvo sin sustituirlas ni enviar trabajos externos.");
     const outputStatus=$("video-message")||status;
-    outputStatus.textContent="Todas las imágenes maestras originales están listas. Enviando la producción 2D al CPU virtual…";
+    outputStatus.textContent="Todas las imágenes maestras originales están listas. Enviando la producción 2D al trabajador CPU remoto…";
     await window.VSACpuRenderer.renderFilm(manifest,outputStatus);
   };
 
