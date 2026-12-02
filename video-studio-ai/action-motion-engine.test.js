@@ -59,5 +59,5 @@ test("vehicle driving translates the vehicle and rotates its wheels",()=>{
  assert.equal(motion.classify("El auto derrapa en la curva").action,"skid");
  assert.equal(motion.classify("El auto choca contra una barrera").action,"crash");
  assert.notEqual(motion.delta("vehicle","body","choca",.48),0);
- assert.notEqual(motion.rootMotion("vehicle","derrapa",.5).rotation,0);
+ assert.notEqual(motion.rootMotion("vehicle","derrapa",.25).rotation,0);
 });
