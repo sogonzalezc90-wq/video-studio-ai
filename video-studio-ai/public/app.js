@@ -156,7 +156,7 @@
     if(!root) return;
     root.replaceChildren();
     const {data,error}=await client().from("project_assets")
-      .select("id,project_id,storage_path,file_name,mime_type,asset_type,created_at")
+      .select("id,project_id,storage_path,file_name,mime_type,asset_type,storage_bucket,created_at")
       .order("created_at",{ascending:false});
     if(error) throw error;
     window.VSAAvailableAssets=[];
@@ -174,8 +174,9 @@
       const meta=document.createElement("small");
       meta.textContent=(asset.asset_type||"image").toUpperCase()+" · "+new Date(asset.created_at).toLocaleString("es-MX");
       card.append(heading,meta);
-      const {data:signed,error:signedError}=await client().storage.from("video-assets").createSignedUrl(asset.storage_path,3600);
-      if(!signedError)window.VSAAvailableAssets.push({id:asset.id,projectId:asset.project_id,url:signed.signedUrl,storagePath:asset.storage_path,name:asset.file_name,type:asset.asset_type||"image",mime:asset.mime_type||""});
+      const bucket=asset.storage_bucket||"video-assets";
+      const {data:signed,error:signedError}=await client().storage.from(bucket).createSignedUrl(asset.storage_path,3600);
+      if(!signedError)window.VSAAvailableAssets.push({id:asset.id,projectId:asset.project_id,url:signed.signedUrl,storagePath:asset.storage_path,storageBucket:bucket,name:asset.file_name,type:asset.asset_type||"image",mime:asset.mime_type||""});
       if(signedError){
         const note=document.createElement("p"); note.className="muted"; note.textContent="No se pudo generar el enlace privado de este archivo."; card.append(note);
       } else if((asset.asset_type||"image")==="video" || (asset.mime_type||"").startsWith("video/")){
@@ -202,7 +203,8 @@
     if(!window.confirm("¿Eliminar definitivamente este "+kind+"? Esta acción no se puede deshacer.")) return;
     button.disabled=true;
     try {
-      const {error:storageError}=await client().storage.from("video-assets").remove([asset.storage_path]);
+      const bucket=asset.storage_bucket||"video-assets";
+      const {error:storageError}=await client().storage.from(bucket).remove([asset.storage_path]);
       if(storageError) throw new Error("No se pudo eliminar el archivo del almacenamiento: "+storageError.message);
       const {error:rowError}=await client().from("project_assets").delete().eq("id",asset.id);
       if(rowError) throw new Error("El archivo se eliminó del almacenamiento, pero no se pudo borrar su registro: "+rowError.message);
@@ -277,7 +279,7 @@
       if(!user?.id) throw new Error("La sesión expiró. Vuelve a iniciar sesión.");
 
       const [assetsResult,jobsResult]=await Promise.all([
-        sb.from("project_assets").select("id,storage_path").eq("project_id",project.id).eq("user_id",user.id),
+        sb.from("project_assets").select("id,storage_path,storage_bucket").eq("project_id",project.id).eq("user_id",user.id),
         sb.from("video_jobs").select("id,status,output_path").eq("project_id",project.id).eq("user_id",user.id)
       ]);
       if(assetsResult.error) throw new Error("No se pudieron consultar los archivos del proyecto: "+formatSupabaseError(assetsResult.error));
@@ -288,8 +290,16 @@
       if(activeJobs.length)
         throw new Error("Este proyecto tiene "+activeJobs.length+" trabajo(s) de video en espera o en proceso. Cancélalos y espera a que terminen antes de eliminar el proyecto.");
 
-      const assetPaths=[...new Set((assetsResult.data||[]).map(asset=>asset.storage_path).filter(Boolean))];
-      const renderPaths=new Set((jobsResult.data||[]).map(job=>job.output_path).filter(Boolean));
+      const assetPathsByBucket=new Map();
+      const indexedRenderPaths=new Set();
+      for(const asset of assetsResult.data||[]){
+        const bucket=asset.storage_bucket||"video-assets";
+        if(!asset.storage_path)continue;
+        if(!assetPathsByBucket.has(bucket))assetPathsByBucket.set(bucket,[]);
+        assetPathsByBucket.get(bucket).push(asset.storage_path);
+        if(bucket==="video-renders")indexedRenderPaths.add(asset.storage_path);
+      }
+      const renderPaths=new Set((jobsResult.data||[]).map(job=>job.output_path).filter(path=>path&&!indexedRenderPaths.has(path)));
       const renderBucket=sb.storage.from("video-renders");
       // Remove nested files left by previously created legacy jobs.
       // Collect every nested object for each job, not only the final MP4.
@@ -314,7 +324,7 @@
           if(error) throw new Error("No se pudieron eliminar todos los archivos de "+bucket+": "+formatSupabaseError(error));
         }
       };
-      await removeInBatches("video-assets",assetPaths);
+      for(const [bucket,paths] of assetPathsByBucket)await removeInBatches(bucket,paths);
       await removeInBatches("video-renders",[...renderPaths]);
 
       const jobsDelete=await sb.from("video_jobs").delete()
