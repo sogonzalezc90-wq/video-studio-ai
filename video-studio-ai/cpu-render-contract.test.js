@@ -30,6 +30,7 @@ test("remote CPU availability and project asset migration are checked before ima
   const ui=read("public/production-ui.js");
   assert.match(client,/select\("storage_bucket"\)/);
   assert.match(client,/202612020001_register_cpu_video_assets\.sql/);
+  assert.match(client,/const workerReady=await checkAvailability\(status\)/);
   assert.ok(ui.indexOf("checkAvailability(outputStatus)")<ui.indexOf("VSASemanticInterpreter.analyze(story)"));
   assert.match(ui,/VSANaturalAudio\.verifyAssets\(requestedCues\)/);
 });
