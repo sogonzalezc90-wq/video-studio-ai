@@ -30,6 +30,23 @@ export async function onRequestGet({request,env}){
   const config=workerConfig(env);
   if(!config)return json({ok:true,available:false,mode:"cpu-remote-not-configured"});
   const id=new URL(request.url).searchParams.get("id");
+  if(!id){
+    try{
+      const healthResponse=await fetch(config.base+"/health",{
+        headers:{accept:"application/json"},
+        signal:AbortSignal.timeout(5000)
+      });
+      const health=await healthResponse.json().catch(()=>({}));
+      if(!healthResponse.ok||!health.ok||health.mode!=="cpu-only"||health.gpu!==false)
+        return json({ok:true,available:false,mode:"cpu-remote-unhealthy",message:"El trabajador CPU remoto no superó la comprobación de salud."},503);
+      return json({ok:true,available:true,mode:"cpu-only",health:{
+        architecture:health.architecture,cpuThreads:health.cpuThreads,
+        totalMemoryBytes:health.totalMemoryBytes,active:health.active,queued:health.queued
+      }});
+    }catch{
+      return json({ok:true,available:false,mode:"cpu-remote-unreachable",message:"No se pudo contactar el trabajador CPU remoto."},503);
+    }
+  }
   if(!id)return json({ok:true,available:true,mode:"cpu-only"});
   if(!/^[0-9a-f-]{36}$/i.test(id))return json({ok:false,error:"invalid_job_id"},400);
   return forward(config.base+"/v1/jobs/"+id,config.token,{
