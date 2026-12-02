@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   cpu-render-smoke:
-    name: 15-second 2D MP4 + audio smoke test
+    name: 15-second MP4 codec + real-audio fixture test
     runs-on: [self-hosted, 9apes-2vcpu-ubuntu-2404]
     timeout-minutes: 20
     steps:
