@@ -17,6 +17,12 @@ jobs:
           set -euo pipefail
           html=$(curl --fail --silent --show-error --location --connect-timeout 5 --max-time 20 "$PRODUCTION_URL/")
           has() { grep -Fq -- "$1" <<< "$2"; }
+          for audio in rain.ogg forest.ogg birds.ogg footsteps.ogg cafe.ogg city.ogg engine.ogg engine_start.ogg workshop.ogg door.ogg water.ogg factory.ogg plant_engine.ogg pots.ogg cutlery.ogg car_horn.wav coffee.ogg boiling.ogg frying.ogg chopping.ogg siren.ogg alarm.ogg medical.ogg; do
+            curl --fail --silent --show-error --range 0-0 -o /dev/null "$PRODUCTION_URL/audio/$audio?v=20261202-natural7" || {
+              echo "Missing deployed licensed audio asset: $audio"
+              exit 1
+            }
+          done
           for asset in \
             "/semantic-interpreter.js?v=20261130-semantic2" \
             "/action-motion-engine.js?v=20261130-action-map1" \
