@@ -115,5 +115,21 @@
       }
     };
   }
-  window.VSANaturalAudio = { load, assetKeys, sources: ASSETS, version: "natural4" };
+  async function verifyAssets(cues) {
+    const keys=assetKeys(cues);
+    const context=typeof OfflineAudioContext==="function"?new OfflineAudioContext(1,1,24000):null;
+    if(keys.length&&!context)throw new Error("El navegador no puede validar los archivos de audio antes de producir.");
+    const verified=[];
+    for(const key of keys){
+      const response=await fetch(ASSETS[key],{mode:"same-origin",cache:"force-cache"});
+      if(!response.ok)throw new Error("Falta el archivo de audio '"+key+"' ("+response.status+"). No se generarán imágenes ni se iniciará un video sin los sonidos solicitados.");
+      const bytes=await response.arrayBuffer();
+      if(bytes.byteLength<2048)throw new Error("El archivo de audio '"+key+"' está vacío o incompleto.");
+      try{await context.decodeAudioData(bytes.slice(0));}
+      catch(error){throw new Error("El archivo de audio '"+key+"' no se puede decodificar: "+String(error?.message||error));}
+      verified.push(key);
+    }
+    return {ok:true,keys:verified};
+  }
+  window.VSANaturalAudio = { load, verifyAssets, assetKeys, sources: ASSETS, version: "natural5" };
 })();
