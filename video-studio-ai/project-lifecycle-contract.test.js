@@ -19,6 +19,11 @@ test("project deletion protects active video jobs and removes all project media"
   assert.ok(app.includes("assetPathsByBucket"));
   assert.ok(app.includes('asset.storage_bucket||"video-assets"'));
   assert.ok(app.includes("for(const [bucket,paths] of assetPathsByBucket)await removeInBatches(bucket,paths);"));
+  assert.ok(app.includes("collectNestedObjects"));
+  assert.ok(app.includes('collectNestedObjects("video-assets",user.id+"/"+project.id'));
+  assert.ok(app.includes('collectNestedObjects("video-renders",user.id+"/"+project.id'));
+  assert.ok(app.includes("for(let offset=0;;offset+=1000)"));
+  assert.ok(app.includes("Include unindexed Speechify voice files"));
   assert.ok(app.includes('removeInBatches("video-renders",[...renderPaths])'));
   assert.ok(app.includes("renderBucket.list(folder,{limit:1000})"));
   assert.ok(app.includes('from("video_jobs").delete()'));
