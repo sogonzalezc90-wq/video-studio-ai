@@ -80,6 +80,11 @@
       if(!supabase){set("Supabase todavía no está inicializado.");return false;}
       const {data,error}=await supabase.auth.getSession();
       if(error||!data?.session?.access_token){set("Inicia sesión para comprobar el trabajador CPU remoto.");return false;}
+      const schemaProbe=await supabase.from("project_assets").select("storage_bucket").limit(1);
+      if(schemaProbe.error){
+        set("Falta preparar la biblioteca de videos en Supabase. Aplica la migración 202612020001_register_cpu_video_assets.sql antes de producir. No se consumirán cuotas de imágenes ni minutos CPU.");
+        return false;
+      }
       set("Comprobando conexión segura con el trabajador CPU remoto…");
       const response=await fetch("/api/cpu-render",{method:"GET",cache:"no-store",headers:{authorization:"Bearer "+data.session.access_token}});
       const result=await response.json().catch(()=>({}));
