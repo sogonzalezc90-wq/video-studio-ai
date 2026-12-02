@@ -112,8 +112,8 @@ try {
         characters: [], actions: [], dialogues: [],
         assets: { image: { id: "fixture-master-001", storagePath: "fixture/master.png", type: "image", url: imageUrl } },
         references: { characters: [], environment: null, props: [] },
-        audioSources: [{ offsetSeconds: 0, durationSeconds: 15, text: "Taller mecánico al atardecer (música de suspenso)." }],
-        audioCues: ["herramientas_taller"]
+        audioSources: [{ offsetSeconds: 0, durationSeconds: 15, text: "Taller mecánico al atardecer (música de suspenso, ambiente de taller, motor de automóvil)." }],
+        audioCues: ["herramientas_taller", "motor_automovil"]
       }]
     };
     const validation = window.VSAProductionEngine.validateManifest(manifest, { requireImage: true });
@@ -156,6 +156,15 @@ try {
   if (audio.codec_name !== "aac") throw new Error("Códec de audio inesperado: " + audio.codec_name);
   if (!Number.isFinite(duration) || Math.abs(duration - 15) > 0.5) throw new Error("Duración MP4 inesperada: " + duration);
 
+  const audioProbe = spawnSync("ffmpeg", [
+    "-hide_banner", "-i", outputFile, "-map", "0:a:0", "-af", "volumedetect", "-f", "null", "-"
+  ], { encoding: "utf8" });
+  if (audioProbe.status !== 0) throw new Error("No se pudo medir el nivel de audio del MP4: " + (audioProbe.stderr || audioProbe.error || "error desconocido"));
+  const meanVolumeMatch = (audioProbe.stderr || "").match(/mean_volume:\s*(-?Infinity|-?[0-9.]+)\s*dB/i);
+  const meanVolume = meanVolumeMatch ? Number(meanVolumeMatch[1]) : Number.NEGATIVE_INFINITY;
+  if (!Number.isFinite(meanVolume) || meanVolume < -55)
+    throw new Error("La pista AAC está ausente o prácticamente en silencio. Nivel medio: " + meanVolume + " dB");
+
   const elapsedMinutes = result.elapsedMs / 60000;
   process.stdout.write(JSON.stringify({
     result: "PASS",
@@ -167,6 +176,7 @@ try {
     mp4Bytes: mp4.length,
     videoCodec: video.codec_name,
     audioCodec: audio.codec_name,
+    audioMeanVolumeDb: Number(meanVolume.toFixed(1)),
     durationSeconds: duration,
     artifact: outputFile,
     rendererStatus: result.status
