@@ -46,7 +46,7 @@ const server = createServer((req, res) => {
 
 const requiredAudioFiles = [
   "rain.ogg", "forest.ogg", "birds.ogg", "footsteps.ogg", "cafe.ogg", "city.ogg",
-  "engine.ogg", "workshop.ogg", "door.ogg", "water.ogg", "factory.ogg", "plant_engine.ogg",
+  "engine.ogg", "engine_start.ogg", "workshop.ogg", "door.ogg", "water.ogg", "factory.ogg", "plant_engine.ogg",
   "pots.ogg", "cutlery.ogg", "car_horn.wav", "coffee.ogg", "boiling.ogg", "frying.ogg",
   "chopping.ogg", "siren.ogg", "alarm.ogg", "medical.ogg"
 ];
