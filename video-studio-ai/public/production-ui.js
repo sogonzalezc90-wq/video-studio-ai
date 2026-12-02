@@ -188,7 +188,8 @@
       exportButton.disabled=true;
       try{
         if(manifest.audioVersion!==window.VSASceneEngine.audioVersion
-            ||!manifest.segments.every(segment=>Array.isArray(segment.audioSources)&&segment.audioSources.length)){
+            ||!manifest.segments.every(segment=>Array.isArray(segment.audioSources)&&segment.audioSources.length
+              &&segment.audioSources.every(source=>Array.isArray(source.cues)))){
           const story=manifest.storyText||$("video-story")?.value.trim()||"";
           if(!story)throw new Error("No se encontró el guion original para actualizar el diseño sonoro. Vuelve a abrir o preparar la producción desde su historia.");
           const semanticPlan=manifest.semanticPlan||await window.VSASemanticInterpreter.analyze(story);
@@ -364,7 +365,8 @@
       }
       return Math.abs(cursor-Number(segment.durationSeconds))<=0.02;
     };
-    if(manifest.audioVersion!==window.VSASceneEngine.audioVersion||!manifest.segments.every(audioPlanValid)){
+    if(manifest.audioVersion!==window.VSASceneEngine.audioVersion||!manifest.segments.every(segment=>
+      audioPlanValid(segment)&&segment.audioSources.every(source=>Array.isArray(source.cues)))){
       const refreshedPlan=window.VSASceneEngine.buildProductionPlan(
         (manifest.semanticPlan||await window.VSASemanticInterpreter.analyze(story)),duration,segmentSeconds
       );
