@@ -1,11 +1,5 @@
 name: Verify VIDEO STUDIO AI 2D production engine in production
 on:
-  push:
-    branches: ["main"]
-    paths:
-      - "video-studio-ai/public/**"
-      - "video-studio-ai/functions/**"
-      - ".github/workflows/production-smoke.yml"
   workflow_dispatch:
   workflow_run:
     workflows: ["Manual deploy to Cloudflare Pages"]
@@ -29,8 +23,12 @@ jobs:
             "/pose-rig-engine.js?v=20261130-cpu-rig6" \
             "/motion-engine.js?v=20261130-master-frame-cpu4" \
             "/film-renderer.js?v=20261202-shot-audio2" \
+            "/natural-audio.js?v=20261202-natural-audio6" \
+            "/scene-engine.js?v=20261202-shot-scoped-audio2" \
+            "/app.js?v=20261202-render-assets1" \
             "/cpu-render-client.js?v=20261202-remote-cpu3" \
-            "/video-maker.js?v=20261130-webcodecs1"; do
+            "/production-ui.js?v=20261202-preflight2" \
+            "/video-maker.js?v=20261202-remote-progress1"; do
             has "$asset" "$html" || { echo "Missing deployed asset: $asset"; exit 1; }
           done
           semantic=$(curl --fail --silent --show-error "$PRODUCTION_URL/semantic-interpreter.js?v=20261130-semantic2")
@@ -38,7 +36,7 @@ jobs:
           rig=$(curl --fail --silent --show-error "$PRODUCTION_URL/pose-rig-engine.js?v=20261130-cpu-rig6")
           motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/motion-engine.js?v=20261130-master-frame-cpu4")
           renderer=$(curl --fail --silent --show-error "$PRODUCTION_URL/film-renderer.js?v=20261202-shot-audio2")
-          maker=$(curl --fail --silent --show-error "$PRODUCTION_URL/video-maker.js?v=20261130-webcodecs1")
+          maker=$(curl --fail --silent --show-error "$PRODUCTION_URL/video-maker.js?v=20261202-remote-progress1")
           cpu_client=$(curl --fail --silent --show-error "$PRODUCTION_URL/cpu-render-client.js?v=20261202-remote-cpu3")
           scene=$(curl --fail --silent --show-error "$PRODUCTION_URL/scene-engine.js?v=20261202-shot-scoped-audio2")
           natural_audio=$(curl --fail --silent --show-error "$PRODUCTION_URL/natural-audio.js?v=20261202-natural-audio6")
