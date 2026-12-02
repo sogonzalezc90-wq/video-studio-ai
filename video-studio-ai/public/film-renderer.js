@@ -1,14 +1,6 @@
 (() => {
   "use strict";
   const $=id=>document.getElementById(id);
-  function cueTone(ctx,dest,when,freq,duration,volume=.035,wave="sine"){
-    if(duration<=0)return;
-    const osc=ctx.createOscillator(),gain=ctx.createGain();
-    osc.type=wave;osc.frequency.setValueAtTime(freq,when);
-    gain.gain.setValueAtTime(.0001,when);gain.gain.linearRampToValueAtTime(volume,when+.04);
-    gain.gain.setValueAtTime(volume,when+duration*.7);gain.gain.linearRampToValueAtTime(.0001,when+duration);
-    osc.connect(gain);gain.connect(dest);osc.start(when);osc.stop(when+duration+.02);
-  }
   function cueMusicPluck(ctx,dest,when,frequency,duration,volume=.025){
     const osc=ctx.createOscillator(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
     osc.type="triangle";osc.frequency.setValueAtTime(frequency,when);
@@ -116,6 +108,8 @@
     if(!window.VSANaturalAudio)throw new Error("La biblioteca de ambientes naturales no está disponible. Actualiza la aplicación.");
     const naturalCues=segments.flatMap(segment=>(Array.isArray(segment.audioSources)?segment.audioSources:[])
       .flatMap(source=>Array.isArray(source.cues)?source.cues:[]));
+    const unsupported=window.VSANaturalAudio.unsupportedCues?.(naturalCues)||[];
+    if(unsupported.length)throw new Error("Faltan grabaciones reales para los efectos: "+unsupported.join(", ")+". No se añadieron pitidos ni ruido sintético.");
     const natural=await window.VSANaturalAudio.load(audioCtx,naturalCues,message=>{status.textContent=message;});
     const master=audioCtx.createGain(),limiter=audioCtx.createDynamicsCompressor();
     limiter.threshold.value=-10;limiter.knee.value=3;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.18;
@@ -156,63 +150,11 @@
       (Array.isArray(segment.audioSources)?segment.audioSources:[]).forEach(source=>{
         const offset=Math.max(0,Math.min(duration,Number(source.offsetSeconds)||0));
         const span=Math.max(0,Math.min(duration-offset,Number(source.durationSeconds)||0));
-        const directives=[...String(source.text||"").matchAll(/\(([^()]{2,500})\)/g)].map(match=>match[1].toLowerCase());
-        const musicDirective=directives.find(value=>/(música|musica|banda sonora|score)/i.test(value)&&!/(sin música|sin musica|no music)/i.test(value));
-        if(!musicDirective||span<=0)return;
-        const score=scoreForDirective(musicDirective),beat=/acción|accion|persecución|persecucion/i.test(musicDirective)?.34:.48;
-        for(let t=0,n=0;t<span;t+=beat,n++){
-          const root=score[n%score.length],at=segmentStart+offset+t;
-          cueMusicPluck(audioCtx,music,at,root,.34,.035);
-          if(n%3===1)cueMusicPluck(audioCtx,music,at+.12,root*2,.22,.009);
-        }
-      });
-      (segment.dialogues||[]).forEach((line,index)=>{
-        const buffer=dialogueBuffers.get(segment.id+":"+index);
-        if(!buffer)throw new Error("Falta el audio Speechify aprobado de "+line.character+" en "+segment.id+".");
-        const voice=audioCtx.createBufferSource(),gain=audioCtx.createGain(),voiceFilter=audioCtx.createBiquadFilter(),voiceCompressor=audioCtx.createDynamicsCompressor();
-        voice.buffer=buffer;
-        let energy=0,count=0,peak=0;
-        for(let channel=0;channel<buffer.numberOfChannels;channel++){
-          const samples=buffer.getChannelData(channel),stride=Math.max(1,Math.floor(samples.length/16000));
-          for(let n=0;n<samples.length;n+=stride){const sample=Math.abs(samples[n]);energy+=sample*sample;count++;peak=Math.max(peak,sample);}
-        }
-        const rms=Math.sqrt(energy/Math.max(1,count));
-        if(buffer.duration<.15||rms<.0005||peak<.002)throw new Error("Una voz quedó vacía o casi inaudible; se canceló la exportación para no entregar una película sin diálogo.");
-        gain.gain.value=Math.min(8,.24/Math.max(.0001,rms),.90/Math.max(.0001,peak));
-        voiceFilter.type="highpass";voiceFilter.frequency.value=85;
-        voiceCompressor.threshold.value=-18;voiceCompressor.knee.value=8;voiceCompressor.ratio.value=4;
-        voiceCompressor.attack.value=.003;voiceCompressor.release.value=.16;
-        voice.connect(gain);gain.connect(voiceFilter);voiceFilter.connect(voiceCompressor);voiceCompressor.connect(master);
-        const at=Number.isFinite(line.atSeconds)?line.atSeconds:Math.min(duration-.5,.6+(index*duration/Math.max(1,segment.dialogues.length)));
-        voice.start(segmentStart+Math.max(0,Math.min(duration-.1,at)));
-      });
-      (Array.isArray(segment.audioSources)?segment.audioSources:[]).forEach(source=>{
-        const offset=Math.max(0,Math.min(duration,Number(source.offsetSeconds)||0));
-        const span=Math.max(0,Math.min(duration-offset,Number(source.durationSeconds)||0));
         if(span<=0)return;
         const cueStart=segmentStart+offset;
-        const cues=Array.isArray(source.cues)?source.cues:[];
-        cues.forEach(cue=>{
-          if(window.VSANaturalAudio.assetKeys([cue]).length){
-            const level=(segment.dialogues||[]).length?.66:.88;
-            natural.play(master,cue,cueStart,span,level);
-          }else if(cue==="impact"||cue==="impacto"){
-            cueTone(audioCtx,master,cueStart,105,.22,.035,"triangle");
-          }else if(cue==="cups"||cue==="tazas_vasos"){
-            for(let k=0;k<3;k++){
-              const at=cueStart+Math.min(Math.max(0,span-.2),.35+k*Math.min(1.2,span/4));
-              cueTone(audioCtx,master,at,1450+k*170,.12,.012,"sine");
-              cueTone(audioCtx,master,at+.04,2100+k*90,.08,.007,"sine");
-            }
-          }else if(cue==="laughter"||cue==="risas"){
-            cueTone(audioCtx,master,cueStart+Math.min(.25,span*.15),520,.18,.006,"triangle");
-            cueTone(audioCtx,master,cueStart+Math.min(.48,span*.3),650,.18,.005,"triangle");
-          }else if(cue==="cash"||cue==="caja_registradora"){
-            cueTone(audioCtx,master,cueStart+.12,1450,.08,.012,"sine");
-            cueTone(audioCtx,master,cueStart+.28,1750,.08,.010,"sine");
-          }else if(cue==="medical"||cue==="alarm"||cue==="school_bell"||cue==="church_bell"){
-            cueTone(audioCtx,master,cueStart+Math.min(.12,span*.1),880,.45,.012,"sine");
-          }
+        (Array.isArray(source.cues)?source.cues:[]).forEach(cue=>{
+          const level=(segment.dialogues||[]).length?.66:.88;
+          natural.play(master,cue,cueStart,span,level);
         });
       });
       elapsed+=duration;
