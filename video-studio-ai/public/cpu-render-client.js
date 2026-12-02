@@ -91,7 +91,14 @@
         set("No conectado: el trabajador CPU remoto no está configurado o no responde. No se iniciará producción local ni se utilizará un servicio de pago.");
         return false;
       }
-      set("Trabajador CPU conectado · "+(result.capabilities?.renderer||"motor declarado")+" · hasta "+(Number(result.capabilities?.maxDurationSeconds||0)/60||"?")+" min y "+(result.capabilities?.maxSegments||"?")+" segmentos. Los códecs se validan al iniciar el render.");
+      const testedSeconds=Number(result.capabilities?.testedDurationSeconds||0);
+      const testedFeatures=[
+        result.capabilities?.testedRealAudio?"audio real":"sin audio real validado",
+        result.capabilities?.testedSpeechifyDialogue?"voces Speechify":"voces Speechify no validadas",
+        result.capabilities?.testedRigMotion?"movimiento de rigs":"movimiento de rigs no validado"
+      ];
+      set("Trabajador CPU conectado · límite configurado "+(Number(result.capabilities?.maxDurationSeconds||0)/60||"?")+" min / "+(result.capabilities?.maxSegments||"?")+" segmentos. Prueba comprobada: "+testedSeconds+" s · "+testedFeatures.join(" · ")+".");
+
       return true;
     }catch(error){
       set("No se pudo comprobar el trabajador CPU remoto: "+String(error?.message||error));
