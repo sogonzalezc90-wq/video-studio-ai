@@ -328,6 +328,7 @@
       ambiente_autobus:["ambiente de autobús","ambiente de autobus"],construction:["ambiente de obra","ambiente de construcción"],
       workshop:["herramientas de taller","compresor","taladro","llave inglesa","soldadura"],
       door:["puerta abriéndose","puerta cerrándose","portazo"],impact:["impacto","choque","golpe"],
+      engine_start:["arranque de motor","motor arrancando","motor de coche arrancando","motor de automóvil arrancando","motor de automovil arrancando","encender el motor","encendido del motor","giro de llave","llave de encendido","ignición","ignicion"],
       engine:["motor de coche","motor de automóvil","motor de automovil","motor","motores","acelerando","revoluciones","cambios de velocidad"],
       factory:["ambiente de fábrica","ambiente de fabrica","ambiente de planta industrial","ambiente de planta de producción","ambiente de planta de produccion","ambiente de línea de producción","ambiente de linea de produccion"],
       plant_motor:["motor industrial","motores industriales","motor de planta","motores de planta","motores de plantas","motores de plantas de producción","motores de plantas de produccion","banda transportadora","maquinaria industrial"],
@@ -356,6 +357,10 @@
     directives.forEach(directive=>Object.entries(rules).forEach(([name,phrases])=>{
       if(phrases.some(phrase=>directive.includes(phrase))&&!cues.includes(name))cues.push(name);
     }));
+    if(cues.includes("engine_start")) {
+      const genericEngine=cues.indexOf("engine");
+      if(genericEngine>=0)cues.splice(genericEngine,1);
+    }
     if(cues.includes("plant_motor")) {
       const genericEngine=cues.indexOf("engine");
       if(genericEngine>=0)cues.splice(genericEngine,1);
@@ -476,5 +481,5 @@
     return {targetSeconds,maxSegmentSeconds:segmentDuration,totalSegments:segments.length,scenes:sourceScenes.length,segments};
   }
 
-  window.VSASceneEngine={analyze,buildImagePrompt,buildAudio,buildProductionPlan,audioVersion:"20261202-shot-scoped-audio2"};
+  window.VSASceneEngine={analyze,buildImagePrompt,buildAudio,buildProductionPlan,audioVersion:"20261202-shot-scoped-audio3"};
 })();
