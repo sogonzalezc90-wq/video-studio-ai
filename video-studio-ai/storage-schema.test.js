@@ -15,6 +15,12 @@ test("upgrades existing project tables used by the current application", () => {
   assert.match(schema, /alter column prompt drop not null/i);
 });
 
+test("project assets can identify the private bucket that stores each MP4 or image", () => {
+  assert.match(schema, /storage_bucket text not null default 'video-assets'/i);
+  assert.match(schema, /bucket_id = 'video-renders'/i);
+  assert.match(schema, /owner uploads own rendered videos/i);
+});
+
 test("asset library has an index for project chronology", () => {
   assert.match(schema, /project_assets_project_created_idx/i);
 });
