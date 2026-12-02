@@ -33,7 +33,7 @@ jobs:
             "/scene-engine.js?v=20261202-shot-scoped-audio3" \
             "/app.js?v=20261202-render-assets3" \
             "/cpu-render-client.js?v=20261202-remote-cpu5" \
-            "/production-ui.js?v=20261202-preflight3" \
+            "/production-ui.js?v=20261202-preflight4" \
             "/video-maker.js?v=20261202-remote-progress1"; do
             has "$asset" "$html" || { echo "Missing deployed asset: $asset"; exit 1; }
           done
@@ -47,7 +47,7 @@ jobs:
           scene=$(curl --fail --silent --show-error "$PRODUCTION_URL/scene-engine.js?v=20261202-shot-scoped-audio3")
           natural_audio=$(curl --fail --silent --show-error "$PRODUCTION_URL/natural-audio.js?v=20261202-natural-audio7")
           app=$(curl --fail --silent --show-error "$PRODUCTION_URL/app.js?v=20261202-render-assets3")
-          production_ui=$(curl --fail --silent --show-error "$PRODUCTION_URL/production-ui.js?v=20261202-preflight3")
+          production_ui=$(curl --fail --silent --show-error "$PRODUCTION_URL/production-ui.js?v=20261202-preflight4")
           api=$(curl --fail --silent --show-error "$PRODUCTION_URL/api/jobs")
           for token in 'cues:audioCuesFor' 'audioVersion:"20261202-shot-scoped-audio3"'; do
             has "$token" "$scene" || { echo "Shot-scoped audio planner missing $token"; exit 1; }
