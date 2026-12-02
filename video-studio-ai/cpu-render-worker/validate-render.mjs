@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import { createServer } from "node:http";
-import { createReadStream, mkdirSync, writeFileSync } from "node:fs";
+import { createReadStream, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -43,6 +43,21 @@ const server = createServer((req, res) => {
     .on("error", () => { res.writeHead(404); res.end("Not found"); })
     .pipe(res.writeHead(200, { "content-type": mime[extname(file)] || "application/octet-stream" }));
 });
+
+const requiredAudioFiles = [
+  "rain.ogg", "forest.ogg", "birds.ogg", "footsteps.ogg", "cafe.ogg", "city.ogg",
+  "engine.ogg", "workshop.ogg", "door.ogg", "water.ogg", "factory.ogg", "plant_engine.ogg",
+  "pots.ogg", "cutlery.ogg", "car_horn.wav", "coffee.ogg", "boiling.ogg", "frying.ogg",
+  "chopping.ogg", "siren.ogg", "alarm.ogg", "medical.ogg"
+];
+for (const filename of requiredAudioFiles) {
+  const audioPath = resolve(publicDir, "audio", filename);
+  const size = statSync(audioPath, { throwIfNoEntry: false })?.size || 0;
+  if (size < 2048) throw new Error("Falta o está incompleto el recurso de audio " + filename + " (" + size + " bytes).");
+  const audioProbe = spawnSync("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type", "-of", "csv=p=0", audioPath], { encoding: "utf8" });
+  if (audioProbe.status !== 0 || !audioProbe.stdout.trim().includes("audio"))
+    throw new Error("El recurso de audio " + filename + " no contiene una pista decodificable.");
+}
 
 let browser;
 try {
