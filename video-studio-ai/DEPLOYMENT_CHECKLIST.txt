@@ -1,23 +1,24 @@
-VIDEO STUDIO AI 0.2 — LISTA DE PUBLICACIÓN
+VIDEO STUDIO AI — LISTA DE PREPARACIÓN DE PRODUCCIÓN 2D
 
-ANTES DE EMPEZAR
-[ ] Descargar y conservar una copia del repositorio actual.
-[ ] Abrir el repositorio privado de GitHub conectado a Cloudflare Pages.
+ESTADO
+Esta rama contiene el cliente de render remoto CPU, el compositor 2D, el diseño sonoro por toma y la persistencia de MP4 en la biblioteca. No se ha aprobado ni desplegado a main.
 
-ACTUALIZAR ARCHIVOS
-[ ] Sustituir el contenido del proyecto por el contenido de esta carpeta.
-[ ] Verificar que public/ y functions/ estén en la raíz del repositorio.
-[ ] No modificar Supabase ni ejecutar SQL: esta versión no requiere cambios de tablas.
-[ ] No pegar claves secretas ni service_role en archivos.
-[ ] Confirmar los cambios en GitHub (commit/push).
+REQUISITOS ANTES DE PRODUCIR
+[ ] Ejecutar y aprobar las pruebas automatizadas de la rama.
+[ ] Confirmar que el runner 9apes toma el trabajo de prueba y entrega el artefacto MP4.
+[ ] Desplegar el servicio HTTP persistente cpu-render-worker en un host Linux con CPU y RAM suficientes. Un runner efímero de GitHub Actions/9apes no sustituye a este servicio.
+[ ] Configurar CPU_RENDER_URL y CPU_RENDER_TOKEN como secretos de Cloudflare Pages Functions.
+[ ] Configurar APP_ORIGIN, SUPABASE_URL, SUPABASE_ANON_KEY y CPU_WORKER_TOKEN en el trabajador remoto.
+[ ] Aplicar en Supabase la migración supabase/migrations/202612020001_register_cpu_video_assets.sql.
+[ ] Confirmar que el bucket privado video-renders permite leer, subir y borrar solo archivos del usuario propietario.
+[ ] Confirmar en la interfaz que el botón «Comprobar trabajador CPU remoto» muestra conectado y que la biblioteca de audio puede decodificar los efectos requeridos.
+[ ] Probar una producción real con imágenes maestras existentes, sin regenerarlas, y revisar video, voces, música y efectos.
+[ ] Verificar descarga, persistencia en Biblioteca y eliminación del MP4 y del proyecto.
+[ ] Medir tiempo de render y RAM en 15 s, 30 s y después en una duración mayor antes de prometer videos de 20 minutos.
 
-COMPROBACIÓN
-[ ] Esperar el despliegue en Cloudflare Pages.
-[ ] Abrir la URL de VIDEO STUDIO AI e iniciar sesión.
-[ ] Crear un proyecto de prueba con un prompt de al menos 30 caracteres.
-[ ] Verificar que aparezca en Biblioteca.
-[ ] Cargar una imagen de referencia si se desea.
-[ ] Pulsar “Comprobar conexión”. Debe indicar “Motor pendiente de conexión”.
-
-IMPORTANTE
-Esta versión organiza y guarda prompts; todavía no genera videos MP4. La siguiente fase conecta el motor de procesamiento gratuito y requiere una prueba real antes de habilitar el botón de generación. No se requieren pagos ni créditos en esta versión.
+RESTRICCIONES
+- No activar Workers Paid, Supabase Paid, Speechify de pago ni ningún fallback facturable.
+- No usar GPU, Wan, Kaggle ni ComfyUI.
+- No usar el equipo del usuario como motor de render.
+- No consumir cuota de imágenes si el trabajador CPU remoto no está disponible.
+- No fusionar ni desplegar a producción sin autorización explícita.
