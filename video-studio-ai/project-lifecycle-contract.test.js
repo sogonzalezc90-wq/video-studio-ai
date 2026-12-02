@@ -25,7 +25,7 @@ test("project deletion protects active video jobs and removes all project media"
   assert.ok(app.includes("for(let offset=0;;offset+=1000)"));
   assert.ok(app.includes("Include unindexed Speechify voice files"));
   assert.ok(app.includes('removeInBatches("video-renders",[...renderPaths])'));
-  assert.ok(app.includes("renderBucket.list(folder,{limit:1000})"));
+  assert.ok(app.includes("storage.list(folder,{limit:1000,offset}"));
   assert.ok(app.includes('from("video_jobs").delete()'));
   assert.ok(app.includes('from("production_manifests").delete()'));
   assert.ok(app.includes('from("project_assets").delete()'));
