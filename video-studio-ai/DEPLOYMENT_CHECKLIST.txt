@@ -12,6 +12,7 @@ REQUISITOS ANTES DE PRODUCIR
 [ ] Aplicar en Supabase la migración supabase/migrations/202612020001_register_cpu_video_assets.sql.
 [ ] Confirmar que el bucket privado video-renders permite leer, subir y borrar solo archivos del usuario propietario.
 [ ] Confirmar en la interfaz que el botón «Comprobar trabajador CPU remoto» muestra conectado y que la biblioteca de audio puede decodificar los efectos requeridos.
+[ ] Confirmar que el guion solo solicita efectos con grabaciones disponibles; los efectos aún no licenciados se bloquean antes de generar imágenes.
 [ ] Probar una producción real con imágenes maestras existentes, sin regenerarlas, y revisar video, voces, música y efectos.
 [ ] Verificar descarga, persistencia en Biblioteca y eliminación del MP4 y del proyecto.
 [ ] Medir tiempo de render y RAM en 15 s, 30 s y después en una duración mayor antes de prometer videos de 20 minutos.
