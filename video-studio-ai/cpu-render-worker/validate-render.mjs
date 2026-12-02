@@ -17,7 +17,7 @@ const mime = {
   ".task": "application/octet-stream"
 };
 
-const html = \`<!doctype html><html><head><meta charset="utf-8"><title>VSA CPU render smoke</title></head>
+const html = `<!doctype html><html><head><meta charset="utf-8"><title>VSA CPU render smoke</title></head>
 <body><p id="video-message">Preparando prueba CPU…</p><video id="video-preview"></video><div id="video-preview-wrap"></div>
 <script src="/scene-engine.js"></script>
 <script src="/production-engine.js"></script>
@@ -26,7 +26,7 @@ const html = \`<!doctype html><html><head><meta charset="utf-8"><title>VSA CPU r
 <script src="/natural-audio.js"></script>
 <script src="/motion-engine.js"></script>
 <script src="/film-renderer.js"></script>
-</body></html>\`;
+</body></html>`;
 
 const server = createServer((req, res) => {
   const pathname = new URL(req.url || "/", "http://127.0.0.1").pathname;
