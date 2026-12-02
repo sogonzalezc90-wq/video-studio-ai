@@ -52,7 +52,12 @@ export async function onRequestGet({request,env}){
         totalMemoryBytes:health.totalMemoryBytes,active:health.active,queued:health.queued
       },capabilities:{
         renderer:capabilities.renderer,maxDurationSeconds:capabilities.maxDurationSeconds,
-        maxSegments:capabilities.maxSegments,concurrency:capabilities.concurrency
+        maxSegments:capabilities.maxSegments,concurrency:capabilities.concurrency,
+        testedDurationSeconds:capabilities.testedDurationSeconds,
+        testedSegments:capabilities.testedSegments,
+        testedRealAudio:capabilities.testedRealAudio,
+        testedSpeechifyDialogue:capabilities.testedSpeechifyDialogue,
+        testedRigMotion:capabilities.testedRigMotion
       }});
     }catch{
       return json({ok:true,available:false,mode:"cpu-remote-unreachable",message:"No se pudo contactar el trabajador CPU remoto."},503);
