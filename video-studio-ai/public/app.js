@@ -155,9 +155,18 @@
     const root=$("assets-list");
     if(!root) return;
     root.replaceChildren();
-    const {data,error}=await client().from("project_assets")
+    let {data,error}=await client().from("project_assets")
       .select("id,project_id,storage_path,file_name,mime_type,asset_type,storage_bucket,created_at")
       .order("created_at",{ascending:false});
+    if(error&&/storage_bucket|column .*does not exist|schema cache/i.test(String(error.message||""))){
+      const legacy=await client().from("project_assets")
+        .select("id,project_id,storage_path,file_name,mime_type,asset_type,created_at")
+        .order("created_at",{ascending:false});
+      if(legacy.error)throw legacy.error;
+      data=(legacy.data||[]).map(asset=>({...asset,storage_bucket:"video-assets"}));
+      error=null;
+      message("upload-message","La biblioteca conserva los archivos existentes. Para mostrar y administrar MP4 del render remoto, aplica la migración 202612020001_register_cpu_video_assets.sql.");
+    }
     if(error) throw error;
     window.VSAAvailableAssets=[];
     if(!data?.length){
@@ -278,10 +287,14 @@
       if(userError) throw userError;
       if(!user?.id) throw new Error("La sesión expiró. Vuelve a iniciar sesión.");
 
-      const [assetsResult,jobsResult]=await Promise.all([
+      let [assetsResult,jobsResult]=await Promise.all([
         sb.from("project_assets").select("id,storage_path,storage_bucket").eq("project_id",project.id).eq("user_id",user.id),
         sb.from("video_jobs").select("id,status,output_path").eq("project_id",project.id).eq("user_id",user.id)
       ]);
+      if(assetsResult.error&&/storage_bucket|column .*does not exist|schema cache/i.test(String(assetsResult.error.message||""))){
+        assetsResult=await sb.from("project_assets").select("id,storage_path").eq("project_id",project.id).eq("user_id",user.id);
+        if(!assetsResult.error)assetsResult.data=(assetsResult.data||[]).map(asset=>({...asset,storage_bucket:"video-assets"}));
+      }
       if(assetsResult.error) throw new Error("No se pudieron consultar los archivos del proyecto: "+formatSupabaseError(assetsResult.error));
       if(jobsResult.error) throw new Error("No se pudieron consultar los trabajos del proyecto: "+formatSupabaseError(jobsResult.error));
 
