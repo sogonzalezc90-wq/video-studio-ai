@@ -41,6 +41,15 @@ test("the VM worker disables GPU, validates master frames, and uploads to privat
   assert.match(worker, /--disable-gpu/);
   assert.match(worker, /--use-gl=swiftshader/);
   assert.match(worker, /maxDurationSeconds: 1200/);
+  assert.match(worker, /testedDurationSeconds: 15/);
+  assert.match(worker, /testedRealAudio: true/);
+  assert.match(worker, /testedSpeechifyDialogue: false/);
+  assert.match(worker, /testedRigMotion: false/);
+  const proxy = read("functions/api/cpu-render.js");
+  assert.match(proxy, /testedDurationSeconds:capabilities\.testedDurationSeconds/);
+  const client = read("public/cpu-render-client.js");
+  assert.match(client, /voces Speechify no validadas/);
+  assert.match(client, /movimiento de rigs no validado/);
   assert.match(worker, /image\?\.id/);
   assert.match(worker, /image\.storagePath/);
   assert.match(worker, /storage\/v1\/object\/video-renders/);
