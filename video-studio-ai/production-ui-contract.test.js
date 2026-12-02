@@ -20,6 +20,12 @@ test("2D segments use only the exact project master images and derived character
  assert.match(engine,/storagePath:asset\.storagePath/);
  assert.match(app,/vsa-assets-loaded/);
 });
+test("approved dialogue voices are validated before any image generation quota is used",()=>{
+ assert.match(ui,/function validateApprovedDialogueAssignments/);
+ assert.match(ui,/validateApprovedDialogueAssignments\(manifest\)/);
+ assert.match(ui,/Los diálogos no se reescribirán ni sustituirán/);
+});
+
 test("all supported durations prepare images and submit to the remote CPU renderer without a GPU queue",()=>{
  assert.match(ui,/window\.VSAProduce2DFilm=async function/);
  assert.match(ui,/await generateSegmentImages\(manifest,generateButton,status\)/);
