@@ -11,6 +11,7 @@ Los archivos de audio se descargan durante el despliegue desde Wikimedia Commons
 | cafe.ogg | Cafetería y conversaciones lejanas | Marble Toast | CC0 1.0: https://commons.wikimedia.org/wiki/File:Cafe_ambiance.ogg |
 | city.ogg | Tráfico urbano, coches y ruido de calle | cori | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Sunday_in_the_city_street_noise1.ogg |
 | engine.ogg | Motor V8: arranque, aceleración y ralentí | lmartins | CC BY 4.0: https://commons.wikimedia.org/wiki/File:Maserati_GranTurismo_S_Exhaust.ogg |
+| engine_start.ogg | Llaves, cinturón, giro de llave, encendido y salida del automóvil | stephan | Dominio público: https://commons.wikimedia.org/wiki/File:Starting_a_car_and_driving.ogg |
 | workshop.ogg | Herramientas, motor y trabajos de construcción | ezwa | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Mowing_and_sawing_etc.ogg |
 | door.ogg | Apertura de puerta con manija | stephan | Dominio público (PDSounds): https://commons.wikimedia.org/wiki/File:Door_handle_creaking.ogg |
 | water.ogg | Agua corriente | Fg2 | Dominio público: https://commons.wikimedia.org/wiki/File:Flowing-water-100019.ogg |
