@@ -50,7 +50,7 @@ jobs:
           app=$(curl --fail --silent --show-error "$PRODUCTION_URL/app.js?v=20261202-render-assets3")
           production_ui=$(curl --fail --silent --show-error "$PRODUCTION_URL/production-ui.js?v=20261202-preflight4")
           api=$(curl --fail --silent --show-error "$PRODUCTION_URL/api/jobs")
-          for token in 'function classify' 'function delta' 'action-map-cpu6' 'if(action==="idle")'; do
+          for token in 'function classify' 'function delta' 'action-map-cpu6' 'if(action==="idle")' '["skid"' '["crash"'; do
             has "$token" "$action_motion" || { echo "CPU action motion map missing $token"; exit 1; }
           done
           for token in 'cues:audioCuesFor' 'audioVersion:"20261202-shot-scoped-audio3"'; do
