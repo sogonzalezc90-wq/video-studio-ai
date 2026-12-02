@@ -96,6 +96,12 @@ test("compositor draws the exact assigned master-frame object and passes it to r
  assert.equal(calls.length,1);
 });
 
+test("renderer refuses to export a static master frame without an animatable rig",()=>{
+ const source=read("public/film-renderer.js");
+ assert.match(source,/options\.allowStaticFixture/);
+ assert.match(source,/no se detectó ningún rig animable/);
+});
+
 test("motion preflight refuses still-frame exports when an expected character or speaking face is missing",()=>{
  const source=read("public/film-renderer.js");
  assert.ok(source.includes("const expectedNames="));
