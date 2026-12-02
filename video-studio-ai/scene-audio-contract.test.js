@@ -55,6 +55,19 @@ test("per-shot audio source ranges cover the segment without moving a cue into a
   assert.ok(Math.abs(sources.reduce((sum,row)=>sum+row.durationSeconds,0)-15)<0.001);
 });
 
+test("engine ignition is a one-shot recording and does not duplicate the running-engine loop",()=>{
+  const analysis=engine.analyze([
+    "ESCENA 1 — TALLER",
+    "TOMA 1.1 — Arranque",
+    "(Motor arrancando y encendido del automóvil)."
+  ].join("\n"));
+  const plan=engine.buildProductionPlan(analysis,15,15);
+  assert.deepEqual(Array.from(plan.segments[0].audioCues),["engine_start"]);
+  const audioContext={window:{}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,"public/natural-audio.js"),"utf8"),audioContext);
+  assert.deepEqual(Array.from(audioContext.window.VSANaturalAudio.assetKeys(["engine_start"])),["engine_start"]);
+});
+
 test("stores contextual sound cues on their exact shot audio source",()=>{
   const analysis=engine.analyze([
     "ESCENA 1 — TALLER",
