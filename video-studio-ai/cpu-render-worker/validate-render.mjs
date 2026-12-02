@@ -134,7 +134,7 @@ try {
     const validation = window.VSAProductionEngine.validateManifest(manifest, { requireImage: true });
     if (!validation.valid) throw new Error("Manifiesto de prueba inválido: " + validation.errors.join(" "));
     const started = performance.now();
-    const blob = await window.VSAFilmRenderer.renderFilm(manifest, document.getElementById("video-message"));
+    const blob = await window.VSAFilmRenderer.renderFilm(manifest, document.getElementById("video-message"), { allowStaticFixture: true });
     const elapsedMs = Math.round(performance.now() - started);
     if (!(blob instanceof Blob) || blob.type !== "video/mp4" || blob.size < 100000) {
       throw new Error("El motor no devolvió un MP4 válido: " + JSON.stringify({ type: blob?.type, size: blob?.size }));
@@ -147,7 +147,8 @@ try {
     return {
       capabilities, elapsedMs, size: blob.size,
       base64: btoa(binary),
-      status: document.getElementById("video-message")?.textContent || ""
+      status: document.getElementById("video-message")?.textContent || "",
+    motionValidation: "codec/audio fixture only; no character rig motion or Speechify dialogue"
     };
   });
 
@@ -192,6 +193,7 @@ try {
     videoCodec: video.codec_name,
     audioCodec: audio.codec_name,
     audioMeanVolumeDb: Number(meanVolume.toFixed(1)),
+    motionValidation: "codec/audio fixture only; no character rig motion or Speechify dialogue",
     durationSeconds: duration,
     artifact: outputFile,
     rendererStatus: result.status
