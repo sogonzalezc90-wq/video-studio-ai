@@ -73,6 +73,14 @@ test("stores contextual sound cues on their exact shot audio source",()=>{
   assert.equal(sources[1].durationSeconds,10);
 });
 
+test("the sound library maps real cues and reports unsupported cues explicitly",()=>{
+  const source=fs.readFileSync(path.join(__dirname,"public/natural-audio.js"),"utf8");
+  const context={window:{}};
+  vm.runInNewContext(source,context);
+  assert.deepEqual(Array.from(context.window.VSANaturalAudio.unsupportedCues(["engine","workshop","siren"])),[]);
+  assert.deepEqual(Array.from(context.window.VSANaturalAudio.unsupportedCues(["engine","skid","impact"])),["skid","impact"]);
+});
+
 test("unsupported requested sound effects are rejected instead of replaced with synthetic noise",()=>{
   const audio=fs.readFileSync(path.join(__dirname,"public/natural-audio.js"),"utf8");
   assert.match(audio,/function unsupportedCues/);
