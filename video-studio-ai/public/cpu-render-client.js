@@ -83,7 +83,8 @@
         set("No conectado: el trabajador CPU remoto no está configurado o no responde. No se iniciará producción local ni se utilizará un servicio de pago.");
         return false;
       }
-      set("Conectado: el punto de acceso CPU remoto responde. La disponibilidad real se confirma al aceptar un trabajo.");
+      const memoryGiB=Number(result.health?.totalMemoryBytes||0)/1024**3;
+      set("Trabajador CPU conectado y saludable · "+(result.health?.architecture||"arquitectura no informada")+" · "+(result.health?.cpuThreads||"?")+" hilos · "+(memoryGiB?memoryGiB.toFixed(1)+" GiB RAM":"RAM no informada")+".");
       return true;
     }catch(error){
       set("No se pudo comprobar el trabajador CPU remoto: "+String(error?.message||error));
