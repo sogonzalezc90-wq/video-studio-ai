@@ -187,6 +187,8 @@
     exportButton.addEventListener("click",async()=>{
       exportButton.disabled=true;
       try{
+        const workerReady=await window.VSACpuRenderer?.checkAvailability?.(exportStatus);
+        if(!workerReady)throw new Error(exportStatus.textContent||"El trabajador CPU remoto no está disponible. No se generarán imágenes.");
         if(manifest.audioVersion!==window.VSASceneEngine.audioVersion
             ||!manifest.segments.every(segment=>Array.isArray(segment.audioSources)&&segment.audioSources.length
               &&segment.audioSources.every(source=>Array.isArray(source.cues)))){
@@ -209,6 +211,10 @@
           await window.VSAProductionEngine.saveManifest(manifest);
           window.VSAActiveManifest=manifest;
         }
+        const requestedCues=manifest.segments.flatMap(segment=>
+          (Array.isArray(segment.audioSources)?segment.audioSources:[]).flatMap(source=>Array.isArray(source.cues)?source.cues:[])
+        );
+        await window.VSANaturalAudio.verifyAssets(requestedCues);
         const missingFrames=manifest.segments.filter(segment=>!segment.assets?.image?.storagePath);
         if(missingFrames.length){
           exportStatus.textContent="Generando automáticamente "+missingFrames.length+" fotogramas maestros para el montaje 2D…";
@@ -321,6 +327,12 @@
     if(!Number.isInteger(duration)||duration<15||duration>1200||duration%segmentSeconds!==0)
       throw new Error("Selecciona una duración de 15 segundos a 20 minutos, divisible entre segmentos de "+segmentSeconds+" segundos.");
 
+    const outputStatus=$("video-message")||$("production-generation-status");
+    if(!window.VSACpuRenderer?.checkAvailability)
+      throw new Error("El comprobador del trabajador CPU remoto no está cargado. No se consumirán cuotas de imágenes.");
+    const workerReady=await window.VSACpuRenderer.checkAvailability(outputStatus);
+    if(!workerReady)throw new Error(outputStatus?.textContent||"El trabajador CPU remoto no está disponible. No se consumirán cuotas de imágenes.");
+
     let manifest=window.VSAActiveManifest;
     const compatible=manifest
       &&manifest.projectId===project.value
@@ -384,6 +396,11 @@
       window.VSAActiveManifest=manifest;
       render(manifest);
     }
+
+    const requestedCues=manifest.segments.flatMap(segment=>
+      (Array.isArray(segment.audioSources)?segment.audioSources:[]).flatMap(source=>Array.isArray(source.cues)?source.cues:[])
+    );
+    await window.VSANaturalAudio.verifyAssets(requestedCues);
 
     const generateButton=$("production-generate-images-btn");
     const status=$("production-generation-status");
