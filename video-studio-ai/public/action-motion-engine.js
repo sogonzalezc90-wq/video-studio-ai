@@ -84,11 +84,11 @@
     if (action === "work") return isArm?wave*.38:/torso|body/.test(name)?wave*.025:0;
     if (action === "dance") return isLimb?wave*.62:/torso|body|core/.test(name)?wave*.22:isTail||isWing?wave*.3:0;
     if (action === "fight") return isArm?wave*.82:isLeg?wave*.42:/torso|body|core/.test(name)?wave*.16:0;
-    if (action === "sit") return isLeg?-.38:/torso|body/.test(name)?.12:0;
-    if (action === "stand") return isLeg?.32:/torso|body/.test(name)?-.12:0;
+    if (action === "sit") return isLeg ? -.38 : /torso|body/.test(name) ? .12 : 0;
+    if (action === "stand") return isLeg ? .32 : /torso|body/.test(name) ? -.12 : 0;
     if (action === "clap") return isArm?wave*.48:0;
     if (action === "type") return isArm?wave*.16:0;
-    if (action === "eat"||action === "drink") return isArm?-.34:/head/.test(name)?wave*.035:0;
+    if (action === "eat"||action === "drink") return isArm ? -.34 : /head/.test(name) ? wave*.035 : 0;
     if (action === "push"||action === "pull") return isArm?wave*.52:/torso|body/.test(name)?wave*.13:0;
     if (action === "throw"||action === "catch") return isArm?wave*.72:/torso|body/.test(name)?wave*.1:0;
     if (action === "hug") return isArm?wave*.5:/torso|body/.test(name)?wave*.04:0;
