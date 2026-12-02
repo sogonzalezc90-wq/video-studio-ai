@@ -313,22 +313,32 @@
         if(bucket==="video-renders")indexedRenderPaths.add(asset.storage_path);
       }
       const renderPaths=new Set((jobsResult.data||[]).map(job=>job.output_path).filter(path=>path&&!indexedRenderPaths.has(path)));
-      const renderBucket=sb.storage.from("video-renders");
-      // Remove nested files left by previously created legacy jobs.
-      // Collect every nested object for each job, not only the final MP4.
-      for(const job of jobsResult.data||[]){
-        const pendingFolders=[user.id+"/"+job.id];
+      const collectNestedObjects=async(bucketName,rootFolder,onFile)=>{
+        const storage=sb.storage.from(bucketName),pendingFolders=[rootFolder];
         while(pendingFolders.length){
           const folder=pendingFolders.pop();
-          const {data:entries,error:listError}=await renderBucket.list(folder,{limit:1000});
-          if(listError) throw new Error("No se pudieron enumerar los archivos de video del proyecto: "+formatSupabaseError(listError));
-          for(const entry of entries||[]){
-            const objectPath=folder+"/"+entry.name;
-            if(entry.id||entry.metadata) renderPaths.add(objectPath);
-            else pendingFolders.push(objectPath);
+          for(let offset=0;;offset+=1000){
+            const {data:entries,error:listError}=await storage.list(folder,{limit:1000,offset});
+            if(listError)throw new Error("No se pudieron enumerar todos los archivos de "+bucketName+": "+formatSupabaseError(listError));
+            const rows=entries||[];
+            for(const entry of rows){
+              const objectPath=folder+"/"+entry.name;
+              if(entry.id||entry.metadata)onFile(objectPath);
+              else pendingFolders.push(objectPath);
+            }
+            if(rows.length<1000)break;
           }
         }
-      }
+      };
+      // Include unindexed Speechify voice files, user uploads and CPU renders.
+      await collectNestedObjects("video-assets",user.id+"/"+project.id,path=>{
+        if(!assetPathsByBucket.has("video-assets"))assetPathsByBucket.set("video-assets",[]);
+        assetPathsByBucket.get("video-assets").push(path);
+      });
+      await collectNestedObjects("video-renders",user.id+"/"+project.id,path=>renderPaths.add(path));
+      // Legacy video jobs used a user/job folder rather than a project folder.
+      for(const job of jobsResult.data||[])
+        await collectNestedObjects("video-renders",user.id+"/"+job.id,path=>renderPaths.add(path));
       const removeInBatches=async(bucket,paths)=>{
         const unique=[...new Set(paths)];
         for(let offset=0;offset<unique.length;offset+=100){
