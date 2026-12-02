@@ -1,6 +1,6 @@
 # VIDEO STUDIO AI
 
-El código activo de la aplicación está en la carpeta video-studio-ai/. El proyecto se está reconstruyendo como un estudio de producción audiovisual 2D local.
+El código activo de la aplicación está en la carpeta video-studio-ai/. El proyecto se está reconstruyendo como un estudio de producción audiovisual 2D con render remoto por CPU.
 
 ## Arquitectura objetivo
 
@@ -9,7 +9,7 @@ El código activo de la aplicación está en la carpeta video-studio-ai/. El pro
 - Rigging humano por pose/segmentación CPU, recortes rígidos y expresiones faciales.
 - Speechify con voces y diálogos aprobados.
 - Música instrumental original y efectos contextuales.
-- Composición y exportación MP4 mediante Mediabunny y WebCodecs con preferencia por software.
+- Composición en Chromium remoto y exportación MP4 mediante Mediabunny y WebCodecs con codificación por software.
 
 ## Restricciones
 
