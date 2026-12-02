@@ -25,7 +25,7 @@ jobs:
           done
           for asset in \
             "/semantic-interpreter.js?v=20261130-semantic2" \
-            "/action-motion-engine.js?v=20261202-action-map5" \
+            "/action-motion-engine.js?v=20261202-action-map6" \
             "/pose-rig-engine.js?v=20261130-cpu-rig6" \
             "/motion-engine.js?v=20261130-master-frame-cpu4" \
             "/film-renderer.js?v=20261202-shot-audio7" \
@@ -38,19 +38,19 @@ jobs:
             has "$asset" "$html" || { echo "Missing deployed asset: $asset"; exit 1; }
           done
           semantic=$(curl --fail --silent --show-error "$PRODUCTION_URL/semantic-interpreter.js?v=20261130-semantic2")
-          action_motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/action-motion-engine.js?v=20261202-action-map5")
+          action_motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/action-motion-engine.js?v=20261202-action-map6")
           rig=$(curl --fail --silent --show-error "$PRODUCTION_URL/pose-rig-engine.js?v=20261130-cpu-rig6")
           motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/motion-engine.js?v=20261130-master-frame-cpu4")
           renderer=$(curl --fail --silent --show-error "$PRODUCTION_URL/film-renderer.js?v=20261202-shot-audio7")
           maker=$(curl --fail --silent --show-error "$PRODUCTION_URL/video-maker.js?v=20261202-remote-progress1")
           cpu_client=$(curl --fail --silent --show-error "$PRODUCTION_URL/cpu-render-client.js?v=20261202-remote-cpu5")
-          action_motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/action-motion-engine.js?v=20261202-action-map5")
+          action_motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/action-motion-engine.js?v=20261202-action-map6")
           scene=$(curl --fail --silent --show-error "$PRODUCTION_URL/scene-engine.js?v=20261202-shot-scoped-audio3")
           natural_audio=$(curl --fail --silent --show-error "$PRODUCTION_URL/natural-audio.js?v=20261202-natural-audio7")
           app=$(curl --fail --silent --show-error "$PRODUCTION_URL/app.js?v=20261202-render-assets3")
           production_ui=$(curl --fail --silent --show-error "$PRODUCTION_URL/production-ui.js?v=20261202-preflight4")
           api=$(curl --fail --silent --show-error "$PRODUCTION_URL/api/jobs")
-          for token in 'function classify' 'function delta' 'action-map-cpu5' 'if(action==="idle")'; do
+          for token in 'function classify' 'function delta' 'action-map-cpu6' 'if(action==="idle")'; do
             has "$token" "$action_motion" || { echo "CPU action motion map missing $token"; exit 1; }
           done
           for token in 'cues:audioCuesFor' 'audioVersion:"20261202-shot-scoped-audio3"'; do
