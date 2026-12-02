@@ -1,6 +1,6 @@
 # VIDEO STUDIO AI
 
-Estudio audiovisual privado en Cloudflare Pages y Supabase. Esta rama reconstruye la aplicación como un motor de producción 2D local, sin GPU ni generación neuronal de video.
+Estudio audiovisual privado en Cloudflare Pages y Supabase. Esta rama reconstruye la aplicación como un motor de producción 2D en CPU remoto, sin GPU ni generación neuronal de video.
 
 ## Flujo
 
@@ -26,8 +26,17 @@ Estudio audiovisual privado en Cloudflare Pages y Supabase. Esta rama reconstruy
 - `public/production-engine.js`: manifiestos, continuidad, asignación de voces y recursos.
 - `public/pose-rig-engine.js`: MediaPipe CPU, extracción de partes rígidas, expresiones y visemas.
 - `public/motion-engine.js`: compositor que conserva el fotograma maestro.
-- `public/film-renderer.js`: mezcla offline y exportación MP4 mediante Mediabunny/WebCodecs.
-- `public/natural-audio.js`: efectos ambientales locales.
+- `public/film-renderer.js`: mezcla offline y exportación MP4 mediante Mediabunny/WebCodecs en Chromium remoto por CPU.
+- `public/natural-audio.js`: biblioteca de grabaciones ambientales con validación previa de disponibilidad y decodificación.
+
+## Preparación de infraestructura
+
+- Antes de producir, la interfaz comprueba que el trabajador CPU remoto responda y anuncie compatibilidad de hasta 20 minutos y 80 segmentos.
+- Antes de generar imágenes, valida que los archivos de audio solicitados existan y puedan decodificarse.
+- Los efectos se programan dentro del intervalo exacto de la toma que los solicita, no durante todo el segmento.
+- Los MP4 terminados se registran en `project_assets` con `storage_bucket='video-renders'` para que aparezcan en la biblioteca y se eliminen junto con el proyecto.
+- Para bases Supabase existentes, aplicar `supabase/migrations/202612020001_register_cpu_video_assets.sql` antes de habilitar la producción remota.
+- 9apes ofrece runners temporales para GitHub Actions; no es por sí mismo un servidor HTTP persistente para `cpu-render-worker`. La interfaz bloquea la producción si el trabajador permanente no está conectado.
 
 ## Limitaciones actuales
 
