@@ -16,7 +16,9 @@ test("project cards expose an owner-scoped delete action", () => {
 test("project deletion protects active video jobs and removes all project media", () => {
   assert.ok(app.includes('new Set(["queued","processing","assembling","cancelling"])'));
   assert.ok(app.includes("sb.storage.from(bucket).remove(batch)"));
-  assert.ok(app.includes('removeInBatches("video-assets",assetPaths)'));
+  assert.ok(app.includes("assetPathsByBucket"));
+  assert.ok(app.includes('asset.storage_bucket||"video-assets"'));
+  assert.ok(app.includes("for(const [bucket,paths] of assetPathsByBucket)await removeInBatches(bucket,paths);"));
   assert.ok(app.includes('removeInBatches("video-renders",[...renderPaths])'));
   assert.ok(app.includes("renderBucket.list(folder,{limit:1000})"));
   assert.ok(app.includes('from("video_jobs").delete()'));
