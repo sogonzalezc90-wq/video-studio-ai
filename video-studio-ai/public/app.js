@@ -335,7 +335,9 @@
         if(!assetPathsByBucket.has("video-assets"))assetPathsByBucket.set("video-assets",[]);
         assetPathsByBucket.get("video-assets").push(path);
       });
-      await collectNestedObjects("video-renders",user.id+"/"+project.id,path=>renderPaths.add(path));
+      await collectNestedObjects("video-renders",user.id+"/"+project.id,path=>{
+        if(!indexedRenderPaths.has(path))renderPaths.add(path);
+      });
       // Legacy video jobs used a user/job folder rather than a project folder.
       for(const job of jobsResult.data||[])
         await collectNestedObjects("video-renders",user.id+"/"+job.id,path=>renderPaths.add(path));
