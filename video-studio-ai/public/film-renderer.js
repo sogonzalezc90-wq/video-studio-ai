@@ -119,7 +119,7 @@
     }
     return buffers;
   }
-  async function renderFilm(manifest,status){
+  async function renderFilm(manifest,status,options={}){
     if(!window.VSAProductionEngine||!window.VSAMotionEngine)throw new Error("Los motores de producción no están disponibles.");
     const validation=window.VSAProductionEngine.validateManifest(manifest,{requireImage:true});
     if(!validation.valid)throw new Error("La línea de tiempo no es válida: "+validation.errors.slice(0,4).join(" "));
@@ -188,6 +188,8 @@
       const image=await window.VSAMotionEngine.load(segment.assets.image.url);
       if(!image)throw new Error(segment.id+": no se pudo cargar la imagen maestra asignada.");
       const rig=await window.VSAMotionEngine.prepare(segment,image);
+      if(!options.allowStaticFixture&&(!Array.isArray(rig?.rigs)||rig.rigs.length===0))
+        throw new Error(segment.id+": no se detectó ningún rig animable para esta toma. Se detuvo la exportación para no entregar una imagen fija como si fuera video.");
       const expectedNames=[...new Map([
         ...(Array.isArray(segment.characters)?segment.characters:[]),
         ...(Array.isArray(segment.dialogues)?segment.dialogues.map(line=>line.character):[]),
