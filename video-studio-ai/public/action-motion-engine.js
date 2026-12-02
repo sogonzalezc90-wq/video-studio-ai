@@ -115,5 +115,5 @@
     if (action === "laugh") return { x: 0, y: -Math.abs(Math.sin(p * Math.PI * 4)) * .012, rotation: 0 };
     return { x: 0, y: 0, rotation: 0 };
   }
-  window.VSAActionMotion = { classify, delta, rootMotion, version: "action-map-cpu2" };
+  window.VSAActionMotion = { classify, delta, rootMotion, version: "action-map-cpu3" };
 })();
