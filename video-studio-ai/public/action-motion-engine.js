@@ -58,7 +58,7 @@
       if(type==="animal")return isTail?wave*.025:/body|torso|core/.test(name)?wave*.018:isLimb?wave*.02:0;
       if(type==="plant")return /leaf|petal|stem/.test(name)?wave*.035:0;
       if(type==="vehicle")return /body|chassis|suspension/.test(name)?wave*.006:0;
-      return /body|core|fruit|object|creature/.test(name)?wave*.015:0;
+      return /body|core|fruit|object|creature/.test(name)?wave*.015:isLimb?wave*.01:0;
     }
     if (type === "vehicle" && isWheel) return action === "drive" || action === "run" || action === "roll" ? phase * Math.PI * 8 : 0;
     if (action === "jump") return isLimb ? wave * .55 * side : /body|torso/.test(name) ? Math.max(0, Math.sin(phase * Math.PI * 2)) * -.08 : 0;
