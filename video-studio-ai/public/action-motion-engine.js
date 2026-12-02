@@ -33,7 +33,9 @@
     ["pull", /jalar|jala|tirar de|arrastrar|arrastra/],
     ["throw", /lanzar|lanza|arrojar|arroja/],
     ["catch", /atrapar|atrapa|recibir|recibe/],
-    ["hug", /abrazar|abraza|abrazando/]
+    ["hug", /abrazar|abraza|abrazando/],
+    ["skid", /derrapar|derrapa|derrapando|patinar|patina|patinando/],
+    ["crash", /chocar|choca|chocando|colisionar|colisiona|impactar|impacta|estrellarse|se estrella/]
   ];
   function classify(text) {
     const value = String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -61,7 +63,10 @@
       if(type==="vehicle")return /body|chassis|suspension/.test(name)?wave*.006:0;
       return /body|core|fruit|object|creature/.test(name)?wave*.015:isLimb?wave*.01:0;
     }
-    if (type === "vehicle" && isWheel) return action === "drive" || action === "run" || action === "roll" ? phase * Math.PI * 8 : 0;
+    if (type === "vehicle" && isWheel) return action === "drive" || action === "run" || action === "roll" ? phase * Math.PI * 8 : action === "skid" ? phase * Math.PI * 14 : action === "crash" ? phase * Math.PI * 5 : 0;
+    const impactPulse=Math.exp(-Math.pow((phase-.48)/.12,2));
+    if(type==="vehicle"&&action==="skid"&&/body|chassis/.test(name))return Math.sin(phase*Math.PI*8)*.12;
+    if(type==="vehicle"&&action==="crash"&&/body|chassis|suspension/.test(name))return impactPulse*.24;
     if (action === "jump") return isLimb ? wave * .55 * side : /body|torso/.test(name) ? Math.max(0, Math.sin(phase * Math.PI * 2)) * -.08 : 0;
     if (action === "run" || action === "walk") {
       if (isLimb) return wave * (action === "run" ? .72 : .38) * side;
@@ -112,6 +117,11 @@
     if (action === "float") return { x: 0, y: -Math.sin(p * Math.PI * 2) * .035, rotation: 0 };
     if (action === "dance") return { x: Math.sin(p * Math.PI * 4) * .018, y: -Math.abs(Math.sin(p * Math.PI * 4)) * .012, rotation: 0 };
     if (action === "fight") return { x: direction * .035 * eased, y: 0, rotation: direction * .025 * Math.sin(p * Math.PI * 2) };
+    if (action === "skid") return { x: direction * .055 * Math.sin(p * Math.PI), y: 0, rotation: direction * .11 * Math.sin(p * Math.PI * 2) };
+    if (action === "crash") {
+      const impact=Math.exp(-Math.pow((p-.48)/.12,2));
+      return { x: direction * .075 * eased, y: -impact*.012, rotation: direction * impact*.1 };
+    }
     if (action === "push"||action === "pull") return { x: direction * .025 * eased, y: 0, rotation: 0 };
     if (action === "laugh") return { x: 0, y: -Math.abs(Math.sin(p * Math.PI * 4)) * .012, rotation: 0 };
     return { x: 0, y: 0, rotation: 0 };
