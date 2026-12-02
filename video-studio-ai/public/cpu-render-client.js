@@ -60,11 +60,15 @@
         const link=document.getElementById("video-download");
         if(preview){preview.src=job.result.signedUrl;document.getElementById("video-preview-wrap")?.classList.remove("hidden");}
         if(link){link.href=job.result.signedUrl;link.download="video-studio-ai.mp4";link.textContent="Descargar película MP4";}
-        manifest.renderOutput={storagePath:job.result.storagePath,bytes:job.result.bytes,mimeType:"video/mp4",createdAt:new Date().toISOString()};
-        await window.VSAProductionEngine?.saveManifest?.(manifest);
-        window.dispatchEvent(new CustomEvent("vsa-video-created",{detail:{storagePath:job.result.storagePath,signedUrl:job.result.signedUrl,mimeType:"video/mp4",remoteCpu:true}}));
-        if(status)status.textContent="MP4 terminado en CPU remoto · "+manifest.segments.length+" segmentos · guardado en Supabase. Descárgalo y elimina el archivo cuando quieras liberar espacio.";
-        return job.result;
+        manifest.renderOutput={assetId:job.result.assetId,storagePath:job.result.storagePath,storageBucket:"video-renders",bytes:job.result.bytes,mimeType:"video/mp4",createdAt:new Date().toISOString()};
+        let manifestSaveError=null;
+        try{await window.VSAProductionEngine?.saveManifest?.(manifest);}
+        catch(error){manifestSaveError=String(error?.message||error);}
+        window.dispatchEvent(new CustomEvent("vsa-video-created",{detail:{assetId:job.result.assetId,storagePath:job.result.storagePath,storageBucket:"video-renders",signedUrl:job.result.signedUrl,mimeType:"video/mp4",remoteCpu:true}}));
+        if(status)status.textContent=manifestSaveError
+          ?"MP4 terminado y guardado en la biblioteca. El enlace funciona, pero no se pudo actualizar el manifiesto: "+manifestSaveError
+          :"MP4 terminado en CPU remoto · "+manifest.segments.length+" segmentos · guardado en la biblioteca privada. Descárgalo y elimina el archivo cuando quieras liberar espacio.";
+        return {...job.result,manifestSaved:!manifestSaveError};
       }
     }
     throw new Error("El trabajo sigue en cola o renderizado después de 24 horas. Consulta el estado antes de volver a enviarlo para evitar duplicados.");
@@ -84,7 +88,7 @@
         return false;
       }
       const memoryGiB=Number(result.health?.totalMemoryBytes||0)/1024**3;
-      set("Trabajador CPU conectado y saludable · "+(result.health?.architecture||"arquitectura no informada")+" · "+(result.health?.cpuThreads||"?")+" hilos · "+(memoryGiB?memoryGiB.toFixed(1)+" GiB RAM":"RAM no informada")+".");
+      set("Trabajador CPU conectado · "+(result.capabilities?.renderer||"motor declarado")+" · hasta "+(Number(result.capabilities?.maxDurationSeconds||0)/60||"?")+" min y "+(result.capabilities?.maxSegments||"?")+" segmentos. Los códecs se validan al iniciar el render.");
       return true;
     }catch(error){
       set("No se pudo comprobar el trabajador CPU remoto: "+String(error?.message||error));
