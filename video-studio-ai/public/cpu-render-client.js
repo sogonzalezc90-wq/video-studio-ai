@@ -69,5 +69,34 @@
     }
     throw new Error("El trabajo sigue en cola o renderizado después de 24 horas. Consulta el estado antes de volver a enviarlo para evitar duplicados.");
   }
-  window.VSACpuRenderer={renderFilm,version:"remote-cpu-playwright1"};
+  async function checkAvailability(status){
+    const set=(message)=>{if(status)status.textContent=message;};
+    try{
+      const supabase=window.VSASupabaseClient?.();
+      if(!supabase){set("Supabase todavía no está inicializado.");return false;}
+      const {data,error}=await supabase.auth.getSession();
+      if(error||!data?.session?.access_token){set("Inicia sesión para comprobar el trabajador CPU remoto.");return false;}
+      set("Comprobando conexión segura con el trabajador CPU remoto…");
+      const response=await fetch("/api/cpu-render",{method:"GET",cache:"no-store",headers:{authorization:"Bearer "+data.session.access_token}});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok||!result.available){
+        set("No conectado: el trabajador CPU remoto no está configurado o no responde. No se iniciará producción local ni se utilizará un servicio de pago.");
+        return false;
+      }
+      set("Conectado: el punto de acceso CPU remoto responde. La disponibilidad real se confirma al aceptar un trabajo.");
+      return true;
+    }catch(error){
+      set("No se pudo comprobar el trabajador CPU remoto: "+String(error?.message||error));
+      return false;
+    }
+  }
+  document.addEventListener("DOMContentLoaded",()=>{
+    const button=document.getElementById("cpu-worker-check");
+    const status=document.getElementById("cpu-worker-status");
+    button?.addEventListener("click",async()=>{
+      button.disabled=true;
+      try{await checkAvailability(status);}finally{button.disabled=false;}
+    });
+  });
+  window.VSACpuRenderer={renderFilm,checkAvailability,version:"remote-cpu-playwright2"};
 })();
