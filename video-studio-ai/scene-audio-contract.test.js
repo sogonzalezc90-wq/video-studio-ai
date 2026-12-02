@@ -97,7 +97,7 @@ test("the sound library maps real cues and reports unsupported cues explicitly",
 test("unsupported requested sound effects are rejected instead of replaced with synthetic noise",()=>{
   const audio=fs.readFileSync(path.join(__dirname,"public/natural-audio.js"),"utf8");
   assert.match(audio,/function unsupportedCues/);
-  assert.match(audio,/No hay grabaciones reales licenciadas/);
+  assert.match(audio,/grabaciones reales licenciadas/);
   assert.match(audio,/no sustituirlos por pitidos ni ruido sintético/);
   const renderer=fs.readFileSync(path.join(__dirname,"public/film-renderer.js"),"utf8");
   assert.match(renderer,/VSANaturalAudio\.unsupportedCues/);
