@@ -41,6 +41,7 @@ test("approved Speechify buffers are mixed into the audio track at their exact s
  assert.match(source,/const dialogueBus=audioCtx\.createGain\(\)/);
  assert.match(source,/dialogueBuffers\.get\(segment\.id\+":"\+index\)/);
  assert.match(source,/voiceSource\.start\(startAt\)/);
+ assert.match(source,/startAt\+buffer\.duration>manifest\.targetSeconds\+\.05/);
  assert.match(source,/segmentStart=elapsed/);
  assert.doesNotMatch(source,/segmentStart=elapsed\+\.08/);
 });
