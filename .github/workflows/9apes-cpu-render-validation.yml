@@ -6,6 +6,12 @@ on:
       - "video-studio-ai/cpu-render-worker/**"
       - "video-studio-ai/public/**"
       - ".github/workflows/9apes-cpu-render-validation.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "video-studio-ai/cpu-render-worker/**"
+      - "video-studio-ai/public/**"
+      - ".github/workflows/9apes-cpu-render-validation.yml"
   workflow_dispatch:
 
 permissions:
