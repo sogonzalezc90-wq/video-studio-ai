@@ -28,7 +28,7 @@ jobs:
             "/action-motion-engine.js?v=20261130-action-map1" \
             "/pose-rig-engine.js?v=20261130-cpu-rig6" \
             "/motion-engine.js?v=20261130-master-frame-cpu4" \
-            "/film-renderer.js?v=20261130-webcodecs-cpu3" \
+            "/film-renderer.js?v=20261202-shot-audio2" \
             "/cpu-render-client.js?v=20261202-remote-cpu3" \
             "/video-maker.js?v=20261130-webcodecs1"; do
             has "$asset" "$html" || { echo "Missing deployed asset: $asset"; exit 1; }
@@ -37,10 +37,22 @@ jobs:
           action_motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/action-motion-engine.js?v=20261130-action-map1")
           rig=$(curl --fail --silent --show-error "$PRODUCTION_URL/pose-rig-engine.js?v=20261130-cpu-rig6")
           motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/motion-engine.js?v=20261130-master-frame-cpu4")
-          renderer=$(curl --fail --silent --show-error "$PRODUCTION_URL/film-renderer.js?v=20261130-webcodecs-cpu3")
+          renderer=$(curl --fail --silent --show-error "$PRODUCTION_URL/film-renderer.js?v=20261202-shot-audio2")
           maker=$(curl --fail --silent --show-error "$PRODUCTION_URL/video-maker.js?v=20261130-webcodecs1")
-          cpu_client=$(curl --fail --silent --show-error "$PRODUCTION_URL/cpu-render-client.js?v=20261130-remote-cpu1")
+          cpu_client=$(curl --fail --silent --show-error "$PRODUCTION_URL/cpu-render-client.js?v=20261202-remote-cpu3")
+          scene=$(curl --fail --silent --show-error "$PRODUCTION_URL/scene-engine.js?v=20261202-shot-scoped-audio2")
+          natural_audio=$(curl --fail --silent --show-error "$PRODUCTION_URL/natural-audio.js?v=20261202-natural-audio5")
+          app=$(curl --fail --silent --show-error "$PRODUCTION_URL/app.js?v=20261202-render-assets1")
           api=$(curl --fail --silent --show-error "$PRODUCTION_URL/api/jobs")
+          for token in 'cues:audioCuesFor' 'audioVersion:"20261202-shot-scoped-audio2"'; do
+            has "$token" "$scene" || { echo "Shot-scoped audio planner missing $token"; exit 1; }
+          done
+          for token in 'verifyAssets' 'natural5'; do
+            has "$token" "$natural_audio" || { echo "Natural audio preflight missing $token"; exit 1; }
+          done
+          for token in 'storage_bucket' 'assetPathsByBucket'; do
+            has "$token" "$app" || { echo "Project render library lifecycle missing $token"; exit 1; }
+          done
           for token in 'action:"interpret_story"' '@cf/google/gemma-4-26b-a4b-it' 'normalizePlan'; do
             has "$token" "$semantic" || { echo "Semantic interpreter missing $token"; exit 1; }
           done
@@ -53,7 +65,7 @@ jobs:
           for token in 'prepareSegment(segment,masterFrame)' 'ctx.drawImage(background' 'master-frame-cpu-rig4'; do
             has "$token" "$motion" || { echo "Master frame compositor missing $token"; exit 1; }
           done
-          for token in 'OfflineAudioContext' 'mediabunny@1.66.5' 'new CanvasSource' 'new AudioBufferSource' 'hardwareAcceleration:"prefer-software"' 'No se generará ni sustituirá durante la exportación' 'const expectedNames=' 'evitar labios sin sincronía'; do
+          for token in 'OfflineAudioContext' 'mediabunny@1.66.5' 'new CanvasSource' 'new AudioBufferSource' 'hardwareAcceleration:"prefer-software"' 'No se generará ni sustituirá durante la exportación' 'const expectedNames=' 'evitar labios sin sincronía' 'natural.play(master,cue,cueStart,span,level)'; do
             has "$token" "$renderer" || { echo "MP4 renderer missing $token"; exit 1; }
           done
           has 'VSAProduce2DFilm' "$maker" || { echo "Single 2D production entry point is missing"; exit 1; }
