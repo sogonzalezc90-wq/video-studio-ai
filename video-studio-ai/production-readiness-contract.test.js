@@ -1,0 +1,68 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const read=file=>fs.readFileSync(file,"utf8");
+
+const html=read("public/index.html");
+const ui=read("public/production-ui.js");
+const client=read("public/cpu-render-client.js");
+const proxy=read("functions/api/cpu-render.js");
+const worker=read("cpu-render-worker/server.mjs");
+
+test("production UI distinguishes worker software from a provisioned persistent host",()=>{
+  assert.match(html,/no creó ni encendió una máquina Linux persistente/i);
+  assert.match(html,/no es el servidor HTTP de producción/i);
+  assert.match(html,/CPU_RENDER_URL/);
+  assert.match(html,/CPU_RENDER_TOKEN/);
+});
+
+test("9apes Actions runner is not represented as the permanent render service",()=>{
+  assert.match(html,/runner 9apes de GitHub Actions es temporal/i);
+  assert.match(html,/no demuestra que el runner esté registrado o conectado/i);
+});
+
+test("master-frame generation remains available independently of remote rendering",()=>{
+  const start=ui.indexOf('generateImagesButton.addEventListener("click"');
+  const end=ui.indexOf('const exportRow=',start);
+  assert.ok(start>=0&&end>start);
+  const handler=ui.slice(start,end);
+  assert.match(handler,/generateSegmentImages\(manifest,generateImagesButton,generationStatus\)/);
+  assert.doesNotMatch(handler,/checkAvailability|renderFilm/);
+});
+
+test("film export is fail-closed before spending image quota or rendering locally",()=>{
+  const start=ui.indexOf("window.VSAProduce2DFilm=async function");
+  const end=ui.indexOf("function syncFilmDurations",start);
+  const production=ui.slice(start,end);
+  assert.ok(production.indexOf("checkAvailability(outputStatus)")>=0);
+  assert.ok(production.indexOf("checkAvailability(outputStatus)")<production.indexOf("generateSegmentImages(manifest,generateButton,status)"));
+  assert.match(client,/VSACpuRenderer/);
+  assert.doesNotMatch(ui,/VSAFilmRenderer\.renderFilm\(/);
+});
+
+test("remote client never falls back to a local renderer or paid provider",()=>{
+  assert.match(client,/\/api\/cpu-render/);
+  assert.match(client,/No se iniciará el render ni se utilizará el procesador local/);
+  assert.doesNotMatch(client,/VSAFilmRenderer|fallbackToLocal|paidProvider/i);
+});
+
+test("worker capabilities cannot claim Speechify dialogue or rig motion as validated",()=>{
+  assert.match(worker,/testedSpeechifyDialogue: false/);
+  assert.match(worker,/testedRigMotion: false/);
+  assert.match(proxy,/capabilities\.testedSpeechifyDialogue!==true/);
+  assert.match(proxy,/capabilities\.testedRigMotion!==true/);
+  assert.match(proxy,/Producción bloqueada: el trabajador todavía no acredita en una prueba real/);
+});
+
+test("worker requires original master-image identity and storage path",()=>{
+  assert.match(worker,/image\?\.id/);
+  assert.match(worker,/image\?\.storagePath/);
+  assert.match(worker,/Cada segmento debe conservar su imagen maestra fija, ID y ruta original/);
+});
+
+test("only a healthy CPU-only worker with authenticated capability checks is accepted",()=>{
+  assert.match(proxy,/health\.mode!==\"cpu-only\"/);
+  assert.match(proxy,/health\.gpu!==false/);
+  assert.match(proxy,/\/v1\/capabilities/);
+  assert.match(proxy,/startsWith\(\"https:\/\/\"\)/);
+});
