@@ -45,7 +45,7 @@ The worker queue and status map are in memory in this pilot. This rollout is int
 - `POST /v1/jobs`: authenticated job submission; requires the user's access token, refresh token, expiry, and a validated 2D manifest
 - `GET /v1/jobs/:id`: authenticated job status
 
-Only one Chromium render runs at a time. Up to three waiting jobs are accepted. The queue and job state are in memory in this pilot: restarting the process loses queued/status data. Do not use this as production until a durable queue and worker supervision are added.
+Only one Chromium render runs at a time. There is no application-imposed daily, weekly, or fixed-count limit on submitted videos, and the worker no longer rejects submissions after three waiting jobs. The queue and job state are still in memory in this pilot: restarting the process loses queued/status data. Because the queue is not durable, use a supervised persistent host and add durable job storage before treating bulk submissions as production-safe.
 
 ## Rendering behavior and limits
 
