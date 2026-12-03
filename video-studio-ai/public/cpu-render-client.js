@@ -100,7 +100,7 @@
         result.capabilities?.testedSpeechifyDialogue?"voces Speechify":"voces Speechify no validadas",
         result.capabilities?.testedRigMotion?"movimiento de rigs":"movimiento de rigs no validado"
       ];
-      set("Trabajador CPU conectado · límite configurado "+(Number(result.capabilities?.maxDurationSeconds||0)/60||"?")+" min / "+(result.capabilities?.maxSegments||"?")+" segmentos. Prueba comprobada: "+testedSeconds+" s · "+testedFeatures.join(" · ")+".");
+      set("Trabajador CPU 9apes disponible · capacidad configurada: hasta "+(Number(result.capabilities?.maxDurationSeconds||0)/60||"?")+" min y "+(result.capabilities?.maxSegments||"?")+" segmentos. Validación técnica realizada: "+testedSeconds+" s · "+testedFeatures.join(" · ")+". Las funciones no marcadas como validadas no se presentan como probadas.");
 
       return true;
     }catch(error){
