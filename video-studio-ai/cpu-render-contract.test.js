@@ -60,3 +60,11 @@ test("the VM worker disables GPU, validates master frames, and uploads to privat
   assert.match(worker, /x-vsa-user-id/);
   assert.match(worker, /job_not_owned/);
 });
+
+test("production stays blocked until Speechify dialogue and real rig motion are proven on CPU",()=>{
+  const proxy=read("functions/api/cpu-render.js");
+  assert.match(proxy,/capabilities\.testedRealAudio!==true/);
+  assert.match(proxy,/capabilities\.testedSpeechifyDialogue!==true/);
+  assert.match(proxy,/capabilities\.testedRigMotion!==true/);
+  assert.match(proxy,/Producción bloqueada: el trabajador todavía no acredita en una prueba real/);
+});
