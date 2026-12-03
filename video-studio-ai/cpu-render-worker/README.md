@@ -4,6 +4,8 @@ This service runs the existing browser-based 2D film renderer in headless Chromi
 
 ## Runtime requirements
 
+The application library now resolves project names locally when listing private assets, and the semantic API extracts complete balanced JSON responses from Workers AI before building the production manifest.
+
 - Linux x86_64 or ARM64 with Node.js 22+
 - 8 GB RAM minimum recommended; 12 GB is the target for long projects
 - Chromium dependencies required by Playwright
