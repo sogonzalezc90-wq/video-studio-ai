@@ -58,7 +58,7 @@ test("9apes workflow uses an on-demand self-hosted CPU runner and no persistent 
 });
 test("short-lived user session is kept in private Supabase schema and deleted after render",()=>{
   const runner=read("cpu-render-worker/run-job.mjs");
-  const migration=read("migrations/202612030001_secure_cpu_job_sessions.sql");
+  const migration=read("supabase/migrations/202612030002_9apes_on_demand_cpu_jobs.sql");
   assert.match(runner,/get_vsa_cpu_job_session/);
   assert.match(runner,/clear_vsa_cpu_job_session/);
   assert.match(runner,/accessToken:session\.access_token/);
