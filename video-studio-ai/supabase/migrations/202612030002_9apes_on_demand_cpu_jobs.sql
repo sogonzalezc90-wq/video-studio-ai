@@ -160,3 +160,24 @@ create policy "Users can upload their own rendered videos"
     and split_part(name, '/', 1) = auth.uid()::text
     and lower(name) like '%.mp4'
   );
+
+create or replace function public.fail_vsa_9apes_cpu_job(p_job_id uuid, p_message text)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'authenticated_user_required' using errcode = '42501';
+  end if;
+  update public.video_jobs
+     set status='failed',
+         error_message=left(coalesce(nullif(trim(p_message),''),'El runner 9apes no pudo iniciar.'),700),
+         updated_at=now()
+   where id=p_job_id and user_id=auth.uid() and status='queued';
+  return found;
+end;
+$$;
+revoke all on function public.fail_vsa_9apes_cpu_job(uuid,text) from public, anon;
+grant execute on function public.fail_vsa_9apes_cpu_job(uuid,text) to authenticated;
