@@ -17,7 +17,6 @@ concurrency:
 
 jobs:
   render:
-    # This must match the runner label registered by the 9apes organization.
     runs-on: [self-hosted, linux, x64, 9apes-2vcpu-ubuntu-2404]
     timeout-minutes: 60
     steps:
@@ -33,14 +32,15 @@ jobs:
           test -n "${SUPABASE_SERVICE_ROLE_KEY:-}"
           test -n "${APP_ORIGIN:-}"
           case "$APP_ORIGIN" in https://*) ;; *) echo "APP_ORIGIN must use HTTPS"; exit 1;; esac
-          test -n "${{ inputs.job_id }}"
+          test -n "${JOB_ID}"
         env:
+          JOB_ID: ${{ inputs.job_id }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}
 
-      - name: Install Node and Chromium
+      - name: Install Node 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -56,13 +56,62 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-vsa-cpu-render-
 
-      - name: Install CPU renderer dependencies
+      # A warm runner/cache must not repeat npm resolution, Chromium downloads,
+      # or apt dependency installation on every video request.
+      - name: Reuse cached Node and Chromium runtime
+        id: runtime
         working-directory: video-studio-ai/cpu-render-worker
+        shell: bash
         run: |
-          npm install --no-audit --no-fund --prefer-offline
-          npx playwright install --with-deps chromium
+          set -euo pipefail
+
+          if node -e "const p=require('./node_modules/playwright/package.json');process.exit(p.version==='1.58.2'?0:1)" >/dev/null 2>&1; then
+            echo "node_modules=cache-hit" >> "$GITHUB_OUTPUT"
+          else
+            npm install --no-audit --no-fund --prefer-offline
+            echo "node_modules=installed" >> "$GITHUB_OUTPUT"
+          fi
+
+          chromium_path="$(node -e "const {chromium}=require('playwright');process.stdout.write(chromium.executablePath())")"
+          if [ -x "$chromium_path" ]; then
+            echo "chromium=cache-hit" >> "$GITHUB_OUTPUT"
+          else
+            npx playwright install chromium
+            echo "chromium=installed" >> "$GITHUB_OUTPUT"
+          fi
+
+          missing_libraries="$(ldd "$chromium_path" 2>/dev/null | grep 'not found' || true)"
+          if [ -n "$missing_libraries" ]; then
+            echo "Chromium system libraries missing; installing only the missing OS prerequisites."
+            npx playwright install-deps chromium
+            echo "system_deps=installed" >> "$GITHUB_OUTPUT"
+          else
+            echo "system_deps=already-present" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Measure request-to-render-start delay
+        id: timing
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          set -euo pipefail
+          created_at="$(curl --silent --show-error --fail             "$SUPABASE_URL/rest/v1/video_jobs?select=created_at&id=eq.$JOB_ID"             -H "apikey: $SUPABASE_SERVICE_ROLE_KEY"             -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY"             | jq -r '.[0].created_at // empty')"
+          if [ -n "$created_at" ]; then
+            created_epoch="$(date -u -d "$created_at" +%s)"
+            now_epoch="$(date -u +%s)"
+            wait_seconds=$((now_epoch-created_epoch))
+            echo "queue_wait_seconds=$wait_seconds" >> "$GITHUB_OUTPUT"
+            echo "Supabase job creation to render command start: $wait_seconds seconds."
+          else
+            echo "queue_wait_seconds=unknown" >> "$GITHUB_OUTPUT"
+            echo "Queue delay could not be measured; render will continue."
+          fi
 
       - name: Execute one-shot 2D render
+        id: render
         working-directory: video-studio-ai/cpu-render-worker
         env:
           VSA_ON_DEMAND_JOB: "1"
@@ -71,7 +120,17 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}
-        run: node run-job.mjs
+        shell: bash
+        run: |
+          set -euo pipefail
+          started="$(date -u +%s)"
+          set +e
+          node run-job.mjs
+          result=$?
+          set -e
+          finished="$(date -u +%s)"
+          echo "render_seconds=$((finished-started))" >> "$GITHUB_OUTPUT"
+          exit "$result"
 
       - name: Mark job failed when the runner cannot finish
         if: failure()
@@ -108,8 +167,26 @@ jobs:
               --data "{\"p_job_id\":\"$JOB_ID\"}" || true
           fi
 
-      - name: Remove temporary runner workspace
+      - name: Publish CPU startup and render timings
         if: always()
         shell: bash
+        env:
+          QUEUE_WAIT: ${{ steps.timing.outputs.queue_wait_seconds }}
+          RENDER_SECONDS: ${{ steps.render.outputs.render_seconds }}
+          NODE_CACHE: ${{ steps.runtime.outputs.node_modules }}
+          CHROMIUM_CACHE: ${{ steps.runtime.outputs.chromium }}
+          SYSTEM_DEPS: ${{ steps.runtime.outputs.system_deps }}
         run: |
-          rm -rf "$GITHUB_WORKSPACE/video-studio-ai/cpu-render-worker/node_modules"
+          {
+            echo "### VIDEO STUDIO AI · 9apes CPU timing"
+            echo ""
+            echo "| Measurement | Result |"
+            echo "|---|---:|"
+            echo "| Supabase job creation → render command start | ${QUEUE_WAIT:-not measured} seconds |"
+            echo "| 2D render + upload command | ${RENDER_SECONDS:-not completed} seconds |"
+            echo "| Node dependency state | ${NODE_CACHE:-not reached} |"
+            echo "| Chromium state | ${CHROMIUM_CACHE:-not reached} |"
+            echo "| Chromium OS dependencies | ${SYSTEM_DEPS:-not reached} |"
+            echo ""
+            echo "These are measured timings for this run, not a guaranteed service-level target."
+          } >> "$GITHUB_STEP_SUMMARY"

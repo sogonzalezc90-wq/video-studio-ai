@@ -80,3 +80,14 @@ test("9apes monthly reservation matches the agreed 2,900-minute application stop
   assert.match(proxy,/2,900 minutos/);
   assert.doesNotMatch(proxy,/2,400 minutos/);
 });
+test("9apes warm starts reuse cached Playwright and Chromium and report measured timings",()=>{
+  const workflow=fs.readFileSync(path.join(root,"../.github/workflows/9apes-on-demand-cpu-render.yml"),"utf8");
+  assert.match(workflow,/node_modules\/playwright\/package\.json/);
+  assert.match(workflow,/chromium\.executablePath\(\)/);
+  assert.match(workflow,/playwright install-deps chromium/);
+  assert.doesNotMatch(workflow,/playwright install --with-deps chromium/);
+  assert.doesNotMatch(workflow,/rm -rf .*node_modules/);
+  assert.match(workflow,/queue_wait_seconds/);
+  assert.match(workflow,/render_seconds/);
+  assert.match(workflow,/GITHUB_STEP_SUMMARY/);
+});
