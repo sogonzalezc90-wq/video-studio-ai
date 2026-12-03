@@ -88,7 +88,8 @@
       const response=await fetch("/api/cpu-render",{method:"GET",cache:"no-store",headers:{authorization:"Bearer "+data.session.access_token}});
       const result=await response.json().catch(()=>({}));
       if(!response.ok||!result.available){
-        set("No conectado: el trabajador CPU remoto no está configurado o no responde. No se iniciará producción local ni se utilizará un servicio de pago.");
+        const detail=String(result.message||"El trabajador CPU remoto no está configurado o no responde.");
+        set("No conectado: "+detail+" No se iniciará producción local ni se utilizará un servicio de pago.");
         return false;
       }
       const testedSeconds=Number(result.capabilities?.testedDurationSeconds||0);
