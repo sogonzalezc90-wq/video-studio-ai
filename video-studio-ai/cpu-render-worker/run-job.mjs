@@ -32,8 +32,8 @@ const patch=async values=>request("/rest/v1/video_jobs?id=eq."+encodeURIComponen
 });
 await patch({status:"processing",progress:1,claimed_at:new Date().toISOString(),attempts:Number(row.attempts||0)+1,error_message:null});
 const job={
-  id:row.id,user:{id:row.user_id},accessToken:payload.accessToken,refreshToken:payload.refreshToken,
-  expiresAt:Number(payload.expiresAt)||0,manifest:payload.manifest,status:"queued",progress:0,updatedAt:Date.now()
+  id:row.id,user:{id:row.user_id},accessToken:session.access_token,refreshToken:session.refresh_token,
+  expiresAt:Number(session.expires_at)||0,manifest:payload.manifest,status:"queued",progress:0,updatedAt:Date.now()
 };
 try{
   await renderOnCpu(job);
