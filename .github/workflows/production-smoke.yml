@@ -1,13 +1,6 @@
 name: Verify VIDEO STUDIO AI production assets and CPU gating
 
 on:
-  push:
-    branches: ["main"]
-    paths:
-      - "video-studio-ai/public/**"
-      - "video-studio-ai/functions/**"
-      - "video-studio-ai/cpu-render-worker/**"
-      - ".github/workflows/production-smoke.yml"
   workflow_dispatch:
   workflow_run:
     workflows: ["Manual deploy to Cloudflare Pages"]
