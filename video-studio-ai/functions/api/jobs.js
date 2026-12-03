@@ -74,18 +74,6 @@ async function userAuth(request, env) {
   if(!verified.ok) return {error:json({ok:false,error:"invalid_session",message:"Tu sesión no es válida. Vuelve a iniciar sesión."},401)};
   return {base,token,user:await verified.json(),key:env.SUPABASE_ANON_KEY};
 }
-async function reserveFreeAiQuota(auth,kind) {
-  const response=await fetch(auth.base+"/rest/v1/rpc/reserve_vsa_ai_quota",{
-    method:"POST",
-    headers:{apikey:auth.key,authorization:"Bearer "+auth.token,"content-type":"application/json"},
-    body:JSON.stringify({p_kind:kind})
-  });
-  const result=await response.json().catch(()=>0);
-  if(!response.ok)throw new Error("No se pudo comprobar el cupo gratuito de IA. Aplica la migración 202611230003_free_ai_quota.sql. "+JSON.stringify(result).slice(0,300));
-  return Number(result)||0;
-}
-
-
 async function reserveSpeechifyCharacters(auth,characters){
   const response=await fetch(auth.base+"/rest/v1/rpc/reserve_vsa_speechify_characters",{method:"POST",headers:{apikey:auth.key,authorization:"Bearer "+auth.token,"content-type":"application/json"},body:JSON.stringify({p_characters:characters})});
   const result=await response.json().catch(()=>0);
@@ -278,8 +266,6 @@ export async function onRequestPost({request,env}) {
       if(!assetCheck.ok||referenceAssetIds.some(id=>!ownedVisualAssets.has(id)))
         return json({ok:false,error:"reference_asset_not_owned",message:"Una referencia no pertenece a los recursos visuales guardados en este proyecto."},403);
     }
-    const imageQuota=await reserveFreeAiQuota(imageAuth,"image");
-    if(!imageQuota)return json({ok:false,error:"free_quota_exhausted",message:"Se alcanzó el límite interno gratuito de 30 imágenes por día. Los fotogramas ya guardados se conservan y podrás continuar después del reinicio del cupo. No se intentó usar un servicio de pago."},429);
     // Text-to-image works without an uploaded reference. Image-to-image uses only
     // references verified as assets owned by this user and project.
     let result;
@@ -322,7 +308,7 @@ export async function onRequestPost({request,env}) {
     if(!result||typeof result.image!=="string"||!result.image.length)
       return json({ok:false,error:"empty_model_response",message:"El modelo no devolvió una imagen. No se realizó ningún cargo alternativo."},502);
 
-    return json({ok:true,image:result.image,model:IMAGE_MODEL,billing:"workers-ai-free-allocation-with-daily-app-cap",reference_count:referenceImages.length});
+    return json({ok:true,image:result.image,model:IMAGE_MODEL,billing:"workers-ai-free-allocation-only-no-app-image-cap",reference_count:referenceImages.length});
   } catch(error) {
     const detail=String(error?.message||error||"Error desconocido").replace(/[\\r\\n]+/g," ").slice(0,900);
     const upstreamStatus=Number(error?.status||error?.statusCode||0)||null;
