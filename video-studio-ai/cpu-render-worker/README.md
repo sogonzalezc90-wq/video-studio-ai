@@ -34,7 +34,7 @@ Expose the service only through HTTPS and restrict inbound access to the Cloudfl
 
 This worker is an HTTP service that must remain running behind HTTPS. 9apes provides temporary GitHub Actions runners for jobs; it is not a persistent HTTP host and a workflow run cannot be used as `CPU_RENDER_URL` after the job ends. Use 9apes only for the validation workflow unless a separate durable runner/service design is implemented.
 
-The worker queue and status map are in memory in this pilot. A restart loses active and queued jobs. Do not expose the production button or promise long-form renders until the service has supervision, durable job state, and a measured memory/time budget. The UI now fails closed when the worker or the Supabase render-library migration is missing.
+The worker queue and status map are in memory in this pilot. This rollout is intentionally fail-closed: the app will not spend image quota or start a render until a durable CPU host, secure HTTPS endpoint, worker secrets, and the required real-output checks are configured. A restart loses active and queued jobs. Do not expose the production button or promise long-form renders until the service has supervision, durable job state, and a measured memory/time budget. The UI now fails closed when the worker or the Supabase render-library migration is missing.
 
 ## API
 
