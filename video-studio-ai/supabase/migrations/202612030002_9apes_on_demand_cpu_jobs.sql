@@ -70,7 +70,7 @@ security definer
 set search_path = pg_catalog, private
 as $$
 begin
-  if current_setting('request.jwt.claim.role', true) <> 'service_role' then
+  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
     raise exception 'service_role_required' using errcode = '42501';
   end if;
   delete from private.vsa_cpu_job_sessions where job_id=p_job_id;
