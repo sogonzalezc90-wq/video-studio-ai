@@ -29,9 +29,9 @@ jobs:
             "/pose-rig-engine.js?v=20261130-cpu-rig6" \
             "/motion-engine.js?v=20261130-master-frame-cpu4" \
             "/film-renderer.js?v=20261202-shot-audio7" \
-            "/cpu-render-client.js?v=20261203-infra-clarity1" \
-            "/production-ui.js?v=20261203-infra-clarity1" \
-            "/video-maker.js?v=20261203-infra-clarity1"; do
+            "/cpu-render-client.js?v=20261203-quota-clarity2" \
+            "/production-ui.js?v=20261203-quota-clarity2" \
+            "/video-maker.js?v=20261203-quota-clarity2"; do
             has "$asset" "$html" || { echo "Missing deployed asset reference: $asset"; exit 1; }
           done
           has "ese código no crea ni enciende una máquina Linux persistente" "$html" || { echo "Missing honest infrastructure status in production UI"; exit 1; }
