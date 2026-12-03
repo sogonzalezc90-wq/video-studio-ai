@@ -82,7 +82,7 @@ test("semantic analysis is not blocked by the unrelated eight-per-day database c
 });
 
 test("weekly five-film target is distinguished from daily image and analysis quotas",()=>{
-  assert.match(html,/hasta 5 videos por semana, de hasta 20 minutos cada uno/);
+  assert.match(html,/La meta acordada es producir 5 videos por semana de hasta 20 minutos cada uno/);
   assert.match(html,/no impone un límite diario, semanal ni total a la cantidad de videos solicitados/);
   assert.match(html,/sin proveedor alternativo ni cargos automáticos/);
   assert.doesNotMatch(html,/30 imágenes diarias/);
