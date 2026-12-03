@@ -12,12 +12,15 @@ const jobs=read("functions/api/jobs.js");
 test("production UI describes ephemeral 9apes runners, not a permanent HTTP server",()=>{
   assert.match(html,/trabajo 2D bajo demanda en un runner temporal de 9apes/i);
   assert.match(html,/Cada runner termina al finalizar el trabajo/i);
-  assert.match(html,/no requiere ni utiliza/);
+  assert.match(html,/no requiere ni utiliza un endpoint HTTP persistente/);
   assert.match(html,/GITHUB_ACTIONS_DISPATCH_TOKEN/);
+  assert.doesNotMatch(html,/CPU_RENDER_URL|CPU_RENDER_TOKEN/);
 });
 test("9apes runner setup is described accurately",()=>{
   assert.match(html,/SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(html,/runner 9apes registrado con la etiqueta esperada/);
+  assert.match(client,/waiting_runner/);
+  assert.match(client,/ningún runner 9apes lo ha tomado todavía/);
 });
 test("master-frame generation remains available independently of remote rendering",()=>{
   const start=ui.indexOf('generateImagesButton.addEventListener("click"');
