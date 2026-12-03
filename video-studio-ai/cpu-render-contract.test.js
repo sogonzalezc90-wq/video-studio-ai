@@ -73,3 +73,10 @@ test("the renderer's existing Speechify and rig capability claims remain explici
   assert.match(worker,/testedSpeechifyDialogue: false/);
   assert.match(worker,/testedRigMotion: false/);
 });
+test("9apes monthly reservation matches the agreed 2,900-minute application stop limit",()=>{
+  const migration=read("supabase/migrations/202612030003_9apes_monthly_cap_2900.sql");
+  const proxy=read("functions/api/cpu-render.js");
+  assert.match(migration,/monthly_app_cap constant integer := 2900/);
+  assert.match(proxy,/2,900 minutos/);
+  assert.doesNotMatch(proxy,/2,400 minutos/);
+});
