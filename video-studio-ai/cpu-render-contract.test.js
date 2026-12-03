@@ -35,6 +35,8 @@ test("remote CPU availability and project asset migration are checked before ima
   assert.match(client,/202612020001_register_cpu_video_assets\.sql/);
   assert.match(client,/const workerReady=await checkAvailability\(status\)/);
   assert.match(client,/ningún runner 9apes lo ha tomado todavía/);
+  assert.match(client,/NO confirma que haya un runner conectado o un CPU asignado/);
+  assert.doesNotMatch(client,/Trabajador CPU 9apes disponible/);
   const mainProduction=ui.slice(ui.indexOf("window.VSAProduce2DFilm"));
   assert.ok(mainProduction.indexOf("checkAvailability(outputStatus)")<mainProduction.indexOf("VSASemanticInterpreter.analyze(story)"));
   assert.match(ui,/VSANaturalAudio\.verifyAssets\(requestedCues\)/);
