@@ -1,0 +1,71 @@
+name: 9apes on-demand CPU video render
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: Supabase video_jobs UUID
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vsa-9apes-cpu-${{ inputs.job_id }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    # This must match the runner label registered by the 9apes organization.
+    runs-on: [self-hosted, linux, x64, 9apes-2vcpu-ubuntu-2404]
+    timeout-minutes: 60
+    steps:
+      - name: Checkout production source
+        uses: actions/checkout@v4
+
+      - name: Require free-only CPU configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_URL:-}"
+          test -n "${SUPABASE_ANON_KEY:-}"
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}"
+          test -n "${APP_ORIGIN:-}"
+          case "$APP_ORIGIN" in https://*) ;; *) echo "APP_ORIGIN must use HTTPS"; exit 1;; esac
+          test -n "${{ inputs.job_id }}"
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+
+      - name: Install Node and Chromium
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: video-studio-ai/cpu-render-worker/package.json
+
+      - name: Install CPU renderer dependencies
+        working-directory: video-studio-ai/cpu-render-worker
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Execute one-shot 2D render
+        working-directory: video-studio-ai/cpu-render-worker
+        env:
+          VSA_ON_DEMAND_JOB: "1"
+          VSA_VIDEO_JOB_ID: ${{ inputs.job_id }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+        run: node run-job.mjs
+
+      - name: Remove temporary runner workspace
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$GITHUB_WORKSPACE/video-studio-ai/cpu-render-worker/node_modules"
