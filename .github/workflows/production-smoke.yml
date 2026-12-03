@@ -39,8 +39,10 @@ jobs:
           has "no es un límite diario de análisis" "$html" || { echo "Daily analysis cap is still described in the production UI"; exit 1; }
           has "CPU_RENDER_URL" "$html" || { echo "Missing CPU endpoint setup guidance"; exit 1; }
           has "CPU_RENDER_TOKEN" "$html" || { echo "Missing CPU secret setup guidance"; exit 1; }
+          has "no impone un máximo diario ni semanal de videos" "$html" || { echo "Missing uncapped video creation policy"; exit 1; }
+          has "no aplica un tope diario propio a la generación de imágenes" "$html" || { echo "Missing provider-only image quota policy"; exit 1; }
 
-          cpu_client=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/cpu-render-client.js?v=20261203-infra-clarity1")
+          cpu_client=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/cpu-render-client.js?v=20261203-no-video-cap3")
           cpu_proxy=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/api/cpu-render" -H "Accept: application/json" -o /tmp/cpu-proxy-body -w "%{http_code}" || true)
           has "checkAvailability" "$cpu_client" || { echo "Remote CPU client is missing readiness check"; exit 1; }
           has "No se iniciará el render ni se utilizará el procesador local" "$cpu_client" || { echo "Remote CPU client no longer fails closed"; exit 1; }
