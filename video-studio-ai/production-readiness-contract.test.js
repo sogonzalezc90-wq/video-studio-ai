@@ -8,6 +8,7 @@ const ui=read("public/production-ui.js");
 const client=read("public/cpu-render-client.js");
 const proxy=read("functions/api/cpu-render.js");
 const worker=read("cpu-render-worker/server.mjs");
+const jobs=read("functions/api/jobs.js");
 
 test("production UI distinguishes worker software from a provisioned persistent host",()=>{
   assert.match(html,/ese código no crea ni enciende una máquina Linux persistente/i);
@@ -67,4 +68,21 @@ test("only a healthy CPU-only worker with authenticated capability checks is acc
   assert.match(proxy,/health\.gpu!==false/);
   assert.match(proxy,/\/v1\/capabilities/);
   assert.match(proxy,/startsWith\(\"https:\/\/\"\)/);
+});
+
+test("semantic analysis is not blocked by the unrelated eight-per-day database counter",()=>{
+  const start=jobs.indexOf('if(body.action==="interpret_story")');
+  const end=jobs.indexOf('if(body.action==="list_speechify_voices")',start);
+  const semantic=jobs.slice(start,end);
+  assert.ok(start>=0&&end>start);
+  assert.doesNotMatch(semantic,/reserveFreeAiQuota\(semanticAuth,"interpret"\)/);
+  assert.doesNotMatch(semantic,/semantic_daily_quota_exhausted/);
+  assert.match(semantic,/workers_ai_free_quota_exhausted/);
+  assert.match(semantic,/provider-free-allocation-only-no-paid-fallback/);
+});
+
+test("weekly five-film target is distinguished from daily image and analysis quotas",()=>{
+  assert.match(html,/hasta 5 videos por semana, de hasta 20 minutos cada uno/);
+  assert.match(html,/30 imágenes diarias/);
+  assert.match(html,/no es un límite diario de análisis/);
 });
