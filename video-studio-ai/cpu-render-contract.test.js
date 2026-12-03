@@ -70,3 +70,11 @@ test("production stays blocked until Speechify dialogue and real rig motion are 
   assert.match(proxy,/diálogo Speechify sincronizado/);
   assert.match(proxy,/movimiento comprobado de personajes\/objetos/);
 });
+
+test("CPU worker accepts more than three waiting jobs without an artificial queue cap",()=>{
+  const worker=read("cpu-render-worker/server.mjs");
+  assert.doesNotMatch(worker,/MAX_QUEUE/);
+  assert.doesNotMatch(worker,/cpu_queue_full/);
+  assert.match(worker,/queue\.push\(job\)/);
+  assert.match(worker,/while \(queue\.length\)/);
+});
