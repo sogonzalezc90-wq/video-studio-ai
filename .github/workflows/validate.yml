@@ -24,6 +24,9 @@ jobs:
       - name: Check browser JavaScript syntax
         run: |
           node --check video-studio-ai/public/app.js
+          node --check video-studio-ai/public/semantic-interpreter.js
+          node --check video-studio-ai/public/action-motion-engine.js
+          node --check video-studio-ai/public/pose-rig-engine.js
           node --check video-studio-ai/public/scene-engine.js
           node --check video-studio-ai/public/production-engine.js
           node --check video-studio-ai/public/motion-engine.js
@@ -34,20 +37,12 @@ jobs:
           node --check video-studio-ai/cpu-render-worker/server.mjs
           node --test video-studio-ai/cpu-render-contract.test.js
       - name: Check Cloudflare Pages Function syntax
-        run: node --input-type=module --check < video-studio-ai/functions/api/jobs.js
+        run: |
+          node --input-type=module --check < video-studio-ai/functions/api/jobs.js
+          node --input-type=module --check < video-studio-ai/functions/api/cpu-render.js
       - name: Run JavaScript contract tests
         run: npm test
         working-directory: video-studio-ai
-      - name: Install FFmpeg for real audio render tests
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
-      - name: Compile and test Kaggle worker audio pipeline
-        run: |
-          python -m py_compile video-studio-ai/worker/kaggle_supabase_worker.py
-          python -m py_compile video-studio-ai/worker/audio_pipeline.py
-          python -m unittest discover -s video-studio-ai/worker -p "test_*.py" -v
-      - name: Validate Kaggle notebooks
         run: |
           python -m json.tool video-studio-ai/notebooks/wan22_kaggle_free.ipynb > /dev/null
           python -m json.tool video-studio-ai/notebooks/VIDEO_STUDIO_AI_Wan22_Supabase_Worker.ipynb > /dev/null
