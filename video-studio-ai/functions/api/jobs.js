@@ -149,11 +149,6 @@ export async function onRequestPost({request,env}) {
         return json({ok:false,error:"invalid_story",message:"El guion debe contener entre 30 y 24,000 caracteres."},400);
       if(!env.AI?.run)
         return json({ok:false,error:"semantic_interpreter_unavailable",message:"El binding gratuito Workers AI (AI) no está disponible. No se usará un analizador antiguo ni un proveedor alternativo."},503);
-      let reserved=0;
-      try{reserved=await reserveFreeAiQuota(semanticAuth,"interpret");}
-      catch(error){return json({ok:false,error:"semantic_quota_check_failed",message:"No se pudo verificar el cupo gratuito del intérprete. Aplica la migración 202611300001_semantic_interpreter_quota.sql. "+String(error.message||error).slice(0,180)},503);}
-      if(!reserved)
-        return json({ok:false,error:"semantic_daily_quota_exhausted",message:"Se alcanzó el límite preventivo diario del intérprete semántico. No se llamará a otro proveedor ni se generará ningún cargo."},429);
       const systemPrompt=[
         "Eres un intérprete semántico de guiones audiovisuales. Analiza la historia completa y devuelve EXCLUSIVAMENTE JSON válido, sin Markdown ni comentarios.",
         `Contrato: {"globalInstructions":string,"characters":[{"name":string,"description":string,"kind":string}],"scenes":[{"title":string,"description":string,"durationSeconds":number|null,"types":[string],"mood":string,"characters":[string],"actions":[{"actor":string,"verb":string,"target":string,"manner":string,"start":string,"end":string}],"shots":[{"number":string,"title":string,"description":string,"durationSeconds":number|null,"dialogues":[{"character":string,"text":string}],"actions":[{"actor":string,"verb":string,"target":string,"manner":string}]}]}]}.`,
@@ -203,9 +198,12 @@ export async function onRequestPost({request,env}) {
         const plan=JSON.parse(raw.slice(first,last+1));
         if(!Array.isArray(plan.scenes)||!plan.scenes.length||plan.scenes.length>80)
           throw new Error("La estructura semántica no contiene escenas válidas.");
-        return json({ok:true,plan,model:"@cf/google/gemma-4-26b-a4b-it",billing:"cloudflare-workers-ai-free-allocation-only",reservedInterpretations:reserved});
+        return json({ok:true,plan,model:"@cf/google/gemma-4-26b-a4b-it",billing:"cloudflare-workers-ai-free-allocation-only",quotaPolicy:"provider-free-allocation-only-no-paid-fallback"});
       }catch(error){
-        return json({ok:false,error:"semantic_interpretation_failed",message:"El intérprete no pudo construir una estructura semántica válida: "+String(error?.message||error).slice(0,220)+". No se modificaron los diálogos ni se activó un proveedor alternativo."},502);
+        const detail=String(error?.message||error).slice(0,220);
+        if(quotaError(error)||Number(error?.status||error?.statusCode)===429)
+          return json({ok:false,error:"workers_ai_free_quota_exhausted",message:"Cloudflare Workers AI alcanzó su asignación gratuita disponible. VIDEO STUDIO AI no aplica un límite diario propio al análisis ni llamará a un proveedor alternativo. Espera al reinicio de la cuota gratuita; no se generará ningún cargo."},429);
+        return json({ok:false,error:"semantic_interpretation_failed",message:"El intérprete no pudo construir una estructura semántica válida: "+detail+". No se modificaron los diálogos ni se activó un proveedor alternativo."},502);
       }
     }
     if(body.action==="list_speechify_voices"){
