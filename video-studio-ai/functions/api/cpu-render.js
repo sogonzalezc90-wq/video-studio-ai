@@ -28,7 +28,17 @@ async function forward(url,token,init={}){
 export async function onRequestGet({request,env}){
   const auth=await authenticate(request,env);if(auth.error)return auth.error;
   const config=workerConfig(env);
-  if(!config)return json({ok:true,available:false,mode:"cpu-remote-not-configured"});
+  if(!config){
+    const base=String(env.CPU_RENDER_URL||"").trim();
+    const token=String(env.CPU_RENDER_TOKEN||"");
+    const missing=[];
+    if(!base)missing.push("CPU_RENDER_URL");
+    else if(!base.startsWith("https://"))missing.push("CPU_RENDER_URL debe usar HTTPS");
+    if(!token)missing.push("CPU_RENDER_TOKEN");
+    else if(token.length<32)missing.push("CPU_RENDER_TOKEN debe tener al menos 32 caracteres");
+    return json({ok:true,available:false,mode:"cpu-remote-not-configured",missing,
+      message:"Configuración incompleta del trabajador CPU remoto: "+(missing.join("; ")||"URL o token no válidos")+". No se iniciará producción local ni se utilizará un servicio de pago."});
+  }
   const id=new URL(request.url).searchParams.get("id");
   if(!id){
     try{
