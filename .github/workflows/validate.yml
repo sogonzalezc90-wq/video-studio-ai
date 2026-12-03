@@ -30,6 +30,9 @@ jobs:
           node --check video-studio-ai/public/film-renderer.js
           node --check video-studio-ai/public/production-ui.js
           node --check video-studio-ai/public/video-maker.js
+          node --check video-studio-ai/public/cpu-render-client.js
+          node --check video-studio-ai/cpu-render-worker/server.mjs
+          node --test video-studio-ai/cpu-render-contract.test.js
       - name: Check Cloudflare Pages Function syntax
         run: node --input-type=module --check < video-studio-ai/functions/api/jobs.js
       - name: Run JavaScript contract tests
