@@ -9,6 +9,7 @@ on:
       - "video-studio-ai/worker/**"
       - "video-studio-ai/package.json"
       - ".github/workflows/deploy-pages-manual.yml"
+      - ".github/workflows/production-smoke.yml"
   workflow_dispatch:
     inputs:
       confirm_production:
