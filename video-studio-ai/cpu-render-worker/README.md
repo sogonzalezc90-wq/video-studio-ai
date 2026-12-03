@@ -55,7 +55,7 @@ The current renderer buffers the final MP4 and the offline audio mix in memory. 
 
 The worker uploads the final MP4 to the user's `video-renders` bucket path using that user's session and returns a 24-hour signed URL. The user can download and then delete the video through the app.
 
-No persistent Linux service is provisioned by this repository change. PR #6 adds the worker program and a GitHub Actions workflow that requests a runner with the label `9apes-2vcpu-ubuntu-2404`; this does not prove that such a runner is registered or connected. Even when the temporary workflow runner executes, it must not be used as `CPU_RENDER_URL`: when its job ends, the runner process and temporary filesystem are gone. Provisioning a persistent service, process supervision, HTTPS ingress, and Cloudflare secrets remain separate infrastructure tasks. Do not describe the worker as deployed until its public health endpoint and authenticated capabilities endpoint pass from Cloudflare.
+The repository contains the CPU worker program, but no persistent Linux service is provisioned by this code. PR #6 contains a GitHub Actions workflow that requests a runner with the label `9apes-2vcpu-ubuntu-2404`; this does not prove that such a runner is registered or connected. Even when the temporary workflow runner executes, it must not be used as `CPU_RENDER_URL`: when its job ends, the runner process and temporary filesystem are gone. Provisioning a persistent service, process supervision, HTTPS ingress, and Cloudflare secrets remain separate infrastructure tasks. Do not describe the worker as deployed until its public health endpoint and authenticated capabilities endpoint pass from Cloudflare.
 
 ## Cloudflare Pages proxy configuration
 
