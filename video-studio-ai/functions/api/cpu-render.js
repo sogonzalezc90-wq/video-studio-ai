@@ -113,6 +113,17 @@ export async function onRequestPost({request,env}){
   if(!inserted.response.ok||!Array.isArray(inserted.body)||!inserted.body[0]?.id)
     return json({ok:false,error:"job_persistence_failed",message:"Supabase no pudo guardar el trabajo antes de iniciar el runner."},502);
   const jobId=inserted.body[0].id;
+  const reservation=await supabase(auth,"/rest/v1/rpc/reserve_vsa_9apes_runner_minutes",{
+    method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({p_job_id:jobId})
+  });
+  if(!reservation.response.ok||reservation.body!==true){
+    await supabase(auth,"/rest/v1/video_jobs?id=eq."+encodeURIComponent(jobId),{
+      method:"PATCH",headers:{"content-type":"application/json"},
+      body:JSON.stringify({status:"failed",error_message:"Tope preventivo mensual de 2,400 minutos 9apes alcanzado o falta la migración de presupuesto."})
+    });
+    return failClosed("Se alcanzó el tope preventivo mensual de 2,400 minutos de runner de esta aplicación, o falta aplicar la migración 202612030001_secure_cpu_job_sessions.sql. No se reservarán minutos adicionales.",429);
+  }
   const saved=await supabase(auth,"/rest/v1/rpc/save_vsa_cpu_job_session",{
     method:"POST",headers:{"content-type":"application/json"},
     body:JSON.stringify({
@@ -121,6 +132,7 @@ export async function onRequestPost({request,env}){
     })
   });
   if(!saved.response.ok){
+    await supabase(auth,"/rest/v1/rpc/release_vsa_9apes_runner_minutes",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({p_job_id:jobId})});
     await supabase(auth,"/rest/v1/video_jobs?id=eq."+encodeURIComponent(jobId),{
       method:"PATCH",headers:{"content-type":"application/json"},
       body:JSON.stringify({status:"failed",error_message:"No se pudo guardar la sesión temporal privada. Aplica la migración 202612030001_secure_cpu_job_sessions.sql."})
@@ -130,6 +142,7 @@ export async function onRequestPost({request,env}){
   try{
     await dispatchTo9apes(jobId,env);
   }catch(error){
+    await supabase(auth,"/rest/v1/rpc/release_vsa_9apes_runner_minutes",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({p_job_id:jobId})});
     const message=String(error?.message||error).slice(0,500);
     await supabase(auth,"/rest/v1/video_jobs?id=eq."+encodeURIComponent(jobId),{
       method:"PATCH",headers:{"content-type":"application/json"},
