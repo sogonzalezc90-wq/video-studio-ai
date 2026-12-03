@@ -54,16 +54,18 @@ export async function onRequestGet({request,env}){
         signal:AbortSignal.timeout(5000)
       });
       const capabilities=await capabilityResponse.json().catch(()=>({}));
-      const capabilityMismatch=!capabilityResponse.ok||!capabilities.ok
-        ||capabilities.mode!=="cpu-only"||capabilities.gpu!==false
-        ||Number(capabilities.maxDurationSeconds)<1200||Number(capabilities.maxSegments)<80
-        ||Number(capabilities.testedDurationSeconds)<15||Number(capabilities.testedSegments)<1
-        ||capabilities.testedRealAudio!==true
-        ||capabilities.testedSpeechifyDialogue!==true
-        ||capabilities.testedRigMotion!==true;
-      if(capabilityMismatch)
-        return json({ok:true,available:false,mode:"cpu-remote-capability-mismatch",
-          message:"Producción bloqueada: el trabajador todavía no acredita en una prueba real el MP4 de 15 s, audio, diálogos Speechify y movimiento de rigs, además del límite configurado de 20 min y 80 segmentos. No se consumirán imágenes ni minutos CPU."},503);
+      const pendingChecks=[];
+      if(!capabilityResponse.ok||!capabilities.ok)pendingChecks.push("endpoint autenticado de capacidades");
+      if(capabilities.mode!=="cpu-only"||capabilities.gpu!==false)pendingChecks.push("ejecución exclusivamente CPU, sin GPU");
+      if(Number(capabilities.maxDurationSeconds)<1200)pendingChecks.push("límite configurado de 20 minutos");
+      if(Number(capabilities.maxSegments)<80)pendingChecks.push("límite configurado de 80 segmentos");
+      if(Number(capabilities.testedDurationSeconds)<15||Number(capabilities.testedSegments)<1)pendingChecks.push("MP4 real de prueba de 15 segundos");
+      if(capabilities.testedRealAudio!==true)pendingChecks.push("pista de audio real");
+      if(capabilities.testedSpeechifyDialogue!==true)pendingChecks.push("diálogo Speechify sincronizado");
+      if(capabilities.testedRigMotion!==true)pendingChecks.push("movimiento comprobado de personajes/objetos");
+      if(pendingChecks.length)
+        return json({ok:true,available:false,mode:"cpu-remote-capability-mismatch",pendingChecks,
+          message:"Producción bloqueada. Validaciones pendientes: "+pendingChecks.join("; ")+". No se consumirán imágenes ni minutos CPU."},503);
       return json({ok:true,available:true,mode:"cpu-only",health:{
         architecture:health.architecture,cpuThreads:health.cpuThreads,
         totalMemoryBytes:health.totalMemoryBytes,active:health.active,queued:health.queued
