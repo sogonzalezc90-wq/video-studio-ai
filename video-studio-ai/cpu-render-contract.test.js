@@ -66,5 +66,7 @@ test("production stays blocked until Speechify dialogue and real rig motion are 
   assert.match(proxy,/capabilities\.testedRealAudio!==true/);
   assert.match(proxy,/capabilities\.testedSpeechifyDialogue!==true/);
   assert.match(proxy,/capabilities\.testedRigMotion!==true/);
-  assert.match(proxy,/Producción bloqueada: el trabajador todavía no acredita en una prueba real/);
+  assert.match(proxy,/Producción bloqueada\. Validaciones pendientes:/);
+  assert.match(proxy,/diálogo Speechify sincronizado/);
+  assert.match(proxy,/movimiento comprobado de personajes\/objetos/);
 });
