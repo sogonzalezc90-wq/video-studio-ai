@@ -171,7 +171,9 @@ export async function onRequestPost({request,env}) {
             {role:"system",content:systemPrompt},
             {role:"user",content:"Interpreta este guion en español. Conserva exactamente los diálogos:\\n\\n"+story}
           ],
-          max_tokens:7000,temperature:0.1
+          max_completion_tokens:7000,temperature:0.1,
+          response_format:{type:"json_object"},
+          chat_template_kwargs:{enable_thinking:false}
         });
         // Workers AI model responses can include explanatory text or fenced JSON.
         // Extract one balanced object instead of relying on the last brace in the response.
