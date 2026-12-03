@@ -54,7 +54,7 @@
         };
         status.textContent=(job.statusMessage||labels[job.status]||"Procesando en CPU remoto…")
           +(job.runner?.name?" · Runner: "+job.runner.name:"")
-          (job.progress?" "+job.progress+"%":"");
+          +(job.progress?" "+job.progress+"%":"");
       }else if(status&&job.progress)status.textContent="Render CPU remoto · "+job.progress+"%";
       if(job.status==="failed")throw new Error(job.error||job.statusMessage||"El trabajador CPU no pudo completar el MP4.");
       if(job.status==="completed"){
