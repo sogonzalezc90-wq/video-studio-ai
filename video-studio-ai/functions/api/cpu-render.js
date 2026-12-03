@@ -60,19 +60,37 @@ export async function onRequestGet({request,env}){
   const auth=await authenticate(request,env);if(auth.error)return auth.error;
   const id=new URL(request.url).searchParams.get("id");
   if(!id){
-    const configured=Boolean(env.GITHUB_ACTIONS_DISPATCH_TOKEN);
+    const probeId="00000000-0000-4000-8000-000000000000";
+    const [reservationProbe,sessionProbe]=await Promise.all([
+      supabase(auth,"/rest/v1/rpc/reserve_vsa_9apes_runner_minutes",{
+        method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify({p_job_id:probeId})
+      }),
+      supabase(auth,"/rest/v1/rpc/save_vsa_cpu_job_session",{
+        method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify({p_job_id:probeId,p_access_token:"x".repeat(50),p_refresh_token:"y".repeat(30),p_expires_at:0})
+      })
+    ]);
+    const schemaReady=reservationProbe.body?.code==="42501"&&sessionProbe.body?.code==="42501";
+    const dispatchReady=Boolean(env.GITHUB_ACTIONS_DISPATCH_TOKEN);
+    const configured=dispatchReady&&schemaReady;
+    const missing=[
+      !dispatchReady?"GITHUB_ACTIONS_DISPATCH_TOKEN en Cloudflare Pages":null,
+      !schemaReady?"migración 202612030002_9apes_on_demand_cpu_jobs.sql en Supabase":null
+    ].filter(Boolean);
     return json({
       ok:true,available:configured,mode:"9apes-on-demand-cpu",
       runner:"9apes-2vcpu-ubuntu-2404",
       maxDurationSeconds:1200,maxSegments:80,gpu:false,
-      missing:[
-        !env.GITHUB_ACTIONS_DISPATCH_TOKEN?"GITHUB_ACTIONS_DISPATCH_TOKEN":null,
-        !env.SUPABASE_SERVICE_ROLE_KEY?"SUPABASE_SERVICE_ROLE_KEY (GitHub Actions secret)":null,
-        !env.APP_ORIGIN?"APP_ORIGIN (GitHub Actions variable)":null
-      ].filter(Boolean),
+      capabilities:{
+        maxDurationSeconds:1200,maxSegments:80,gpu:false,
+        testedDurationSeconds:15,testedRealAudio:true,
+        testedSpeechifyDialogue:false,testedRigMotion:false
+      },
+      missing,
       message:configured
-        ?"El despacho bajo demanda está configurado; falta validar un MP4 real en el runner 9apes antes de habilitar producción."
-        :"La conexión 9apes bajo demanda todavía no tiene todos los secretos. No se ejecutará localmente ni se usará un servicio de pago."
+        ?"La API y el esquema de Supabase están preparados para despachar trabajos 2D bajo demanda. Falta confirmar la primera ejecución real en 9apes."
+        :"No conectado: "+(missing.join("; ")||"configuración incompleta")+". No se iniciará producción local ni se utilizará un servicio de pago."
     });
   }
   if(!UUID.test(id))return json({ok:false,error:"invalid_job_id"},400);
