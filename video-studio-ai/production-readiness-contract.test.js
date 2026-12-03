@@ -83,6 +83,16 @@ test("semantic analysis is not blocked by the unrelated eight-per-day database c
 
 test("weekly five-film target is distinguished from daily image and analysis quotas",()=>{
   assert.match(html,/hasta 5 videos por semana, de hasta 20 minutos cada uno/);
-  assert.match(html,/30 imágenes diarias/);
-  assert.match(html,/no es un límite diario de análisis/);
+  assert.match(html,/no impone un máximo diario ni semanal de videos/);
+  assert.match(html,/sin proveedor alternativo ni cargos automáticos/);
+  assert.doesNotMatch(html,/30 imágenes diarias/);
+  assert.doesNotMatch(jobs,/reserveFreeAiQuota\(imageAuth,"image"\)/);
+  assert.doesNotMatch(jobs,/límite interno gratuito de 30 imágenes/);
+});
+
+test("video submission has no artificial three-job or daily/weekly count cap",()=>{
+  assert.doesNotMatch(worker,/MAX_QUEUE/);
+  assert.doesNotMatch(worker,/cpu_queue_full/);
+  assert.match(worker,/while \(queue\.length\)/);
+  assert.match(worker,/maxDurationSeconds: 1200, maxSegments: 80/);
 });
