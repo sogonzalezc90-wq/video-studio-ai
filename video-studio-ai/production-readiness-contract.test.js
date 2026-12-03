@@ -51,7 +51,9 @@ test("worker capabilities cannot claim Speechify dialogue or rig motion as valid
   assert.match(worker,/testedRigMotion: false/);
   assert.match(proxy,/capabilities\.testedSpeechifyDialogue!==true/);
   assert.match(proxy,/capabilities\.testedRigMotion!==true/);
-  assert.match(proxy,/Producción bloqueada: el trabajador todavía no acredita en una prueba real/);
+  assert.match(proxy,/Producción bloqueada\. Validaciones pendientes:/);
+  assert.match(proxy,/diálogo Speechify sincronizado/);
+  assert.match(proxy,/movimiento comprobado de personajes\/objetos/);
 });
 
 test("worker requires original master-image identity and storage path",()=>{
