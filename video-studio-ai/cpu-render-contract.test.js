@@ -78,3 +78,17 @@ test("CPU worker accepts more than three waiting jobs without an artificial queu
   assert.match(worker,/queue\.push\(job\)/);
   assert.match(worker,/while \(queue\.length\)/);
 });
+
+test("9apes jobs are durable in Supabase and renderer runs once without an HTTP listener",()=>{
+  const runner=read("cpu-render-worker/run-job.mjs");
+  const worker=read("cpu-render-worker/server.mjs");
+  const migration=read("migrations/202612030001_secure_cpu_job_sessions.sql");
+  assert.match(runner,/get_vsa_cpu_job_session/);
+  assert.match(runner,/video_jobs/);
+  assert.match(runner,/status:"completed"/);
+  assert.match(worker,/export async function renderOnCpu/);
+  assert.match(worker,/VSA_ON_DEMAND_JOB !== "1"/);
+  assert.match(migration,/private\\.vsa_cpu_job_sessions/);
+  assert.match(migration,/get_vsa_cpu_job_session/);
+  assert.match(migration,/clear_vsa_cpu_job_session/);
+});
