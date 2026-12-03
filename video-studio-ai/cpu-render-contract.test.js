@@ -56,7 +56,8 @@ test("9apes workflow uses an on-demand self-hosted CPU runner and no persistent 
   const workflow=fs.readFileSync(path.join(root,"../.github/workflows/9apes-on-demand-cpu-render.yml"),"utf8");
   assert.match(workflow,/workflow_dispatch/);
   assert.match(workflow,/run-name: 9apes CPU render/);
-  assert.match(workflow,/self-hosted, linux, x64, 9apes-2vcpu-ubuntu-2404/);
+  assert.match(workflow,/runs-on: 9apes-2vcpu-ubuntu-2404/);
+  assert.doesNotMatch(workflow,/runs-on: \\[self-hosted, linux, x64, 9apes-2vcpu-ubuntu-2404\\]/);
   assert.match(workflow,/timeout-minutes: 60/);
   const proxy=read("functions/api/cpu-render.js");
   assert.doesNotMatch(proxy,/CPU_RENDER_URL|CPU_RENDER_TOKEN/);
