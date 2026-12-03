@@ -188,7 +188,7 @@
       exportButton.disabled=true;
       try{
         const workerReady=await window.VSACpuRenderer?.checkAvailability?.(exportStatus);
-        if(!workerReady)throw new Error(exportStatus.textContent||"El trabajador CPU remoto no está disponible. No se generarán imágenes.");
+        if(!workerReady)throw new Error(exportStatus.textContent||"El runner CPU de 9apes no está disponible. No se generarán imágenes.");
         if(manifest.audioVersion!==window.VSASceneEngine.audioVersion
             ||!manifest.segments.every(segment=>Array.isArray(segment.audioSources)&&segment.audioSources.length
               &&segment.audioSources.every(source=>Array.isArray(source.cues)))){
@@ -349,9 +349,9 @@
 
     const outputStatus=$("video-message")||$("production-generation-status");
     if(!window.VSACpuRenderer?.checkAvailability)
-      throw new Error("El comprobador del trabajador CPU remoto no está cargado. No se consumirán cuotas de imágenes.");
+      throw new Error("El comprobador del runner CPU de 9apes no está cargado. No se consumirán cuotas de imágenes.");
     const workerReady=await window.VSACpuRenderer.checkAvailability(outputStatus);
-    if(!workerReady)throw new Error(outputStatus?.textContent||"El trabajador CPU remoto no está disponible. No se consumirán cuotas de imágenes.");
+    if(!workerReady)throw new Error(outputStatus?.textContent||"El runner CPU de 9apes no está disponible. No se consumirán cuotas de imágenes.");
 
     let manifest=window.VSAActiveManifest;
     const compatible=manifest
@@ -434,7 +434,7 @@
     }
     const stillMissing=manifest.segments.filter(segment=>!segment.assets?.image?.storagePath);
     if(stillMissing.length)throw new Error("Todavía faltan "+stillMissing.length+" imágenes maestras. La producción se detuvo sin sustituirlas ni enviar trabajos externos.");
-    outputStatus.textContent="Todas las imágenes maestras originales están listas. Enviando la producción 2D al trabajador CPU remoto…";
+    outputStatus.textContent="Todas las imágenes maestras originales están listas. Enviando la producción 2D al runner CPU de 9apes…";
     await window.VSACpuRenderer.renderFilm(manifest,outputStatus);
   };
 
