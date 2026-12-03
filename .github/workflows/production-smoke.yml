@@ -39,7 +39,7 @@ jobs:
           has "no es un límite diario de análisis" "$html" || { echo "Daily analysis cap is still described in the production UI"; exit 1; }
           has "CPU_RENDER_URL" "$html" || { echo "Missing CPU endpoint setup guidance"; exit 1; }
           has "CPU_RENDER_TOKEN" "$html" || { echo "Missing CPU secret setup guidance"; exit 1; }
-          has "no impone un máximo diario ni semanal de videos" "$html" || { echo "Missing uncapped video creation policy"; exit 1; }
+          has "no impone un límite diario, semanal ni total a la cantidad de videos solicitados" "$html" || { echo "Missing uncapped video creation policy"; exit 1; }
           has "no aplica un tope diario propio a la generación de imágenes" "$html" || { echo "Missing provider-only image quota policy"; exit 1; }
 
           cpu_client=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/cpu-render-client.js?v=20261203-no-video-cap3")
