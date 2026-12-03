@@ -1,70 +1,54 @@
-name: Verify VIDEO STUDIO AI natural audio in production
+name: Verify VIDEO STUDIO AI production assets and CPU gating
+
 on:
   push:
     branches: ["main"]
     paths:
       - "video-studio-ai/public/**"
       - "video-studio-ai/functions/**"
-      - "video-studio-ai/worker/**"
+      - "video-studio-ai/cpu-render-worker/**"
       - ".github/workflows/production-smoke.yml"
   workflow_dispatch:
   workflow_run:
     workflows: ["Manual deploy to Cloudflare Pages"]
     types: [completed]
+
 jobs:
-  natural-audio-smoke:
+  production-smoke:
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
-      - name: Verify natural audio assets deployed and wired to all renderers
+      - name: Verify deployed production assets and fail-closed CPU integration
         env:
           PRODUCTION_URL: https://video-studio-ai.pages.dev
-          ASSET_VERSION: "20261127-natural2"
         run: |
           set -euo pipefail
+          html=$(curl --fail --silent --show-error --location --connect-timeout 5 --max-time 20 "$PRODUCTION_URL/")
           has() { grep -Fq -- "$1" <<< "$2"; }
-          for attempt in $(seq 1 24); do
-            if ! html=$(curl --fail --silent --show-error --location --connect-timeout 4 --max-time 8 "$PRODUCTION_URL/?v=$ASSET_VERSION"); then
-              echo "Attempt $attempt/24: production HTML is not reachable"
-            elif ! has "/natural-audio.js?v=$ASSET_VERSION" "$html"; then
-              echo "Attempt $attempt/24: waiting for natural audio asset version $ASSET_VERSION"
-            else
-              library=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/natural-audio.js?v=$ASSET_VERSION")
-              scene=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/scene-engine.js?v=$ASSET_VERSION")
-              renderer=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/film-renderer.js?v=$ASSET_VERSION")
-              maker=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/video-maker.js?v=$ASSET_VERSION")
-              ok=true
-              for token in '/audio/rain.ogg' '/audio/forest.ogg' '/audio/birds.ogg' '/audio/footsteps.ogg' '/audio/cafe.ogg' '/audio/city.ogg' '/audio/engine.ogg' '/audio/workshop.ogg' '/audio/door.ogg' '/audio/water.ogg' 'decodeAudioData' 'same-origin'; do
-                if ! has "$token" "$library"; then echo "Missing natural library token: $token"; ok=false; fi
-              done
-              for token in 'await window.VSANaturalAudio.load' 'natural.play(master,cue,when,len,ambienceLevel)' 'audioVersion:"20261127-natural2"'; do
-                if ! has "$token" "$scene"; then echo "Missing short-video natural audio token: $token"; ok=false; fi
-              done
-              for token in 'window.VSANaturalAudio.load' 'natural.play(master,cue,segmentStart,duration,level)' 'action:"generate_speech_batch"' 'peak<.002'; do
-                if ! has "$token" "$renderer"; then echo "Missing film natural audio token: $token"; ok=false; fi
-              done
-              if ! has 'stopAudio=await window.VSASceneEngine.buildAudio' "$maker"; then
-                echo "Short-video renderer does not await natural audio loading"; ok=false
-              fi
-              for file in rain forest birds footsteps cafe city engine workshop door water; do
-                bytes=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/audio/$file.ogg" | wc -c)
-                if [ "$bytes" -lt 2048 ]; then echo "Missing or incomplete deployed audio: $file.ogg"; ok=false; fi
-              done
-              forest_bytes=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/audio/forest.ogg" | wc -c)
-              if [ "$forest_bytes" -lt 900000 ] || [ "$forest_bytes" -gt 1300000 ]; then
-                echo "Deployed forest ambience is not the verified clean woodland recording"; ok=false
-              fi
-              if [ "$ok" = true ]; then
-                api=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/api/jobs")
-                if has 'free-allocation-only-no-provider-fallback' "$api" && has 'speechBatchMaxCharacters' "$api"; then
-                  echo "PRODUCTION NATURAL AUDIO LIBRARY VERIFIED"
-                  echo "Recorded rain, forest, birds, footsteps, cafe, city, engine, workshop, door and water are deployed and connected to the short and long video renderers."
-                  exit 0
-                fi
-              fi
-            fi
-            if [ "$attempt" -lt 24 ]; then sleep 10; fi
+          for asset in \
+            "/app.js?v=20261203-library-fix1" \
+            "/natural-audio.js?v=20261202-natural-audio7" \
+            "/scene-engine.js?v=20261202-shot-scoped-audio3" \
+            "/semantic-interpreter.js?v=20261130-semantic2" \
+            "/production-engine.js?v=20261130-semantic-manifest1" \
+            "/action-motion-engine.js?v=20261202-action-map6" \
+            "/pose-rig-engine.js?v=20261130-cpu-rig6" \
+            "/motion-engine.js?v=20261130-master-frame-cpu4" \
+            "/film-renderer.js?v=20261202-shot-audio7" \
+            "/cpu-render-client.js?v=20261203-infra-clarity1" \
+            "/production-ui.js?v=20261203-infra-clarity1" \
+            "/video-maker.js?v=20261203-infra-clarity1"; do
+            has "$asset" "$html" || { echo "Missing deployed asset reference: $asset"; exit 1; }
           done
-          echo "Production natural audio verification did not pass."
-          exit 1
+          has "no creó ni encendió una máquina Linux persistente" "$html" || { echo "Missing honest infrastructure status in production UI"; exit 1; }
+          has "CPU_RENDER_URL" "$html" || { echo "Missing CPU endpoint setup guidance"; exit 1; }
+          has "CPU_RENDER_TOKEN" "$html" || { echo "Missing CPU secret setup guidance"; exit 1; }
+
+          cpu_client=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/cpu-render-client.js?v=20261203-infra-clarity1")
+          cpu_proxy=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/api/cpu-render" -H "Accept: application/json" -o /tmp/cpu-proxy-body -w "%{http_code}" || true)
+          has "checkAvailability" "$cpu_client" || { echo "Remote CPU client is missing readiness check"; exit 1; }
+          has "No se iniciará el render ni se utilizará el procesador local" "$cpu_client" || { echo "Remote CPU client no longer fails closed"; exit 1; }
+          test "$cpu_proxy" = "401" || { echo "Cloudflare CPU proxy should reject unauthenticated requests (HTTP 401); got $cpu_proxy"; exit 1; }
+          echo "PRODUCTION ASSETS VERIFIED"
+          echo "Current UI, remote CPU client and authenticated Cloudflare proxy are deployed. This smoke test does not claim that a persistent CPU host is provisioned or connected."
