@@ -1,16 +1,29 @@
 (() => {
   "use strict";
   const ASSETS = {
-    rain: "/audio/rain.ogg?v=20261127-natural2",
-    forest: "/audio/forest.ogg?v=20261127-natural2",
-    birds: "/audio/birds.ogg?v=20261127-natural2",
-    footsteps: "/audio/footsteps.ogg?v=20261127-natural2",
-    cafe: "/audio/cafe.ogg?v=20261127-natural2",
-    city: "/audio/city.ogg?v=20261127-natural2",
-    engine: "/audio/engine.ogg?v=20261127-natural2",
-    workshop: "/audio/workshop.ogg?v=20261127-natural2",
-    door: "/audio/door.ogg?v=20261127-natural2",
-    water: "/audio/water.ogg?v=20261127-natural2"
+    rain: "/audio/rain.ogg?v=20261202-natural7",
+    forest: "/audio/forest.ogg?v=20261202-natural7",
+    birds: "/audio/birds.ogg?v=20261202-natural7",
+    footsteps: "/audio/footsteps.ogg?v=20261202-natural7",
+    cafe: "/audio/cafe.ogg?v=20261202-natural7",
+    city: "/audio/city.ogg?v=20261202-natural7",
+    engine: "/audio/engine.ogg?v=20261202-natural7",
+    engine_start: "/audio/engine_start.ogg?v=20261202-natural7",
+    workshop: "/audio/workshop.ogg?v=20261202-natural7",
+    door: "/audio/door.ogg?v=20261202-natural7",
+    water: "/audio/water.ogg?v=20261202-natural7",
+    factory: "/audio/factory.ogg?v=20261202-natural7",
+    plant_engine: "/audio/plant_engine.ogg?v=20261202-natural7",
+    pots: "/audio/pots.ogg?v=20261202-natural7",
+    cutlery: "/audio/cutlery.ogg?v=20261202-natural7",
+    car_horn: "/audio/car_horn.wav?v=20261202-natural7",
+    coffee: "/audio/coffee.ogg?v=20261202-natural7",
+    boiling: "/audio/boiling.ogg?v=20261202-natural7",
+    frying: "/audio/frying.ogg?v=20261202-natural7",
+    chopping: "/audio/chopping.ogg?v=20261202-natural7",
+    siren: "/audio/siren.ogg?v=20261202-natural7",
+    alarm: "/audio/alarm.ogg?v=20261202-natural7",
+    medical: "/audio/medical.ogg?v=20261202-natural7"
   };
   const CUES = {
     lluvia:["rain"], rain:["rain"],
@@ -24,13 +37,26 @@
     conversaciones_fondo:["cafe"], chatter:["cafe"], crowd:["cafe"], multitud:["cafe"],
     trafico_calle:["city"], ambiente_calle:["city"], street:["city"], city:["city"],
     ambiente_autodromo:["engine"], ambiente_autobus:["city"], motor_automovil:["engine"], motor_motocicleta:["engine"],
+    engine_start:["engine_start"], arranque_motor:["engine_start"], ignition:["engine_start"],
     car:["engine"], motorcycle:["engine"], racetrack:["engine"], race:["engine"],
     herramientas_taller:["workshop"], workshop:["workshop"], ambiente_construccion:["workshop"],
     construction:["workshop"],
     puerta:["door"], door:["door"],
-    agua:["water"], water:["water"], river:["water"]
+    agua:["water"], water:["water"], river:["water"],
+    ambiente_fabrica:["factory"], ambiente_fábrica:["factory"], ambiente_planta_industrial:["factory"],
+    ambiente_produccion:["factory"], factory:["factory"], industrial:["factory"],
+    motor_industrial:["plant_engine"], motores_industriales:["plant_engine"], motor_planta:["plant_engine"],
+    motores_planta:["plant_engine"], plant_motor:["plant_engine"], banda_transportadora:["factory"],
+    cooking:["pots"], frying:["frying"], boiling:["boiling"], chopping:["chopping"],
+    ollas:["pots"], olla:["pots"], cacerola:["pots"], pots:["pots"],
+    cucharas:["cutlery"], cubiertos:["cutlery"], cutlery:["cutlery"],
+    cafetera:["coffee"], maquina_de_cafe:["coffee"], espresso:["coffee"], coffee:["coffee"],
+    claxon:["car_horn"], cláxon:["car_horn"], bocina:["car_horn"], honk:["car_horn"],
+    sirena_patrulla:["siren"], sirenas_patrulla:["siren"], sirena_ambulancia:["siren"], siren:["siren"],
+    monitor_cardiaco:["medical"], equipo_medico:["medical"], medical:["medical"],
+    sirena:["siren"], alarm:["alarm"]
   };
-  const ONE_SHOT = new Set(["door"]);
+  const ONE_SHOT = new Set(["door", "car_horn", "engine_start", "pots", "cutlery", "coffee", "boiling", "frying", "chopping", "siren", "alarm"]);
   const decoded = new WeakMap();
   function assetKeys(cues) {
     const keys = new Set();
@@ -91,5 +117,38 @@
       }
     };
   }
-  window.VSANaturalAudio = { load, assetKeys, sources: ASSETS, version: "natural2" };
+  const CUE_LABELS={
+    impact:"impactos o choques",skid:"neumáticos derrapando",animal:"rugidos de animales",
+    dog:"ladridos",cat:"maullidos",horse:"relinchos o galopes",bus:"autobús",
+    gym:"gimnasio",train:"tren",aircraft:"avión o helicóptero",insects:"insectos",
+    fire:"fuego",pages:"pasar páginas",elevator:"elevador",cups:"tazas o vasos",
+    cash:"caja registradora",laughter:"risas",school_bell:"timbre escolar",
+    church_bell:"campanas de iglesia",phone:"teléfono",gunshot:"disparos",
+    explosion:"explosiones",glass:"cristales rompiéndose",applause:"aplausos"
+  };
+  function unsupportedCues(cues){
+    return [...new Set((cues||[]).filter(cue=>!assetKeys([cue]).length))];
+  }
+  async function verifyAssets(cues) {
+    const unsupported=unsupportedCues(cues);
+    if(unsupported.length){
+      const labels=unsupported.map(cue=>CUE_LABELS[cue]||cue);
+      throw new Error("Aún no hay grabaciones reales licenciadas para estos efectos: "+labels.join(", ")+". Se detuvo la producción antes de generar imágenes para no sustituirlos por pitidos ni ruido sintético.");
+    }
+    const keys=assetKeys(cues);
+    const context=typeof OfflineAudioContext==="function"?new OfflineAudioContext(1,1,24000):null;
+    if(keys.length&&!context)throw new Error("El navegador no puede validar los archivos de audio antes de producir.");
+    const verified=[];
+    for(const key of keys){
+      const response=await fetch(ASSETS[key],{mode:"same-origin",cache:"force-cache"});
+      if(!response.ok)throw new Error("Falta el archivo de audio '"+key+"' ("+response.status+"). No se generarán imágenes ni se iniciará un video sin los sonidos solicitados.");
+      const bytes=await response.arrayBuffer();
+      if(bytes.byteLength<2048)throw new Error("El archivo de audio '"+key+"' está vacío o incompleto.");
+      try{await context.decodeAudioData(bytes.slice(0));}
+      catch(error){throw new Error("El archivo de audio '"+key+"' no se puede decodificar: "+String(error?.message||error));}
+      verified.push(key);
+    }
+    return {ok:true,keys:verified};
+  }
+  window.VSANaturalAudio = { load, verifyAssets, unsupportedCues, assetKeys, sources: ASSETS, version: "natural7" };
 })();
