@@ -10,7 +10,7 @@ const proxy=read("functions/api/cpu-render.js");
 const worker=read("cpu-render-worker/server.mjs");
 
 test("production UI distinguishes worker software from a provisioned persistent host",()=>{
-  assert.match(html,/no creó ni encendió una máquina Linux persistente/i);
+  assert.match(html,/ese código no crea ni enciende una máquina Linux persistente/i);
   assert.match(html,/no es el servidor HTTP de producción/i);
   assert.match(html,/CPU_RENDER_URL/);
   assert.match(html,/CPU_RENDER_TOKEN/);
