@@ -46,7 +46,7 @@ async function dispatchTo9apes(jobId,env){
     throw new Error("GitHub no aceptó el trabajo 9apes (HTTP "+response.status+"). "+detail);
   }
 }
-async function inspectGithubRunner(jobId,env){
+async function inspectGithubRunner(jobId,createdAt,env){
   const token=String(env.GITHUB_ACTIONS_DISPATCH_TOKEN||"");
   if(token.length<30)return {status:"dispatch_unknown",message:"No se puede verificar la asignación del runner: falta el token de consulta de GitHub."};
   const ref=String(env.GITHUB_ACTIONS_REF||"main");
@@ -60,8 +60,15 @@ async function inspectGithubRunner(jobId,env){
     const runsResponse=await fetch("https://api.github.com/repos/"+REPOSITORY+"/actions/runs?event=workflow_dispatch&branch="+encodeURIComponent(ref)+"&per_page=100",{headers});
     if(!runsResponse.ok)return {status:"dispatch_unknown",message:"GitHub aceptó el envío, pero no se pudo consultar la ejecución (HTTP "+runsResponse.status+")."};
     const runsBody=await runsResponse.json();
+    const matchingRuns=(runsBody.workflow_runs||[]).filter(item=>item.event==="workflow_dispatch");
     const expectedName="9apes CPU render "+jobId;
-    const run=(runsBody.workflow_runs||[]).find(item=>item.event==="workflow_dispatch"&&item.display_title===expectedName);
+    let run=matchingRuns.find(item=>item.display_title===expectedName);
+    if(!run&&createdAt){
+      const submittedAt=Date.parse(createdAt);
+      const nearby=matchingRuns.filter(item=>Number.isFinite(submittedAt)&&Math.abs(Date.parse(item.created_at)-submittedAt)<=90000);
+      if(nearby.length===1)run=nearby[0];
+      else if(nearby.length>1)return {status:"dispatch_unknown",message:"Hay varias ejecuciones cercanas en GitHub y no es seguro asociar una al trabajo. No se afirmará que un runner está asignado."};
+    }
     if(!run)return {status:"dispatching",message:"GitHub aceptó la solicitud; todavía no aparece una ejecución verificable para este trabajo."};
     const jobsResponse=await fetch("https://api.github.com/repos/"+REPOSITORY+"/actions/runs/"+run.id+"/jobs?per_page=30",{headers});
     if(!jobsResponse.ok)return {status:"dispatch_unknown",runId:run.id,message:"Se encontró el workflow, pero no se pudo verificar la asignación del runner (HTTP "+jobsResponse.status+")."};
@@ -136,7 +143,7 @@ export async function onRequestGet({request,env}){
   if(!Array.isArray(result.body)||!result.body.length)return json({ok:false,error:"job_not_found"},404);
   const job=mapJob(result.body[0]);
   if(job.status==="queued"){
-    const runner=await inspectGithubRunner(id,env);
+    const runner=await inspectGithubRunner(id,result.body[0].created_at,env);
     job.status=runner.status;
     job.runner={runId:runner.runId||null,name:runner.runnerName||null};
     if(runner.status==="failed")job.error=runner.message;
