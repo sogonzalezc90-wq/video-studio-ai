@@ -89,7 +89,8 @@
       const result=await response.json().catch(()=>({}));
       if(!response.ok||!result.available){
         const detail=String(result.message||"El trabajador CPU remoto no está configurado o no responde.");
-        const safetyNotice="No se iniciará producción local ni se utilizará un servicio de pago.";\n        set("No conectado: "+detail+(detail.includes(safetyNotice)?"":" "+safetyNotice));
+        const safetyNotice="No se iniciará producción local ni se utilizará un servicio de pago.";
+        set("No conectado: "+detail+(detail.includes(safetyNotice)?"":" "+safetyNotice));
         return false;
       }
       const testedSeconds=Number(result.capabilities?.testedDurationSeconds||0);
