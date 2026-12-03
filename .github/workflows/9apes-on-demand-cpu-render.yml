@@ -19,7 +19,7 @@ concurrency:
 jobs:
   render:
     # This must match the runner label registered by the 9apes organization.
-    runs-on: [self-hosted, linux, x64, 9apes-2vcpu-ubuntu-2404]
+    runs-on: 9apes-2vcpu-ubuntu-2404
     timeout-minutes: 60
     steps:
       - name: Checkout production source
