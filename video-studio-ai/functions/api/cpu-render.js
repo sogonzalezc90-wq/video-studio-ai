@@ -118,11 +118,11 @@ export async function onRequestPost({request,env}){
     body:JSON.stringify({p_job_id:jobId})
   });
   if(!reservation.response.ok||reservation.body!==true){
-    await supabase(auth,"/rest/v1/video_jobs?id=eq."+encodeURIComponent(jobId),{
-      method:"PATCH",headers:{"content-type":"application/json"},
-      body:JSON.stringify({status:"failed",error_message:"Tope preventivo mensual de 2,400 minutos 9apes alcanzado o falta la migración de presupuesto."})
+    await supabase(auth,"/rest/v1/rpc/fail_vsa_9apes_cpu_job",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({p_job_id:jobId,p_message:"Tope preventivo mensual de 2,400 minutos alcanzado o falta la migración de presupuesto."})
     });
-    return failClosed("Se alcanzó el tope preventivo mensual de 2,400 minutos de runner de esta aplicación, o falta aplicar la migración 202612030001_secure_cpu_job_sessions.sql. No se reservarán minutos adicionales.",429);
+    return failClosed("Se alcanzó el tope preventivo mensual de 2,400 minutos de runner de esta aplicación, o falta aplicar la migración 202612030002_9apes_on_demand_cpu_jobs.sql. No se reservarán minutos adicionales.",429);
   }
   const saved=await supabase(auth,"/rest/v1/rpc/save_vsa_cpu_job_session",{
     method:"POST",headers:{"content-type":"application/json"},
@@ -132,21 +132,27 @@ export async function onRequestPost({request,env}){
     })
   });
   if(!saved.response.ok){
-    await supabase(auth,"/rest/v1/rpc/release_vsa_9apes_runner_minutes",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({p_job_id:jobId})});
-    await supabase(auth,"/rest/v1/video_jobs?id=eq."+encodeURIComponent(jobId),{
-      method:"PATCH",headers:{"content-type":"application/json"},
-      body:JSON.stringify({status:"failed",error_message:"No se pudo guardar la sesión temporal privada. Aplica la migración 202612030001_secure_cpu_job_sessions.sql."})
+    await supabase(auth,"/rest/v1/rpc/release_vsa_9apes_runner_minutes",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({p_job_id:jobId})
     });
-    return failClosed("No se pudo guardar de forma privada la sesión temporal. Aplica la migración 202612030001_secure_cpu_job_sessions.sql.",503);
+    await supabase(auth,"/rest/v1/rpc/fail_vsa_9apes_cpu_job",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({p_job_id:jobId,p_message:"No se pudo guardar la sesión temporal privada. Aplica la migración 202612030002_9apes_on_demand_cpu_jobs.sql."})
+    });
+    return failClosed("No se pudo guardar de forma privada la sesión temporal. Aplica la migración 202612030002_9apes_on_demand_cpu_jobs.sql.",503);
   }
   try{
     await dispatchTo9apes(jobId,env);
   }catch(error){
-    await supabase(auth,"/rest/v1/rpc/release_vsa_9apes_runner_minutes",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({p_job_id:jobId})});
     const message=String(error?.message||error).slice(0,500);
-    await supabase(auth,"/rest/v1/video_jobs?id=eq."+encodeURIComponent(jobId),{
-      method:"PATCH",headers:{"content-type":"application/json"},
-      body:JSON.stringify({status:"failed",error_message:message})
+    await supabase(auth,"/rest/v1/rpc/release_vsa_9apes_runner_minutes",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({p_job_id:jobId})
+    });
+    await supabase(auth,"/rest/v1/rpc/fail_vsa_9apes_cpu_job",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({p_job_id:jobId,p_message:message})
     });
     return failClosed(message,503);
   }
