@@ -125,7 +125,7 @@
           <button id="cpu-worker-check" class="secondary" type="button">Comprobar conexión con runners 9apes</button>
           <p id="cpu-worker-status" class="message" role="status">Comprueba la conexión antes de iniciar una producción.</p>
         </div>
-        <div class="help-text worker-infrastructure-note"><strong>Estado de infraestructura — importante:</strong> La integración de trabajos 2D bajo demanda con 9apes se configura mediante GitHub Actions y Supabase. El runner se inicia para un trabajo y se elimina al terminar; no requiere ni utiliza <code>CPU_RENDER_URL</code> o <code>CPU_RENDER_TOKEN</code>. Para habilitar la producción deben estar configurados el secreto <code>GITHUB_ACTIONS_DISPATCH_TOKEN</code> en Cloudflare Pages, los secretos <code>SUPABASE_URL</code>, <code>SUPABASE_ANON_KEY</code> y <code>SUPABASE_SERVICE_ROLE_KEY</code> en GitHub Actions, la variable <code>APP_ORIGIN</code> y el runner 9apes registrado con la etiqueta esperada. No se usará GPU ni un servicio de pago; si falta un requisito, la producción se detiene.</div>
+        <div class="help-text worker-infrastructure-note"><strong>Estado de infraestructura — importante:</strong> La integración de trabajos 2D bajo demanda con 9apes se configura mediante GitHub Actions y Supabase. El runner se inicia para un trabajo y se elimina al terminar; no requiere ni utiliza un endpoint HTTP persistente ni un trabajador residente. Para habilitar la producción deben estar configurados el secreto <code>GITHUB_ACTIONS_DISPATCH_TOKEN</code> en Cloudflare Pages, los secretos <code>SUPABASE_URL</code>, <code>SUPABASE_ANON_KEY</code> y <code>SUPABASE_SERVICE_ROLE_KEY</code> en GitHub Actions, la variable <code>APP_ORIGIN</code> y el runner 9apes registrado con la etiqueta esperada. No se usará GPU ni un servicio de pago; si falta un requisito, la producción se detiene.</div>
         <p class="help-text">La comprobación distingue configuración ausente, servidor inaccesible, salud incorrecta o validación audiovisual incompleta. No se considera producción validada si faltan pruebas de MP4, audio, diálogos Speechify y movimiento real de rigs.</p>
         <p class="help-text">El rig automático actual detecta personas en la imagen maestra. Animales, vehículos, frutas, plantas y otros objetos necesitan una capa PNG transparente y una ficha de rig especializada; si falta, el sistema detiene la exportación en vez de simular movimiento con una imagen fija.</p>
         <button id="create-video-btn" class="primary" type="button">Crear video</button>
@@ -148,7 +148,7 @@
   <script src="/pose-rig-engine.js?v=20261130-cpu-rig6"></script>
   <script src="/motion-engine.js?v=20261130-master-frame-cpu4"></script>
   <script src="/film-renderer.js?v=20261202-shot-audio7"></script>
-  <script src="/cpu-render-client.js?v=20261203-9apes-ondemand1"></script>
+  <script src="/cpu-render-client.js?v=20261203-9apes-ondemand2"></script>
   <script src="/production-ui.js?v=20261203-9apes-ondemand1"></script>
 <script type="module" src="/video-maker.js?v=20261203-no-video-cap3"></script>
 </body>
