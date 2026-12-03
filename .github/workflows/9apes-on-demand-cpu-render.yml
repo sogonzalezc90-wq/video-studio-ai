@@ -45,10 +45,21 @@ jobs:
         with:
           node-version: 22
 
+      - name: Restore CPU renderer dependencies cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            video-studio-ai/cpu-render-worker/node_modules
+            ~/.cache/ms-playwright
+            ~/.npm
+          key: ${{ runner.os }}-vsa-cpu-render-${{ hashFiles('video-studio-ai/cpu-render-worker/package.json') }}-playwright-1.58.2
+          restore-keys: |
+            ${{ runner.os }}-vsa-cpu-render-
+
       - name: Install CPU renderer dependencies
         working-directory: video-studio-ai/cpu-render-worker
         run: |
-          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund --prefer-offline
           npx playwright install --with-deps chromium
 
       - name: Execute one-shot 2D render
