@@ -9,7 +9,6 @@ const SUPABASE_URL = String(process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const SUPABASE_ANON_KEY = String(process.env.SUPABASE_ANON_KEY || "");
 const WORKER_TOKEN = String(process.env.CPU_WORKER_TOKEN || "");
 const MAX_BODY = 4 * 1024 * 1024;
-const MAX_QUEUE = 3;
 const MAX_RETAINED_JOBS = 100;
 const JOB_RETENTION_MS = 24 * 60 * 60 * 1000;
 const jobs = new Map();
@@ -325,7 +324,6 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/v1/jobs") {
       pruneJobs();
       const body = await readBody(req);
-      if (queue.length >= MAX_QUEUE) return send(res, 429, { ok: false, error: "cpu_queue_full", message: "La cola CPU está llena. Intenta más tarde." });
       const accessToken = String(body.accessToken || "");
       const refreshToken = String(body.refreshToken || "");
       if (!accessToken || !refreshToken || !body.manifest) return send(res, 400, { ok: false, error: "missing_session_or_manifest" });
