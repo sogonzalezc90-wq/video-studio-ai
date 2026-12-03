@@ -234,7 +234,9 @@
       const card=document.createElement("article");card.className="segment-card";
       addText(card,"strong",segment.id+" · "+formatTime(segment.startSeconds)+"–"+formatTime(segment.endSeconds)+" · "+segment.durationSeconds+" s");
       addText(card,"p","Escena "+segment.sceneNumber+" / Toma "+segment.shotNumber+" · "+segment.shotTitle);
-      addText(card,"small","Diseño sonoro: "+(segment.audioPrompt||"(Sin música de fondo ni efectos añadidos; conservar únicamente el ambiente natural real de la escena)."),"hint");
+      const soundDirections=[...new Set(String(segment.audioPrompt||"").match(/\([^()]*\)/g)||[])];
+      const soundLabel=soundDirections.length?soundDirections.join(" "):"(Sin música ni efectos añadidos; conservar únicamente los diálogos aprobados).";
+      addText(card,"small","Diseño sonoro: "+soundLabel,"hint");
       addText(card,"small","Estado: "+segment.status+" · "+(segment.dialogues.length?segment.dialogues.length+" diálogo(s)":"Sin diálogo detectado"));
       if(segment.dialogues.length)addText(card,"p",segment.dialogues.map(line=>line.character+": "+line.text).join(" | "));
       const projectAssets=availableAssets.filter(asset=>!manifest.projectId||asset.projectId===manifest.projectId);
