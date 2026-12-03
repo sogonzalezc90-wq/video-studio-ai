@@ -21,7 +21,11 @@ if(!Array.isArray(rows)||rows.length!==1)throw new Error("El trabajo no existe e
 const row=rows[0];
 if(row.status!=="queued")throw new Error("El trabajo no está en cola (estado: "+row.status+").");
 const payload=row.payload||{};
-if(!payload.manifest||!payload.accessToken||!payload.refreshToken)throw new Error("El trabajo no contiene manifiesto y sesión temporal completos.");
+if(!payload.manifest)throw new Error("El trabajo no contiene un manifiesto de producción.");
+const sessionRows=await request("/rest/v1/rpc/get_vsa_cpu_job_session",{method:"POST",body:JSON.stringify({p_job_id:jobId})});
+const session=Array.isArray(sessionRows)?sessionRows[0]:sessionRows;
+if(!session?.access_token||!session?.refresh_token||String(session.user_id)!==String(row.user_id))
+  throw new Error("No se pudo recuperar de forma privada la sesión temporal del propietario.");
 if(String(payload.manifest.projectId)!==String(row.project_id))throw new Error("El manifiesto no corresponde al proyecto del trabajo.");
 const patch=async values=>request("/rest/v1/video_jobs?id=eq."+encodeURIComponent(jobId),{
   method:"PATCH",headers:{"prefer":"return=minimal"},body:JSON.stringify({...values,updated_at:new Date().toISOString(),heartbeat_at:new Date().toISOString()})
@@ -44,5 +48,6 @@ try{
 }catch(error){
   const message=String(error?.message||error).slice(0,700);
   await patch({status:"failed",progress:0,error_message:message,payload:{renderer:"VSAFilmRenderer",mode:"cpu-only",runner:"9apes",failure:message}});
+  await request("/rest/v1/vsa_cpu_job_sessions?job_id=eq."+encodeURIComponent(jobId),{method:"DELETE"}).catch(()=>{});
   throw error;
 }
