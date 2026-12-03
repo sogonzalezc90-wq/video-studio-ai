@@ -46,6 +46,42 @@ async function dispatchTo9apes(jobId,env){
     throw new Error("GitHub no aceptó el trabajo 9apes (HTTP "+response.status+"). "+detail);
   }
 }
+async function inspectGithubRunner(jobId,env){
+  const token=String(env.GITHUB_ACTIONS_DISPATCH_TOKEN||"");
+  if(token.length<30)return {status:"dispatch_unknown",message:"No se puede verificar la asignación del runner: falta el token de consulta de GitHub."};
+  const ref=String(env.GITHUB_ACTIONS_REF||"main");
+  const headers={
+    "user-agent":"VIDEO-STUDIO-AI/9apes-cpu-render",
+    authorization:"Bearer "+token,
+    accept:"application/vnd.github+json",
+    "x-github-api-version":"2022-11-28"
+  };
+  try{
+    const runsResponse=await fetch("https://api.github.com/repos/"+REPOSITORY+"/actions/runs?event=workflow_dispatch&branch="+encodeURIComponent(ref)+"&per_page=100",{headers});
+    if(!runsResponse.ok)return {status:"dispatch_unknown",message:"GitHub aceptó el envío, pero no se pudo consultar la ejecución (HTTP "+runsResponse.status+")."};
+    const runsBody=await runsResponse.json();
+    const expectedName="9apes CPU render "+jobId;
+    const run=(runsBody.workflow_runs||[]).find(item=>item.event==="workflow_dispatch"&&item.display_title===expectedName);
+    if(!run)return {status:"dispatching",message:"GitHub aceptó la solicitud; todavía no aparece una ejecución verificable para este trabajo."};
+    const jobsResponse=await fetch("https://api.github.com/repos/"+REPOSITORY+"/actions/runs/"+run.id+"/jobs?per_page=30",{headers});
+    if(!jobsResponse.ok)return {status:"dispatch_unknown",runId:run.id,message:"Se encontró el workflow, pero no se pudo verificar la asignación del runner (HTTP "+jobsResponse.status+")."};
+    const jobsBody=await jobsResponse.json();
+    const runnerJob=(jobsBody.jobs||[]).find(item=>item.name==="render");
+    if(!runnerJob)return {status:"dispatch_unknown",runId:run.id,message:"El workflow existe, pero GitHub todavía no expone su trabajo de render."};
+    const runnerName=String(runnerJob.runner_name||"");
+    if(runnerJob.status==="queued"&&!runnerName)
+      return {status:"waiting_runner",runId:run.id,runnerName:"",message:"GitHub mantiene el trabajo pendiente; ningún runner 9apes lo ha tomado todavía."};
+    if(runnerJob.status==="in_progress"&&runnerName)
+      return {status:"starting",runId:run.id,runnerName,message:"Runner 9apes asignado ("+runnerName+"); preparando el render CPU."};
+    if(runnerJob.status==="completed"&&runnerJob.conclusion!=="success")
+      return {status:"failed",runId:run.id,runnerName,message:"El trabajo de GitHub terminó con resultado "+String(runnerJob.conclusion||"desconocido")+". Revisa el registro de Actions."};
+    if(run.status==="completed"&&run.conclusion!=="success")
+      return {status:"failed",runId:run.id,runnerName,message:"El workflow de GitHub terminó con resultado "+String(run.conclusion||"desconocido")+". Revisa el registro de Actions."};
+    return {status:"dispatching",runId:run.id,runnerName,message:"GitHub encontró la ejecución, pero todavía no confirma que el runner haya iniciado el trabajo."};
+  }catch(error){
+    return {status:"dispatch_unknown",message:"No se pudo verificar el estado del runner en GitHub: "+String(error?.message||error).slice(0,180)};
+  }
+}
 function mapJob(row){
   const payload=row.payload||{};
   return {
@@ -95,10 +131,18 @@ export async function onRequestGet({request,env}){
     });
   }
   if(!UUID.test(id))return json({ok:false,error:"invalid_job_id"},400);
-  const result=await supabase(auth,"/rest/v1/video_jobs?select=id,status,progress,output_path,error_message,payload,updated_at&id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(auth.user.id));
+  const result=await supabase(auth,"/rest/v1/video_jobs?select=id,status,progress,output_path,error_message,payload,updated_at,created_at&id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(auth.user.id));
   if(!result.response.ok)return json({ok:false,error:"job_lookup_failed",message:"No se pudo consultar el trabajo en Supabase."},502);
   if(!Array.isArray(result.body)||!result.body.length)return json({ok:false,error:"job_not_found"},404);
-  return json({ok:true,job:mapJob(result.body[0])});
+  const job=mapJob(result.body[0]);
+  if(job.status==="queued"){
+    const runner=await inspectGithubRunner(id,env);
+    job.status=runner.status;
+    job.runner={runId:runner.runId||null,name:runner.runnerName||null};
+    if(runner.status==="failed")job.error=runner.message;
+    job.statusMessage=runner.message;
+  }
+  return json({ok:true,job});
 }
 export async function onRequestPost({request,env}){
   const auth=await authenticate(request,env);if(auth.error)return auth.error;
@@ -184,5 +228,5 @@ export async function onRequestPost({request,env}){
     });
     return failClosed(message,503);
   }
-  return json({ok:true,job:{id:jobId,status:"queued",progress:0},mode:"9apes-on-demand-cpu"},202);
+  return json({ok:true,job:{id:jobId,status:"dispatching",progress:0},mode:"9apes-on-demand-cpu"},202);
 }
