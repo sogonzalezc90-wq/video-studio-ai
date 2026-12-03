@@ -54,7 +54,7 @@ test("worker requires original master-image identity and storage path",()=>{
 });
 test("authenticated API dispatches jobs to 9apes and worker disables GPU",()=>{
   assert.match(proxy,/auth\/v1\/user/);
-  assert.match(proxy,/workflow_dispatch/);
+  assert.match(proxy,/dispatches/);
   assert.match(worker,/--disable-gpu/);
   assert.match(worker,/gpu: false/);
   assert.match(worker,/export async function renderOnCpu/);
