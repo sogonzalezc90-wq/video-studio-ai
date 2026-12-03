@@ -29,12 +29,12 @@ jobs:
             "/pose-rig-engine.js?v=20261130-cpu-rig6" \
             "/motion-engine.js?v=20261130-master-frame-cpu4" \
             "/film-renderer.js?v=20261202-shot-audio7" \
-            "/cpu-render-client.js?v=20261203-no-video-cap3" \
+            "/cpu-render-client.js?v=20261203-9apes-ondemand1" \
             "/production-ui.js?v=20261203-no-video-cap3" \
             "/video-maker.js?v=20261203-no-video-cap3"; do
             has "$asset" "$html" || { echo "Missing deployed asset reference: $asset"; exit 1; }
           done
-          has "ese código no crea ni enciende una máquina Linux persistente" "$html" || { echo "Missing honest infrastructure status in production UI"; exit 1; }
+          has "La exportación MP4 se ejecuta como un trabajo 2D bajo demanda en un runner temporal de 9apes" "$html" || { echo "Missing 9apes ephemeral-runner infrastructure status"; exit 1; }
           has "La meta acordada es producir 5 videos por semana de hasta 20 minutos cada uno" "$html" || { echo "Missing weekly film capacity target"; exit 1; }
           has "CPU_RENDER_URL" "$html" || { echo "Missing CPU endpoint setup guidance"; exit 1; }
           has "CPU_RENDER_TOKEN" "$html" || { echo "Missing CPU secret setup guidance"; exit 1; }

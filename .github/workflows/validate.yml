@@ -38,6 +38,7 @@ jobs:
           node --check video-studio-ai/public/video-maker.js
           node --check video-studio-ai/public/cpu-render-client.js
           node --check video-studio-ai/cpu-render-worker/server.mjs
+          node --check video-studio-ai/cpu-render-worker/run-job.mjs
       - name: Check Cloudflare Pages Function syntax
         run: |
           node --input-type=module --check < video-studio-ai/functions/api/jobs.js

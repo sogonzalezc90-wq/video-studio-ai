@@ -2,7 +2,7 @@
   "use strict";
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   async function renderFilm(manifest,status){
-    if(!manifest||!Array.isArray(manifest.segments))throw new Error("No hay un manifiesto 2D válido para enviar al CPU remoto.");
+    if(!manifest||!Array.isArray(manifest.segments))throw new Error("No hay un manifiesto 2D válido para enviar al runner 9apes.");
     const supabase=window.VSASupabaseClient?.();
     if(!supabase)throw new Error("Conecta tu sesión de Supabase antes de iniciar la producción remota.");
     const {data,error}=await supabase.auth.getSession();
@@ -11,8 +11,8 @@
     const session=data.session;
     const workerReady=await checkAvailability(status);
     if(!workerReady)
-      throw new Error(status?.textContent||"El trabajador CPU remoto no está listo. No se iniciará el render ni se utilizará el procesador local.");
-    if(status)status.textContent="Enviando manifiesto e imágenes maestras al trabajador CPU remoto…";
+      throw new Error(status?.textContent||"El runner CPU de 9apes no está listo. No se iniciará el render ni se utilizará el procesador local.");
+    if(status)status.textContent="Enviando manifiesto e imágenes maestras al runner CPU de 9apes remoto…";
     const response=await fetch("/api/cpu-render",{
       method:"POST",
       headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},
@@ -31,7 +31,7 @@
     while(Date.now()<deadline){
       await sleep(2500);
       const {data:currentSession,error:sessionError}=await supabase.auth.getSession();
-      if(sessionError||!currentSession?.session?.access_token)throw new Error("La sesión de Supabase expiró durante la espera del CPU remoto. Inicia sesión y consulta el trabajo antes de reenviarlo.");
+      if(sessionError||!currentSession?.session?.access_token)throw new Error("La sesión de Supabase expiró durante la espera del runner 9apes. Inicia sesión y consulta el trabajo antes de reenviarlo.");
       const poll=await fetch("/api/cpu-render?id="+encodeURIComponent(id),{
         cache:"no-store",headers:{authorization:"Bearer "+currentSession.session.access_token}
       });
@@ -115,5 +115,5 @@
       try{await checkAvailability(status);}finally{button.disabled=false;}
     });
   });
-  window.VSACpuRenderer={renderFilm,checkAvailability,version:"remote-cpu-playwright3"};
+  window.VSACpuRenderer={renderFilm,checkAvailability,version:"9apes-on-demand-1"};
 })();
