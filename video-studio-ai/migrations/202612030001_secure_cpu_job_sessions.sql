@@ -62,3 +62,20 @@ end;
 $$;
 revoke all on function public.get_vsa_cpu_job_session(uuid) from public, anon, authenticated;
 grant execute on function public.get_vsa_cpu_job_session(uuid) to service_role;
+
+create or replace function public.clear_vsa_cpu_job_session(p_job_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, private
+as $$
+begin
+  if current_setting('request.jwt.claim.role', true) <> 'service_role' then
+    raise exception 'service_role_required' using errcode = '42501';
+  end if;
+  delete from private.vsa_cpu_job_sessions where job_id=p_job_id;
+  return true;
+end;
+$$;
+revoke all on function public.clear_vsa_cpu_job_session(uuid) from public, anon, authenticated;
+grant execute on function public.clear_vsa_cpu_job_session(uuid) to service_role;
