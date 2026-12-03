@@ -171,11 +171,33 @@ export async function onRequestPost({request,env}) {
             {role:"system",content:systemPrompt},
             {role:"user",content:"Interpreta este guion en español. Conserva exactamente los diálogos:\\n\\n"+story}
           ],
-          max_tokens:5000,temperature:0.1
+          max_tokens:7000,temperature:0.1
         });
-        const raw=typeof output?.response==="string"?output.response:typeof output?.output_text==="string"?output.output_text:"";
-        const first=raw.indexOf("{"),last=raw.lastIndexOf("}");
-        if(first<0||last<=first)throw new Error("El modelo no devolvió un objeto JSON completo.");
+        // Workers AI model responses can include explanatory text or fenced JSON.
+        // Extract one balanced object instead of relying on the last brace in the response.
+        const rawCandidates=[
+          output?.response,output?.output_text,output?.result?.response,
+          output?.result?.output_text,output?.choices?.[0]?.message?.content
+        ];
+        const raw=rawCandidates.find(value=>typeof value==="string"&&value.trim())||"";
+        const first=raw.indexOf("{");
+        let last=-1,depth=0,inString=false,escaped=false;
+        for(let i=first;i<raw.length;i++){
+          const ch=raw[i];
+          if(inString){
+            if(escaped)escaped=false;
+            else if(ch==="\\\\")escaped=true;
+            else if(ch==='"')inString=false;
+            continue;
+          }
+          if(ch==='"'){inString=true;continue;}
+          if(ch==="{")depth++;
+          else if(ch==="}"&&--depth===0){last=i;break;}
+        }
+        if(first<0||last<=first){
+          const keys=output&&typeof output==="object"?Object.keys(output).join(","):"sin objeto de respuesta";
+          throw new Error("Workers AI no devolvió JSON completo (campos: "+keys+"; respuesta: "+raw.slice(0,180)+").");
+        }
         const plan=JSON.parse(raw.slice(first,last+1));
         if(!Array.isArray(plan.scenes)||!plan.scenes.length||plan.scenes.length>80)
           throw new Error("La estructura semántica no contiene escenas válidas.");
