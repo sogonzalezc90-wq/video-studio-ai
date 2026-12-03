@@ -41,14 +41,7 @@ Repository variable:
 
 ### 9apes runner requirements
 
-The workflow currently requests all of these labels together:
-
-- `self-hosted`
-- `linux`
-- `x64`
-- `9apes-2vcpu-ubuntu-2404`
-
-GitHub requires a self-hosted runner to match every requested label. The runner must be online, idle, authorized for this repository, and able to reach GitHub, Cloudflare Pages and Supabase over HTTPS. If GitHub shows the workflow job as `queued` and `runner_name` is empty, the runner has not accepted the job; no Chromium render has started.
+The workflow requests the single provider label `9apes-2vcpu-ubuntu-2404`. Do not combine it with `self-hosted`, `linux`, or `x64`: the configured 9apes runner is registered against the provider label, and GitHub requires every label in `runs-on` to match. The runner must be online, idle, authorized for this repository, and able to reach GitHub, Cloudflare Pages and Supabase over HTTPS. If GitHub shows the workflow job as `queued` and `runner_name` is empty, the runner has not accepted the job; no Chromium render has started.
 
 Do not configure `CPU_RENDER_URL`, `CPU_RENDER_TOKEN`, or a permanent HTTP endpoint. They are not part of this architecture.
 
