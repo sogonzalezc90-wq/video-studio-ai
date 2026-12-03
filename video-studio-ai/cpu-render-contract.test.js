@@ -50,7 +50,7 @@ test("the one-shot renderer is CPU-only, keeps master images and uploads the MP4
 });
 test("9apes workflow uses an on-demand self-hosted CPU runner and no persistent HTTP endpoint",()=>{
   const workflow=fs.readFileSync(path.join(root,"../.github/workflows/9apes-on-demand-cpu-render.yml"),"utf8");
-  assert.match(workflow,/dispatches/);
+  assert.match(workflow,/workflow_dispatch/);
   assert.match(workflow,/self-hosted, linux, x64, 9apes-2vcpu-ubuntu-2404/);
   assert.match(workflow,/timeout-minutes: 60/);
   const proxy=read("functions/api/cpu-render.js");
