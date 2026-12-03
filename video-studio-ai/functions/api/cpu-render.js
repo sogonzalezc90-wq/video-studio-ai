@@ -60,7 +60,7 @@ export async function onRequestGet({request,env}){
   const auth=await authenticate(request,env);if(auth.error)return auth.error;
   const id=new URL(request.url).searchParams.get("id");
   if(!id){
-    const configured=Boolean(env.GITHUB_ACTIONS_DISPATCH_TOKEN&&env.SUPABASE_SERVICE_ROLE_KEY&&env.APP_ORIGIN);
+    const configured=Boolean(env.GITHUB_ACTIONS_DISPATCH_TOKEN);
     return json({
       ok:true,available:configured,mode:"9apes-on-demand-cpu",
       runner:"9apes-2vcpu-ubuntu-2404",
@@ -83,7 +83,7 @@ export async function onRequestGet({request,env}){
 }
 export async function onRequestPost({request,env}){
   const auth=await authenticate(request,env);if(auth.error)return auth.error;
-  if(!env.GITHUB_ACTIONS_DISPATCH_TOKEN||!env.SUPABASE_SERVICE_ROLE_KEY||!env.APP_ORIGIN)
+  if(!env.GITHUB_ACTIONS_DISPATCH_TOKEN)
     return failClosed("Falta configurar el despacho GitHub Actions, la clave de servicio privada de Supabase o APP_ORIGIN.",503);
   const body=await request.json().catch(()=>null);
   const manifest=body?.manifest;
