@@ -17,7 +17,7 @@ test("production UI distinguishes worker software from a provisioned persistent 
 });
 
 test("9apes Actions runner is not represented as the permanent render service",()=>{
-  assert.match(html,/runner 9apes de GitHub Actions es temporal/i);
+  assert.match(html,/workflow que solicita un runner 9apes temporal/i);
   assert.match(html,/no demuestra que el runner esté registrado o conectado/i);
 });
 
