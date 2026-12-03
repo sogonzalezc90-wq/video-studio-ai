@@ -138,9 +138,9 @@ export async function onRequestPost({request,env}){
   if(!reservation.response.ok||reservation.body!==true){
     await supabase(auth,"/rest/v1/rpc/fail_vsa_9apes_cpu_job",{
       method:"POST",headers:{"content-type":"application/json"},
-      body:JSON.stringify({p_job_id:jobId,p_message:"Tope preventivo mensual de 2,400 minutos alcanzado o falta la migración de presupuesto."})
+      body:JSON.stringify({p_job_id:jobId,p_message:"Tope preventivo mensual de 2,900 minutos alcanzado o falta la migración de presupuesto."})
     });
-    return failClosed("Se alcanzó el tope preventivo mensual de 2,400 minutos de runner de esta aplicación, o falta aplicar la migración 202612030002_9apes_on_demand_cpu_jobs.sql. No se reservarán minutos adicionales.",429);
+    return failClosed("Se alcanzó el tope preventivo mensual de 2,900 minutos de runner de esta aplicación, o falta aplicar la migración 202612030002_9apes_on_demand_cpu_jobs.sql. No se reservarán minutos adicionales.",429);
   }
   const saved=await supabase(auth,"/rest/v1/rpc/save_vsa_cpu_job_session",{
     method:"POST",headers:{"content-type":"application/json"},
