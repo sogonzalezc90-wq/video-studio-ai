@@ -84,7 +84,7 @@ export async function onRequestGet({request,env}){
 export async function onRequestPost({request,env}){
   const auth=await authenticate(request,env);if(auth.error)return auth.error;
   if(!env.GITHUB_ACTIONS_DISPATCH_TOKEN)
-    return failClosed("Falta configurar el despacho GitHub Actions, la clave de servicio privada de Supabase o APP_ORIGIN.",503);
+    return failClosed("Falta el secreto GITHUB_ACTIONS_DISPATCH_TOKEN en Cloudflare Pages.",503);
   const body=await request.json().catch(()=>null);
   const manifest=body?.manifest;
   if(!manifest||typeof body.refreshToken!=="string"||!Array.isArray(manifest.segments))
