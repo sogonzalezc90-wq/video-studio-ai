@@ -89,7 +89,7 @@
       const result=await response.json().catch(()=>({}));
       if(!response.ok||!result.available){
         const detail=String(result.message||"El trabajador CPU remoto no está configurado o no responde.");
-        set("No conectado: "+detail+" No se iniciará producción local ni se utilizará un servicio de pago.");
+        const safetyNotice="No se iniciará producción local ni se utilizará un servicio de pago.";\n        set("No conectado: "+detail+(detail.includes(safetyNotice)?"":" "+safetyNotice));
         return false;
       }
       const testedSeconds=Number(result.capabilities?.testedDurationSeconds||0);
@@ -114,5 +114,5 @@
       try{await checkAvailability(status);}finally{button.disabled=false;}
     });
   });
-  window.VSACpuRenderer={renderFilm,checkAvailability,version:"remote-cpu-playwright2"};
+  window.VSACpuRenderer={renderFilm,checkAvailability,version:"remote-cpu-playwright3"};
 })();
