@@ -41,7 +41,7 @@ jobs:
             "/video-maker.js?v=20261203-infra-clarity1"; do
             has "$asset" "$html" || { echo "Missing deployed asset reference: $asset"; exit 1; }
           done
-          has "no creó ni encendió una máquina Linux persistente" "$html" || { echo "Missing honest infrastructure status in production UI"; exit 1; }
+          has "ese código no crea ni enciende una máquina Linux persistente" "$html" || { echo "Missing honest infrastructure status in production UI"; exit 1; }
           has "CPU_RENDER_URL" "$html" || { echo "Missing CPU endpoint setup guidance"; exit 1; }
           has "CPU_RENDER_TOKEN" "$html" || { echo "Missing CPU secret setup guidance"; exit 1; }
 
