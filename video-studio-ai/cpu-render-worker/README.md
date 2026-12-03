@@ -55,7 +55,7 @@ The current renderer buffers the final MP4 and the offline audio mix in memory. 
 
 The worker uploads the final MP4 to the user's `video-renders` bucket path using that user's session and returns a 24-hour signed URL. The user can download and then delete the video through the app.
 
-No Oracle instance is created by this repository change. Provisioning remains a separate, explicit step after the worker is validated on ARM64.
+No persistent Linux service is provisioned by this repository change. PR #6 adds the worker program and a temporary GitHub Actions validation workflow only. A 9apes Actions runner is ephemeral and must not be used as `CPU_RENDER_URL`; when its job ends, the runner process and its temporary filesystem are gone. Provisioning, process supervision, HTTPS ingress, and Cloudflare secrets remain separate infrastructure tasks. Do not describe the worker as deployed until its public health endpoint and authenticated capabilities endpoint pass from Cloudflare.
 
 ## Cloudflare Pages proxy configuration
 
