@@ -19,7 +19,7 @@ test("Cloudflare creates durable Supabase jobs and dispatches GitHub Actions", (
   const proxy = read("functions/api/cpu-render.js");
   assert.match(proxy, /auth\/v1\/user/);
   assert.match(proxy, /GITHUB_ACTIONS_DISPATCH_TOKEN/);
-  assert.match(proxy, /workflow_dispatch/);
+  assert.match(proxy, /dispatches/);
   assert.match(proxy, /save_vsa_cpu_job_session/);
   assert.match(proxy, /reserve_vsa_9apes_runner_minutes/);
   assert.match(proxy, /video_jobs/);
@@ -50,7 +50,7 @@ test("the one-shot renderer is CPU-only, keeps master images and uploads the MP4
 });
 test("9apes workflow uses an on-demand self-hosted CPU runner and no persistent HTTP endpoint",()=>{
   const workflow=fs.readFileSync(path.join(root,"../.github/workflows/9apes-on-demand-cpu-render.yml"),"utf8");
-  assert.match(workflow,/workflow_dispatch/);
+  assert.match(workflow,/dispatches/);
   assert.match(workflow,/self-hosted, linux, x64, 9apes-2vcpu-ubuntu-2404/);
   assert.match(workflow,/timeout-minutes: 60/);
   const proxy=read("functions/api/cpu-render.js");
