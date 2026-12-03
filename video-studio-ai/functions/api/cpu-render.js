@@ -154,11 +154,20 @@ export async function onRequestPost({request,env}){
       method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({p_job_id:jobId})
     });
+    const rpcCode=String(saved.body?.code||"");
+    const rpcMessage=String(saved.body?.message||saved.body?.hint||"").slice(0,220);
+    const schemaMissing=rpcCode==="PGRST202"||rpcCode==="PGRST204"||rpcCode==="42P01"||rpcCode==="42883";
+    const ownerMismatch=rpcCode==="42501";
+    const safeReason=schemaMissing
+      ?"Supabase no encuentra la función o tabla de sesiones privadas (código "+rpcCode+"). Recarga el esquema de la API y verifica la migración 202612030002."
+      :ownerMismatch
+        ?"Supabase rechazó la sesión temporal o el propietario del trabajo (código 42501). Verifica que el trabajo siga en cola y pertenezca al usuario autenticado."
+        :"Supabase rechazó el guardado de la sesión temporal"+(rpcCode?" (código "+rpcCode+")":"")+". "+rpcMessage;
     await supabase(auth,"/rest/v1/rpc/fail_vsa_9apes_cpu_job",{
       method:"POST",headers:{"content-type":"application/json"},
-      body:JSON.stringify({p_job_id:jobId,p_message:"No se pudo guardar la sesión temporal privada. Aplica la migración 202612030002_9apes_on_demand_cpu_jobs.sql."})
+      body:JSON.stringify({p_job_id:jobId,p_message:safeReason})
     });
-    return failClosed("No se pudo guardar de forma privada la sesión temporal. Aplica la migración 202612030002_9apes_on_demand_cpu_jobs.sql.",503);
+    return failClosed(safeReason,503);
   }
   try{
     await dispatchTo9apes(jobId,env);
