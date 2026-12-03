@@ -104,7 +104,7 @@
       <section class="panel future-panel" id="video-maker-panel">
         <p class="eyebrow">ESTUDIO DE VIDEO · MODO GRATUITO</p>
         <h3>Estudio de producción cinematográfica</h3>
-        <p class="muted">Analiza historias, organiza escenas, tomas, personajes, referencias y voces, y prepara videos de 15 segundos a 20 minutos. Puedes elegir 15 o 30 segundos, o cualquier duración de 1 a 20 minutos. La producción se divide automáticamente en segmentos de 15 o 30 segundos para organizar y ensamblar el video. El modo gratuito genera imágenes y voz según las cuotas disponibles. La producción utiliza un compositor 2D programado, sin GPU ni motores neuronales de video. El MP4 se procesa en un trabajador CPU remoto; si no está conectado, la aplicación detiene el envío y no usa tu equipo ni un servicio de pago.</p>
+        <p class="muted">Analiza historias, organiza escenas, tomas, personajes, referencias y voces, y prepara planes de 15 segundos a 20 minutos. Puedes elegir 15 o 30 segundos, o cualquier duración de 1 a 20 minutos; el límite de 20 minutos es una capacidad configurada, no una duración validada en producción. La producción se divide automáticamente en segmentos de 15 o 30 segundos para organizar y ensamblar el video. El modo gratuito genera imágenes y voz según las cuotas disponibles. La producción utiliza un compositor 2D programado, sin GPU ni motores neuronales de video. El MP4 requiere un servicio Linux persistente con HTTPS; el código del trabajador está en el repositorio, pero eso no significa que el servidor ya esté instalado o conectado.</p>
         <p class="hint">Para mantener el costo en cero, conserva tu cuenta Cloudflare en Workers Free. En Workers Paid, el consumo de Workers AI que supere la cuota gratuita puede generar cargos. No actives un plan de pago.</p>
         <label>Guion o historia<textarea id="video-story" rows="6" maxlength="24000" placeholder="Pega cualquier historia: drama, aventura, ciencia ficción, documental, fantasía, acción u otro género. Describe personajes, escenarios, objetos, diálogos y movimientos."></textarea></label>
         <p class="hint">Para activar sonidos concretos, añade indicaciones entre paréntesis en la escena: (ambiente de taller, motor de coche y herramientas), (lluvia, claxon y sirenas de patrulla), (ambiente de planta industrial y motor de planta), (cafetera, ollas y cucharas, agua hirviendo, sartén friendo y cuchillo picando verduras) o (monitor cardíaco). La música también se activa solo cuando se indica entre paréntesis. Los diálogos y las voces aprobadas no se modifican.</p>
@@ -125,7 +125,8 @@
           <button id="cpu-worker-check" class="secondary" type="button">Comprobar trabajador CPU remoto</button>
           <p id="cpu-worker-status" class="message" role="status">Comprueba la conexión antes de iniciar una producción.</p>
         </div>
-        <p class="help-text">El runner 9apes se utiliza para validaciones temporales; no es el servidor de render permanente. La producción solo comienza cuando el trabajador CPU remoto responde y detecta rigs animables. Si está desconectado o falta un rig, no se exportará una imagen fija como video.</p>
+        <div class="help-text worker-infrastructure-note"><strong>Estado de infraestructura — importante:</strong> PR #6 incorporó el programa del trabajador CPU (Node.js + Playwright) y el proxy de Cloudflare, pero no creó ni encendió una máquina Linux persistente. El runner 9apes de GitHub Actions es temporal y solo ejecuta validaciones; no es el servidor HTTP de producción ni proporciona por sí mismo una URL para <code>CPU_RENDER_URL</code>. Para habilitar el render se necesita desplegar el servicio, mantenerlo supervisado, publicar HTTPS y configurar en Cloudflare <code>CPU_RENDER_URL</code> y <code>CPU_RENDER_TOKEN</code>. No pegues el token en esta interfaz. Hasta entonces, la producción remota permanece bloqueada y no hay render local ni proveedor de pago alternativo.</div>
+        <p class="help-text">La comprobación distingue configuración ausente, servidor inaccesible, salud incorrecta o validación audiovisual incompleta. No se considera producción validada si faltan pruebas de MP4, audio, diálogos Speechify y movimiento real de rigs.</p>
         <p class="help-text">El rig automático actual detecta personas en la imagen maestra. Animales, vehículos, frutas, plantas y otros objetos necesitan una capa PNG transparente y una ficha de rig especializada; si falta, el sistema detiene la exportación en vez de simular movimiento con una imagen fija.</p>
         <button id="create-video-btn" class="primary" type="button">Crear video</button>
         <p id="video-message" class="message" role="status"></p>
@@ -147,8 +148,8 @@
   <script src="/pose-rig-engine.js?v=20261130-cpu-rig6"></script>
   <script src="/motion-engine.js?v=20261130-master-frame-cpu4"></script>
   <script src="/film-renderer.js?v=20261202-shot-audio7"></script>
-  <script src="/cpu-render-client.js?v=20261203-worker-diagnostics2"></script>
-  <script src="/production-ui.js?v=20261203-worker-diagnostics2"></script>
-<script type="module" src="/video-maker.js?v=20261203-worker-diagnostics2"></script>
+  <script src="/cpu-render-client.js?v=20261203-infra-clarity1"></script>
+  <script src="/production-ui.js?v=20261203-infra-clarity1"></script>
+<script type="module" src="/video-maker.js?v=20261203-infra-clarity1"></script>
 </body>
 </html>
