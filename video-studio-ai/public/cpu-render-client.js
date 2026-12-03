@@ -105,7 +105,7 @@
         result.capabilities?.testedSpeechifyDialogue?"voces Speechify":"voces Speechify no validadas",
         result.capabilities?.testedRigMotion?"movimiento de rigs":"movimiento de rigs no validado"
       ];
-      set("Trabajador CPU 9apes disponible · capacidad configurada: hasta "+(Number(result.capabilities?.maxDurationSeconds||0)/60||"?")+" min y "+(result.capabilities?.maxSegments||"?")+" segmentos. Validación técnica realizada: "+testedSeconds+" s · "+testedFeatures.join(" · ")+". Las funciones no marcadas como validadas no se presentan como probadas.");
+      set("Configuración del despacho 9apes lista · capacidad declarada: hasta "+(Number(result.capabilities?.maxDurationSeconds||0)/60||"?")+" min y "+(result.capabilities?.maxSegments||"?")+" segmentos. Esta comprobación NO confirma que haya un runner conectado o un CPU asignado; GitHub lo verificará al enviar cada trabajo. Validación técnica registrada: "+testedSeconds+" s · "+testedFeatures.join(" · ")+". Las funciones no marcadas como validadas no se presentan como probadas.");
 
       return true;
     }catch(error){
