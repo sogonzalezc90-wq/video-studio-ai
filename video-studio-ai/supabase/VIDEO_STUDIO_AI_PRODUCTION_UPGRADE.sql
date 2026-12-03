@@ -25,7 +25,7 @@ alter table public.project_assets
 alter table public.project_assets
   add column if not exists asset_type text not null default 'image';
 
--- VIDEO STUDIO AI: conservative daily admission control for optional Workers AI image/speech calls.
+-- VIDEO STUDIO AI: usage counters for optional Workers AI image/speech calls; provider quotas remain authoritative.
 -- This does not change existing assets, projects, jobs, or manifests.
 create table if not exists public.vsa_ai_daily_usage (
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -56,14 +56,12 @@ begin
     values (auth.uid(), (now() at time zone 'utc')::date, 1)
     on conflict (user_id, usage_date) do update
       set image_count = vsa_ai_daily_usage.image_count + 1
-      where vsa_ai_daily_usage.image_count < 30
     returning image_count into reserved_count;
   elsif p_kind = 'speech' then
     insert into public.vsa_ai_daily_usage(user_id, usage_date, speech_count)
     values (auth.uid(), (now() at time zone 'utc')::date, 1)
     on conflict (user_id, usage_date) do update
       set speech_count = vsa_ai_daily_usage.speech_count + 1
-      where vsa_ai_daily_usage.speech_count < 1
     returning speech_count into reserved_count;
   else
     raise exception 'invalid_quota_kind' using errcode = '22023';
