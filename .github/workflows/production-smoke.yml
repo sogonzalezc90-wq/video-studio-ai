@@ -35,6 +35,8 @@ jobs:
             has "$asset" "$html" || { echo "Missing deployed asset reference: $asset"; exit 1; }
           done
           has "ese código no crea ni enciende una máquina Linux persistente" "$html" || { echo "Missing honest infrastructure status in production UI"; exit 1; }
+          has "hasta 5 videos por semana, de hasta 20 minutos cada uno" "$html" || { echo "Missing weekly film capacity target"; exit 1; }
+          has "no es un límite diario de análisis" "$html" || { echo "Daily analysis cap is still described in the production UI"; exit 1; }
           has "CPU_RENDER_URL" "$html" || { echo "Missing CPU endpoint setup guidance"; exit 1; }
           has "CPU_RENDER_TOKEN" "$html" || { echo "Missing CPU secret setup guidance"; exit 1; }
 
