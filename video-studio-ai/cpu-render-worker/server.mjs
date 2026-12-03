@@ -157,7 +157,7 @@ async function uploadMp4(bytes, job) {
     throw error;
   }
 }
-async function renderOnCpu(job) {
+export async function renderOnCpu(job) {
   job.status = "starting";
   job.updatedAt = Date.now();
   let browser;
@@ -357,4 +357,6 @@ const server = http.createServer(async (req, res) => {
 if (APP_ORIGIN && !APP_ORIGIN.startsWith("https://")) throw new Error("APP_ORIGIN must use HTTPS.");
 if (SUPABASE_URL && !SUPABASE_URL.startsWith("https://")) throw new Error("SUPABASE_URL must use HTTPS.");
 if (WORKER_TOKEN && WORKER_TOKEN.length < 32) throw new Error("CPU_WORKER_TOKEN must contain at least 32 characters.");
-server.listen(PORT, "0.0.0.0", () => console.log("VSA CPU worker listening on " + PORT + " (CPU-only; GPU disabled)"));
+if (process.env.VSA_ON_DEMAND_JOB !== "1") {
+  server.listen(PORT, "0.0.0.0", () => console.log("VSA CPU worker listening on " + PORT + " (CPU-only; GPU disabled)"));
+}
