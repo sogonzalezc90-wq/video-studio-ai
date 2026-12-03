@@ -29,7 +29,8 @@
     const deadline=Date.now()+24*60*60*1000;
     let lastStatus="";
     while(Date.now()<deadline){
-      await sleep(2500);
+      const waitMs=(lastStatus==="starting"||lastStatus==="rendering"||lastStatus==="uploading")?5000:15000;
+      await sleep(waitMs);
       const {data:currentSession,error:sessionError}=await supabase.auth.getSession();
       if(sessionError||!currentSession?.session?.access_token)throw new Error("La sesión de Supabase expiró durante la espera del runner 9apes. Inicia sesión y consulta el trabajo antes de reenviarlo.");
       const poll=await fetch("/api/cpu-render?id="+encodeURIComponent(id),{
