@@ -42,17 +42,21 @@
       if(status&&job.status!==lastStatus){
         lastStatus=job.status;
         const labels={
-          queued:"Trabajo en cola del CPU remoto…",
+          dispatching:"GitHub aceptó la solicitud; verificando la ejecución y el runner 9apes…",
+          waiting_runner:"GitHub mantiene el trabajo pendiente: ningún runner 9apes lo ha tomado todavía.",
+          dispatch_unknown:"No se pudo verificar la asignación del runner 9apes.",
+          queued:"Trabajo guardado; todavía no se ha confirmado el despacho a GitHub.",
           starting:"Iniciando Chromium en modo CPU, sin GPU…",
           rendering:"Animando personajes, objetos y escenas en el CPU remoto…",
           uploading:"Render terminado. Guardando el MP4 privado en Supabase…",
           completed:"MP4 terminado y guardado en tu proyecto.",
           failed:"El trabajador CPU detuvo la producción."
         };
-        status.textContent=(labels[job.status]||"Procesando en CPU remoto…")+
+        status.textContent=(job.statusMessage||labels[job.status]||"Procesando en CPU remoto…")
+          +(job.runner?.name?" · Runner: "+job.runner.name:"")
           (job.progress?" "+job.progress+"%":"");
       }else if(status&&job.progress)status.textContent="Render CPU remoto · "+job.progress+"%";
-      if(job.status==="failed")throw new Error(job.error||"El trabajador CPU no pudo completar el MP4.");
+      if(job.status==="failed")throw new Error(job.error||job.statusMessage||"El trabajador CPU no pudo completar el MP4.");
       if(job.status==="completed"){
         if(!job.result?.signedUrl||!job.result?.storagePath)throw new Error("El CPU terminó, pero no devolvió la ruta del MP4.");
         const preview=document.getElementById("video-preview");

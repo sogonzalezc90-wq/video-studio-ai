@@ -20,6 +20,9 @@ test("Cloudflare creates durable Supabase jobs and dispatches GitHub Actions", (
   assert.match(proxy, /auth\/v1\/user/);
   assert.match(proxy, /GITHUB_ACTIONS_DISPATCH_TOKEN/);
   assert.match(proxy, /dispatches/);
+  assert.match(proxy, /inspectGithubRunner/);
+  assert.match(proxy, /waiting_runner/);
+  assert.match(proxy, /actions\/runs\//);
   assert.match(proxy, /save_vsa_cpu_job_session/);
   assert.match(proxy, /reserve_vsa_9apes_runner_minutes/);
   assert.match(proxy, /video_jobs/);
@@ -31,6 +34,7 @@ test("remote CPU availability and project asset migration are checked before ima
   assert.match(client,/select\("storage_bucket"\)/);
   assert.match(client,/202612020001_register_cpu_video_assets\.sql/);
   assert.match(client,/const workerReady=await checkAvailability\(status\)/);
+  assert.match(client,/ningún runner 9apes lo ha tomado todavía/);
   const mainProduction=ui.slice(ui.indexOf("window.VSAProduce2DFilm"));
   assert.ok(mainProduction.indexOf("checkAvailability(outputStatus)")<mainProduction.indexOf("VSASemanticInterpreter.analyze(story)"));
   assert.match(ui,/VSANaturalAudio\.verifyAssets\(requestedCues\)/);
@@ -51,6 +55,7 @@ test("the one-shot renderer is CPU-only, keeps master images and uploads the MP4
 test("9apes workflow uses an on-demand self-hosted CPU runner and no persistent HTTP endpoint",()=>{
   const workflow=fs.readFileSync(path.join(root,"../.github/workflows/9apes-on-demand-cpu-render.yml"),"utf8");
   assert.match(workflow,/workflow_dispatch/);
+  assert.match(workflow,/run-name: 9apes CPU render/);
   assert.match(workflow,/self-hosted, linux, x64, 9apes-2vcpu-ubuntu-2404/);
   assert.match(workflow,/timeout-minutes: 60/);
   const proxy=read("functions/api/cpu-render.js");
