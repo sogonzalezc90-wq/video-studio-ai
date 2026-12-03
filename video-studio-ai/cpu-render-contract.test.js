@@ -7,8 +7,8 @@ const read = file => fs.readFileSync(path.join(root, file), "utf8");
 
 test("all 2D production entry points submit to the remote CPU renderer only", () => {
   const ui = read("public/production-ui.js");
-  assert.equal((ui.match(/VSACpuRenderer\.renderFilm\(/g) || []).length, 2);
-  assert.equal((ui.match(/VSAFilmRenderer\.renderFilm\(/g) || []).length, 0);
+  assert.equal((ui.match(/VSACpuRenderer\\.renderFilm\\(/g) || []).length, 2);
+  assert.equal((ui.match(/VSAFilmRenderer\\.renderFilm\\(/g) || []).length, 0);
 });
 test("the remote CPU client is loaded before the production UI", () => {
   const html = read("public/index.html");
@@ -17,7 +17,7 @@ test("the remote CPU client is loaded before the production UI", () => {
 });
 test("Cloudflare creates durable Supabase jobs and dispatches GitHub Actions", () => {
   const proxy = read("functions/api/cpu-render.js");
-  assert.match(proxy, /auth\/v1\/user/);
+  assert.match(proxy, /auth\\/v1\\/user/);
   assert.match(proxy, /GITHUB_ACTIONS_DISPATCH_TOKEN/);
   assert.match(proxy, /dispatches/);
   assert.match(proxy, /save_vsa_cpu_job_session/);
@@ -28,21 +28,21 @@ test("Cloudflare creates durable Supabase jobs and dispatches GitHub Actions", (
 test("remote CPU availability and project asset migration are checked before image quota use",()=>{
   const client=read("public/cpu-render-client.js");
   const ui=read("public/production-ui.js");
-  assert.match(client,/select\("storage_bucket"\)/);
-  assert.match(client,/202612020001_register_cpu_video_assets\.sql/);
-  assert.match(client,/const workerReady=await checkAvailability\(status\)/);
+  assert.match(client,/select\\("storage_bucket"\\)/);
+  assert.match(client,/202612020001_register_cpu_video_assets\\.sql/);
+  assert.match(client,/const workerReady=await checkAvailability\\(status\\)/);
   const mainProduction=ui.slice(ui.indexOf("window.VSAProduce2DFilm"));
   assert.ok(mainProduction.indexOf("checkAvailability(outputStatus)")<mainProduction.indexOf("VSASemanticInterpreter.analyze(story)"));
-  assert.match(ui,/VSANaturalAudio\.verifyAssets\(requestedCues\)/);
+  assert.match(ui,/VSANaturalAudio\\.verifyAssets\\(requestedCues\\)/);
 });
 test("the one-shot renderer is CPU-only, keeps master images and uploads the MP4 to Supabase", () => {
   const worker = read("cpu-render-worker/server.mjs");
   assert.match(worker, /--disable-gpu/);
   assert.match(worker, /--use-gl=swiftshader/);
   assert.match(worker, /maxDurationSeconds: 1200/);
-  assert.match(worker, /image\?\.id/);
-  assert.match(worker, /image\.storagePath/);
-  assert.match(worker, /storage\/v1\/object\/video-renders/);
+  assert.match(worker, /image\\?\\.id/);
+  assert.match(worker, /image\\.storagePath/);
+  assert.match(worker, /storage\\/v1\\/object\\/video-renders/);
   assert.match(worker, /storage_bucket:"video-renders"/);
   assert.match(worker, /gpu: false/);
   assert.match(worker, /export async function renderOnCpu/);
@@ -61,9 +61,9 @@ test("short-lived user session is kept in private Supabase schema and deleted af
   const migration=read("supabase/migrations/202612030002_9apes_on_demand_cpu_jobs.sql");
   assert.match(runner,/get_vsa_cpu_job_session/);
   assert.match(runner,/clear_vsa_cpu_job_session/);
-  assert.match(runner,/accessToken:session\.access_token/);
+  assert.match(runner,/accessToken:session\\.access_token/);
   assert.match(runner,/status:"completed"/);
-  assert.match(migration,/private\.vsa_cpu_job_sessions/);
+  assert.match(migration,/private\\.vsa_cpu_job_sessions/);
   assert.match(migration,/get_vsa_cpu_job_session/);
   assert.match(migration,/clear_vsa_cpu_job_session/);
   assert.match(migration,/reserve_vsa_9apes_runner_minutes/);
@@ -79,4 +79,15 @@ test("9apes monthly reservation matches the agreed 2,900-minute application stop
   assert.match(migration,/monthly_app_cap constant integer := 2900/);
   assert.match(proxy,/2,900 minutos/);
   assert.doesNotMatch(proxy,/2,400 minutos/);
+});
+test("9apes warm starts reuse cached Playwright and Chromium and report measured timings",()=>{
+  const workflow=fs.readFileSync(path.join(root,"../.github/workflows/9apes-on-demand-cpu-render.yml"),"utf8");
+  assert.match(workflow,/node_modules\/playwright\/package\.json/);
+  assert.match(workflow,/chromium\.executablePath\(\)/);
+  assert.match(workflow,/playwright install-deps chromium/);
+  assert.doesNotMatch(workflow,/playwright install --with-deps chromium/);
+  assert.doesNotMatch(workflow,/rm -rf .*node_modules/);
+  assert.match(workflow,/queue_wait_seconds/);
+  assert.match(workflow,/render_seconds/);
+  assert.match(workflow,/GITHUB_STEP_SUMMARY/);
 });
