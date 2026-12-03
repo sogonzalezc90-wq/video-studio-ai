@@ -89,7 +89,7 @@ jobs:
             echo "system_deps=already-present" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Measure queue-to-runner allocation delay
+      - name: Measure request-to-render-start delay
         id: timing
         shell: bash
         env:
@@ -104,7 +104,7 @@ jobs:
             now_epoch="$(date -u +%s)"
             wait_seconds=$((now_epoch-created_epoch))
             echo "queue_wait_seconds=$wait_seconds" >> "$GITHUB_OUTPUT"
-            echo "Supabase job creation to runner start: $wait_seconds seconds."
+            echo "Supabase job creation to render command start: $wait_seconds seconds."
           else
             echo "queue_wait_seconds=unknown" >> "$GITHUB_OUTPUT"
             echo "Queue delay could not be measured; render will continue."
@@ -182,7 +182,7 @@ jobs:
             echo ""
             echo "| Measurement | Result |"
             echo "|---|---:|"
-            echo "| Supabase queue creation → runner start | ${QUEUE_WAIT:-not measured} seconds |"
+            echo "| Supabase job creation → render command start | ${QUEUE_WAIT:-not measured} seconds |"
             echo "| 2D render + upload command | ${RENDER_SECONDS:-not completed} seconds |"
             echo "| Node dependency state | ${NODE_CACHE:-not reached} |"
             echo "| Chromium state | ${CHROMIUM_CACHE:-not reached} |"
