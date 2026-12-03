@@ -35,6 +35,7 @@ async function dispatchTo9apes(jobId,env){
   const response=await fetch("https://api.github.com/repos/"+REPOSITORY+"/actions/workflows/"+WORKFLOW+"/dispatches",{
     method:"POST",
     headers:{
+      "user-agent":"VIDEO-STUDIO-AI/9apes-cpu-render",
       authorization:"Bearer "+token,accept:"application/vnd.github+json",
       "content-type":"application/json","x-github-api-version":"2022-11-28"
     },
