@@ -48,6 +48,6 @@ try{
 }catch(error){
   const message=String(error?.message||error).slice(0,700);
   await patch({status:"failed",progress:0,error_message:message,payload:{renderer:"VSAFilmRenderer",mode:"cpu-only",runner:"9apes",failure:message}});
-  await request("/rest/v1/vsa_cpu_job_sessions?job_id=eq."+encodeURIComponent(jobId),{method:"DELETE"}).catch(()=>{});
+  await request("/rest/v1/rpc/clear_vsa_cpu_job_session",{method:"POST",body:JSON.stringify({p_job_id:jobId})}).catch(()=>{});
   throw error;
 }
