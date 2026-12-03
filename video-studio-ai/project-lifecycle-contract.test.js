@@ -16,13 +16,26 @@ test("project cards expose an owner-scoped delete action", () => {
 test("project deletion protects active video jobs and removes all project media", () => {
   assert.ok(app.includes('new Set(["queued","processing","assembling","cancelling"])'));
   assert.ok(app.includes("sb.storage.from(bucket).remove(batch)"));
-  assert.ok(app.includes('removeInBatches("video-assets",assetPaths)'));
+  assert.ok(app.includes("assetPathsByBucket"));
+  assert.ok(app.includes('asset.storage_bucket||"video-assets"'));
+  assert.ok(app.includes("for(const [bucket,paths] of assetPathsByBucket)await removeInBatches(bucket,paths);"));
+  assert.ok(app.includes("collectNestedObjects"));
+  assert.ok(app.includes('collectNestedObjects("video-assets",user.id+"/"+project.id'));
+  assert.ok(app.includes('collectNestedObjects("video-renders",user.id+"/"+project.id'));
+  assert.ok(app.includes("for(let offset=0;;offset+=1000)"));
+  assert.ok(app.includes("Include unindexed Speechify voice files"));
   assert.ok(app.includes('removeInBatches("video-renders",[...renderPaths])'));
-  assert.ok(app.includes("renderBucket.list(folder,{limit:1000})"));
+  assert.ok(app.includes("storage.list(folder,{limit:1000,offset}"));
   assert.ok(app.includes('from("video_jobs").delete()'));
   assert.ok(app.includes('from("production_manifests").delete()'));
   assert.ok(app.includes('from("project_assets").delete()'));
   assert.ok(app.includes('from("projects").delete()'));
+});
+
+test("remote CPU MP4 event refreshes the library without uploading a duplicate local copy",()=>{
+  assert.ok(app.includes("detail.remoteCpu&&detail.storagePath&&detail.assetId"));
+  assert.ok(app.includes("await loadAssets()"));
+  assert.ok(app.includes("String(asset.id)===String(detail.assetId)"));
 });
 
 test("project creation verifies the saved row before reporting success", () => {
@@ -38,5 +51,5 @@ test("production SQL limits project and asset metadata to authenticated users", 
 });
 
 test("production HTML points to the project lifecycle assets", () => {
-  assert.ok(html.includes("/app.js?v=20261127-natural2"));
+  assert.ok(html.includes('src="/app.js'));
 });

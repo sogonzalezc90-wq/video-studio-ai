@@ -2,7 +2,6 @@
   const $ = (id) => document.getElementById(id);
   let supabaseClient = null;
   let projects = [];
-  let projectNames = new Map();
 
   const message = (id, text, error=false) => {
     const el = $(id);
@@ -80,7 +79,6 @@
         .select("id,name,description,created_at").order("created_at",{ascending:false});
       if(error) throw error;
       projects=data||[];
-      projectNames=new Map(projects.map(project=>[project.id,project.name]));
       root.replaceChildren();
       $("asset-project").innerHTML='<option value="">Selecciona un proyecto</option>';
       $("generation-project").innerHTML='<option value="">Selecciona un proyecto</option>';
@@ -105,7 +103,6 @@
       // A media-library failure must never prevent projects from appearing.
       try { await loadAssets(); }
       catch(assetError) { message("upload-message","No se pudieron cargar los archivos: "+formatSupabaseError(assetError),true); }
-      try { await loadWanJobs(); } catch(_) {}
       return projects;
     } catch(e) {
       projects=[];
@@ -158,9 +155,18 @@
     const root=$("assets-list");
     if(!root) return;
     root.replaceChildren();
-    const {data,error}=await client().from("project_assets")
-      .select("id,project_id,storage_path,file_name,mime_type,asset_type,created_at")
+    let {data,error}=await client().from("project_assets")
+      .select("id,project_id,storage_path,file_name,mime_type,asset_type,storage_bucket,created_at")
       .order("created_at",{ascending:false});
+    if(error&&/storage_bucket|column .*does not exist|schema cache/i.test(String(error.message||""))){
+      const legacy=await client().from("project_assets")
+        .select("id,project_id,storage_path,file_name,mime_type,asset_type,created_at")
+        .order("created_at",{ascending:false});
+      if(legacy.error)throw legacy.error;
+      data=(legacy.data||[]).map(asset=>({...asset,storage_bucket:"video-assets"}));
+      error=null;
+      message("upload-message","La biblioteca conserva los archivos existentes. Para mostrar y administrar MP4 del render remoto, aplica la migración 202612020001_register_cpu_video_assets.sql.");
+    }
     if(error) throw error;
     window.VSAAvailableAssets=[];
     if(!data?.length){
@@ -177,8 +183,9 @@
       const meta=document.createElement("small");
       meta.textContent=(asset.asset_type||"image").toUpperCase()+" · "+new Date(asset.created_at).toLocaleString("es-MX");
       card.append(heading,meta);
-      const {data:signed,error:signedError}=await client().storage.from("video-assets").createSignedUrl(asset.storage_path,3600);
-      if(!signedError)window.VSAAvailableAssets.push({id:asset.id,projectId:asset.project_id,url:signed.signedUrl,storagePath:asset.storage_path,name:asset.file_name,type:asset.asset_type||"image",mime:asset.mime_type||""});
+      const bucket=asset.storage_bucket||"video-assets";
+      const {data:signed,error:signedError}=await client().storage.from(bucket).createSignedUrl(asset.storage_path,3600);
+      if(!signedError)window.VSAAvailableAssets.push({id:asset.id,projectId:asset.project_id,url:signed.signedUrl,storagePath:asset.storage_path,storageBucket:bucket,name:asset.file_name,type:asset.asset_type||"image",mime:asset.mime_type||""});
       if(signedError){
         const note=document.createElement("p"); note.className="muted"; note.textContent="No se pudo generar el enlace privado de este archivo."; card.append(note);
       } else if((asset.asset_type||"image")==="video" || (asset.mime_type||"").startsWith("video/")){
@@ -205,7 +212,8 @@
     if(!window.confirm("¿Eliminar definitivamente este "+kind+"? Esta acción no se puede deshacer.")) return;
     button.disabled=true;
     try {
-      const {error:storageError}=await client().storage.from("video-assets").remove([asset.storage_path]);
+      const bucket=asset.storage_bucket||"video-assets";
+      const {error:storageError}=await client().storage.from(bucket).remove([asset.storage_path]);
       if(storageError) throw new Error("No se pudo eliminar el archivo del almacenamiento: "+storageError.message);
       const {error:rowError}=await client().from("project_assets").delete().eq("id",asset.id);
       if(rowError) throw new Error("El archivo se eliminó del almacenamiento, pero no se pudo borrar su registro: "+rowError.message);
@@ -279,10 +287,14 @@
       if(userError) throw userError;
       if(!user?.id) throw new Error("La sesión expiró. Vuelve a iniciar sesión.");
 
-      const [assetsResult,jobsResult]=await Promise.all([
-        sb.from("project_assets").select("id,storage_path").eq("project_id",project.id).eq("user_id",user.id),
+      let [assetsResult,jobsResult]=await Promise.all([
+        sb.from("project_assets").select("id,storage_path,storage_bucket").eq("project_id",project.id).eq("user_id",user.id),
         sb.from("video_jobs").select("id,status,output_path").eq("project_id",project.id).eq("user_id",user.id)
       ]);
+      if(assetsResult.error&&/storage_bucket|column .*does not exist|schema cache/i.test(String(assetsResult.error.message||""))){
+        assetsResult=await sb.from("project_assets").select("id,storage_path").eq("project_id",project.id).eq("user_id",user.id);
+        if(!assetsResult.error)assetsResult.data=(assetsResult.data||[]).map(asset=>({...asset,storage_bucket:"video-assets"}));
+      }
       if(assetsResult.error) throw new Error("No se pudieron consultar los archivos del proyecto: "+formatSupabaseError(assetsResult.error));
       if(jobsResult.error) throw new Error("No se pudieron consultar los trabajos del proyecto: "+formatSupabaseError(jobsResult.error));
 
@@ -291,24 +303,44 @@
       if(activeJobs.length)
         throw new Error("Este proyecto tiene "+activeJobs.length+" trabajo(s) de video en espera o en proceso. Cancélalos y espera a que terminen antes de eliminar el proyecto.");
 
-      const assetPaths=[...new Set((assetsResult.data||[]).map(asset=>asset.storage_path).filter(Boolean))];
-      const renderPaths=new Set((jobsResult.data||[]).map(job=>job.output_path).filter(Boolean));
-      const renderBucket=sb.storage.from("video-renders");
-      // Wan 2.2 also stores continuity/master frames below user_id/job_id/continuity.
-      // Collect every nested object for each job, not only the final MP4.
-      for(const job of jobsResult.data||[]){
-        const pendingFolders=[user.id+"/"+job.id];
+      const assetPathsByBucket=new Map();
+      const indexedRenderPaths=new Set();
+      for(const asset of assetsResult.data||[]){
+        const bucket=asset.storage_bucket||"video-assets";
+        if(!asset.storage_path)continue;
+        if(!assetPathsByBucket.has(bucket))assetPathsByBucket.set(bucket,[]);
+        assetPathsByBucket.get(bucket).push(asset.storage_path);
+        if(bucket==="video-renders")indexedRenderPaths.add(asset.storage_path);
+      }
+      const renderPaths=new Set((jobsResult.data||[]).map(job=>job.output_path).filter(path=>path&&!indexedRenderPaths.has(path)));
+      const collectNestedObjects=async(bucketName,rootFolder,onFile)=>{
+        const storage=sb.storage.from(bucketName),pendingFolders=[rootFolder];
         while(pendingFolders.length){
           const folder=pendingFolders.pop();
-          const {data:entries,error:listError}=await renderBucket.list(folder,{limit:1000});
-          if(listError) throw new Error("No se pudieron enumerar los archivos de video del proyecto: "+formatSupabaseError(listError));
-          for(const entry of entries||[]){
-            const objectPath=folder+"/"+entry.name;
-            if(entry.id||entry.metadata) renderPaths.add(objectPath);
-            else pendingFolders.push(objectPath);
+          for(let offset=0;;offset+=1000){
+            const {data:entries,error:listError}=await storage.list(folder,{limit:1000,offset});
+            if(listError)throw new Error("No se pudieron enumerar todos los archivos de "+bucketName+": "+formatSupabaseError(listError));
+            const rows=entries||[];
+            for(const entry of rows){
+              const objectPath=folder+"/"+entry.name;
+              if(entry.id||entry.metadata)onFile(objectPath);
+              else pendingFolders.push(objectPath);
+            }
+            if(rows.length<1000)break;
           }
         }
-      }
+      };
+      // Include unindexed Speechify voice files, user uploads and CPU renders.
+      await collectNestedObjects("video-assets",user.id+"/"+project.id,path=>{
+        if(!assetPathsByBucket.has("video-assets"))assetPathsByBucket.set("video-assets",[]);
+        assetPathsByBucket.get("video-assets").push(path);
+      });
+      await collectNestedObjects("video-renders",user.id+"/"+project.id,path=>{
+        if(!indexedRenderPaths.has(path))renderPaths.add(path);
+      });
+      // Legacy video jobs used a user/job folder rather than a project folder.
+      for(const job of jobsResult.data||[])
+        await collectNestedObjects("video-renders",user.id+"/"+job.id,path=>renderPaths.add(path));
       const removeInBatches=async(bucket,paths)=>{
         const unique=[...new Set(paths)];
         for(let offset=0;offset<unique.length;offset+=100){
@@ -317,7 +349,7 @@
           if(error) throw new Error("No se pudieron eliminar todos los archivos de "+bucket+": "+formatSupabaseError(error));
         }
       };
-      await removeInBatches("video-assets",assetPaths);
+      for(const [bucket,paths] of assetPathsByBucket)await removeInBatches(bucket,paths);
       await removeInBatches("video-renders",[...renderPaths]);
 
       const jobsDelete=await sb.from("video_jobs").delete()
@@ -422,142 +454,13 @@
     }
   }
 
-  async function loadWanJobs() {
-    const root=$("wan-queue-list");
-    if(!root)return;
-    try{
-      const {data:{session},error}=await client().auth.getSession();
-      if(error)throw error;
-      if(!session?.access_token)throw new Error("Inicia sesión para consultar tus trabajos.");
-      const response=await fetch("/api/jobs",{headers:{Accept:"application/json",Authorization:"Bearer "+session.access_token}});
-      const data=await response.json().catch(()=>({}));
-      if(!response.ok||!data.ok)throw new Error(data.message||"No se pudo consultar la cola.");
-      root.replaceChildren();
-      if(!data.jobs?.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="Todavía no hay trabajos en la cola Wan 2.2.";root.append(empty);return;}
-      for(const job of data.jobs){
-        const card=document.createElement("article");card.className="project-card";
-        const title=document.createElement("h4");title.textContent=(projectNames.get(job.project_id)||"Proyecto")+" · "+job.duration_seconds+" s";
-        const state=document.createElement("p");state.textContent=({queued:"En espera de GPU",processing:"Generando video",assembling:"Ensamblando MP4",cancelling:"Deteniendo proceso…",completed:"Video terminado",failed:"Error de generación",cancelled:"Cancelado"}[job.status]||job.status)+" · "+Number(job.progress||0)+"%";
-        const detail=document.createElement("small");detail.textContent="Segmentos: "+Number(job.completed_segments||0)+"/"+Number(job.total_segments||0)+" · "+new Date(job.created_at).toLocaleString("es-MX");
-        card.append(title,state,detail);
-        if(job.error_message){const error=document.createElement("p");error.className="message";error.textContent=job.error_message;card.append(error);}
-        if(job.download_url&&job.status==="completed"){const link=document.createElement("a");link.href=job.download_url;link.target="_blank";link.rel="noopener";link.textContent="Abrir video MP4";card.append(link);}
-        const active=["queued","processing","assembling","cancelling"].includes(job.status);
-        if(["queued","processing","assembling"].includes(job.status)){
-          const cancelButton=document.createElement("button");
-          cancelButton.type="button";cancelButton.className="danger-button";
-          cancelButton.textContent=job.status==="queued"?"Cancelar trabajo":"Detener proceso";
-          cancelButton.addEventListener("click",()=>cancelWanJob(job,cancelButton));
-          card.append(cancelButton);
-        } else if(job.status==="cancelling"){
-          const waiting=document.createElement("button");
-          waiting.type="button";waiting.className="secondary";waiting.textContent="Confirmando cancelación…";waiting.disabled=true;
-          card.append(waiting);
-        }
-        const removeButton=document.createElement("button");
-        removeButton.type="button";removeButton.className="danger-button";removeButton.textContent="Eliminar trabajo";
-        removeButton.disabled=active;
-        removeButton.title=active?"No se puede eliminar mientras el trabajo esté en espera o proceso.":"Eliminar este trabajo";
-        removeButton.addEventListener("click",()=>deleteWanJob(job,removeButton));
-        card.append(removeButton);
-        root.append(card);
-      }
-    }catch(error){root.replaceChildren();const note=document.createElement("p");note.className="message";note.textContent=error.message;root.append(note);}
-  }
-  async function cancelWanJob(job,button) {
-    if(!job?.id)return;
-    const queued=job.status==="queued";
-    const question=queued
-      ?"¿Cancelar este trabajo antes de que la GPU lo inicie?"
-      :"¿Detener la generación? Kaggle interrumpirá Wan 2.2 y confirmará cuando sea seguro eliminar el trabajo.";
-    if(!window.confirm(question))return;
-    button.disabled=true;
-    try{
-      const {data:{session},error}=await client().auth.getSession();
-      if(error)throw error;
-      if(!session?.access_token)throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");
-      const response=await fetch("/api/jobs",{
-        method:"DELETE",
-        headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},
-        body:JSON.stringify({id:job.id,action:"cancel"})
-      });
-      const result=await response.json().catch(()=>({}));
-      if(!response.ok||!result.ok)throw new Error(result.message||"No se pudo cancelar el trabajo.");
-      await loadWanJobs();
-      message("wan-queue-message",result.message||"Solicitud de cancelación registrada.");
-    }catch(error){
-      message("wan-queue-message",error.message,true);
-      button.disabled=false;
-    }
-  }
-
-  async function deleteWanJob(job,button) {
-    if(!job?.id)return;
-    if(["processing","assembling"].includes(job.status)){
-      alert("Este trabajo está siendo procesado. Espera a que termine antes de eliminarlo.");
-      return;
-    }
-    if(!window.confirm("¿Eliminar definitivamente este trabajo"+(job.output_path?" y su video terminado":"")+"?"))return;
-    button.disabled=true;
-    try{
-      const {data:{session},error}=await client().auth.getSession();
-      if(error)throw error;
-      if(!session?.access_token)throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");
-      const response=await fetch("/api/jobs",{
-        method:"DELETE",
-        headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},
-        body:JSON.stringify({id:job.id})
-      });
-      const result=await response.json().catch(()=>({}));
-      if(!response.ok||!result.ok)throw new Error(result.message||"No se pudo eliminar el trabajo.");
-      await loadWanJobs();
-      message("wan-queue-message","Trabajo eliminado correctamente.");
-    }catch(error){
-      alert(error.message);
-      button.disabled=false;
-    }
-  }
-  async function clearFinishedWanJobs() {
-    const clearButton=$("wan-queue-clear");
-    if(!clearButton)return;
-    if(!window.confirm("Se eliminarán todos los trabajos terminados, fallidos y cancelados, incluidos sus videos terminados. Los trabajos en espera y en proceso se conservarán. ¿Continuar?"))return;
-    clearButton.disabled=true;
-    try{
-      const {data:{session},error}=await client().auth.getSession();
-      if(error)throw error;
-      if(!session?.access_token)throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");
-      const response=await fetch("/api/jobs",{headers:{Accept:"application/json",Authorization:"Bearer "+session.access_token}});
-      const data=await response.json().catch(()=>({}));
-      if(!response.ok||!data.ok)throw new Error(data.message||"No se pudo consultar la cola.");
-      const finished=(data.jobs||[]).filter(job=>["completed","failed","cancelled"].includes(job.status));
-      let removed=0;
-      for(const job of finished){
-        const result=await fetch("/api/jobs",{
-          method:"DELETE",
-          headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},
-          body:JSON.stringify({id:job.id})
-        });
-        const payload=await result.json().catch(()=>({}));
-        if(!result.ok||!payload.ok)throw new Error("Se eliminaron "+removed+" trabajos; el siguiente no pudo borrarse: "+(payload.message||job.id));
-        removed++;
-      }
-      await loadWanJobs();
-      message("wan-queue-message","Limpieza terminada: "+removed+" trabajos eliminados.");
-    }catch(error){
-      message("wan-queue-message",error.message,true);
-      await loadWanJobs();
-    }finally{
-      clearButton.disabled=false;
-    }
-  }
-
-
   function applySpeechifyVoiceState(voices) {
-    let approved=[];
-    try{approved=JSON.parse(localStorage.getItem("vsa_speechify_approved_voices")||"[]");}catch(_){}
-    if(!Array.isArray(approved))approved=[];
-    window.VSAApprovedSpeechifyVoices=approved.filter(id=>voices.some(voice=>voice.id===id));
-    window.VSAProductionEngine?.setVoices?.(window.VSAApprovedSpeechifyVoices);
+    // The user explicitly approved every voice presented in the page catalog.
+    // Approval is global: it is not limited to the cast of a previous production.
+    const approved=voices.map(voice=>voice.id).filter(Boolean);
+    window.VSAApprovedSpeechifyVoices=approved;
+    localStorage.setItem("vsa_speechify_approved_voices",JSON.stringify(approved));
+    window.VSAProductionEngine?.setVoices?.(voices);
     ["video-voice","speechify-test-voice"].forEach(selectId=>{
       const select=$(selectId);
       if(!select)return;
@@ -607,11 +510,9 @@
     const approved=(window.VSAApprovedSpeechifyVoices||[]).includes(voice.id);
     const approve=document.createElement("button");
     approve.type="button";approve.className="secondary";
-    approve.textContent=approved?"Quitar aprobación":"Aprobar voz para personajes";
-    approve.addEventListener("click",()=>{
-      approveSpeechifyVoice(voice,approve);
-      approve.textContent=(window.VSAApprovedSpeechifyVoices||[]).includes(voice.id)?"Quitar aprobación":"Aprobar voz para personajes";
-    });
+    approve.textContent=approved?"Aprobada globalmente":"Pendiente de cargar catálogo";
+    approve.disabled=true;
+    approve.title="Todas las voces del catálogo español de México que aprobaste están habilitadas para cualquier producción.";
     card.append(approve);
   }
 
@@ -697,114 +598,6 @@
     finally{button.disabled=false;button.textContent="Generar y reproducir prueba de voz";}
   }
 
-  async function submitWanJob() {
-    const button=$("wan-queue-submit");
-    const uploadedPaths=[];
-    try{
-      const prompt=$("video-story")?.value.trim()||"";
-      const projectId=$("generation-project")?.value||"";
-      const durationSeconds=Number($("production-film-duration")?.value||1200);
-      const segmentSeconds=Number($("production-segment-duration")?.value||30);
-      if(!Number.isInteger(durationSeconds)||durationSeconds<15||durationSeconds>1200)throw new Error("Selecciona una duración entre 15 segundos y 20 minutos.");
-      if(![15,30].includes(segmentSeconds)||durationSeconds%segmentSeconds!==0)throw new Error("La duración seleccionada debe dividirse exactamente en segmentos de 15 o 30 segundos.");
-      if(prompt.length<30)throw new Error("Escribe o pega una historia de al menos 30 caracteres en el campo Guion o historia.");
-      if(!projectId)throw new Error("Selecciona primero el proyecto destino en Genera imágenes con inteligencia artificial.");
-      button.disabled=true;
-      message("wan-queue-message","Consultando voces aprobadas y el guion cinematográfico…");
-      const {data:{session},error}=await client().auth.getSession();
-      if(error)throw error;
-      if(!session?.access_token||!session.user?.id)throw new Error("Tu sesión expiró. Inicia sesión nuevamente.");
-      const {data:manifestRow,error:manifestError}=await client().from("production_manifests")
-        .select("manifest").eq("project_id",projectId).eq("user_id",session.user.id)
-        .order("updated_at",{ascending:false}).limit(1).maybeSingle();
-      if(manifestError)throw new Error("No se pudo leer el plan de producción: "+manifestError.message);
-      const manifest=manifestRow?.manifest;
-      if(!manifest||Number(manifest.targetSeconds)!==durationSeconds||Number(manifest.maxSegmentSeconds)!==segmentSeconds)
-        throw new Error("Prepara o guarda nuevamente el plan cinematográfico con la misma duración y segmentos antes de enviar a Wan 2.2.");
-      const dialogueLines=(manifest.segments||[]).flatMap(segment=>(segment.dialogues||[]).map((line,index)=>({
-        segmentId:String(segment.id),index,
-        text:String(line.text||"").trim(),
-        voice:String(segment.voiceAssignments?.[line.character]||""),
-        character:String(line.character||"")
-      }))).filter(line=>line.character&&line.text.length>1);
-      if(dialogueLines.length)await loadSpeechifyVoices();
-      const approvedVoiceIds=Array.isArray(window.VSAApprovedSpeechifyVoices)?window.VSAApprovedSpeechifyVoices:[];
-      const totalCharacters=dialogueLines.reduce((sum,line)=>sum+Array.from(line.text).length,0);
-      if(totalCharacters>21000)throw new Error("Los diálogos de esta película suman "+totalCharacters+" caracteres. El máximo gratuito preventivo es 21,000; divide la historia en partes.");
-      if(dialogueLines.length>200)throw new Error("La película tiene más de 200 intervenciones. Divide el guion en partes para mantener la sincronización y el control de consumo.");
-      if(dialogueLines.some(line=>!line.voice||!approvedVoiceIds.includes(line.voice)))
-        throw new Error("Cada personaje que habla debe tener una voz Speechify aprobada y guardada en el reparto. No se asignará ninguna automáticamente.");
-      if(dialogueLines.some(line=>Array.from(line.text).length>20000))
-        throw new Error("Una intervención supera 20,000 caracteres. Divide ese parlamento en intervenciones más cortas.");
-      const speechAudioBatchId=dialogueLines.length?crypto.randomUUID():"";
-      const pathByIndex=new Map();
-      const sb=client();
-      for(let offset=0;offset<dialogueLines.length;offset+=15){
-        const batch=dialogueLines.slice(offset,offset+15);
-        message("wan-queue-message","Generando voces Speechify aprobadas · "+Math.min(offset+batch.length,dialogueLines.length)+" de "+dialogueLines.length+" diálogos · "+totalCharacters+" caracteres en total…");
-        const speechResponse=await fetch("/api/jobs",{
-          method:"POST",
-          headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},
-          body:JSON.stringify({action:"generate_speech_batch",dialogues:batch.map((line,index)=>({
-            index:offset+index,segmentId:line.segmentId,text:line.text,voice:line.voice
-          }))})
-        });
-        const speechResult=await speechResponse.json().catch(()=>({}));
-        if(!speechResponse.ok||!speechResult.ok||!Array.isArray(speechResult.audio))
-          throw new Error(speechResult.message||"Speechify no pudo generar el lote de diálogos "+(Math.floor(offset/15)+1)+".");
-        const returned=new Map(speechResult.audio.map(item=>[Number(item.index),item]));
-        for(let index=offset;index<offset+batch.length;index++){
-          const item=returned.get(index);
-          if(!item?.audio)throw new Error("Speechify no devolvió el audio de la intervención "+(index+1)+".");
-          const binary=atob(item.audio),bytes=new Uint8Array(binary.length);
-          for(let j=0;j<binary.length;j++)bytes[j]=binary.charCodeAt(j);
-          const storagePath=session.user.id+"/"+projectId+"/speechify/"+speechAudioBatchId+"/dialogue_"+String(index+1).padStart(4,"0")+".mp3";
-          const blob=new Blob([bytes],{type:"audio/mpeg"});
-          const {error:uploadError}=await sb.storage.from("video-assets").upload(storagePath,blob,{contentType:"audio/mpeg",upsert:false});
-          if(uploadError)throw new Error("No se pudo guardar el audio "+(index+1)+" en Supabase: "+uploadError.message);
-          uploadedPaths.push(storagePath);
-          pathByIndex.set(index,storagePath);
-        }
-        const assetRows=batch.map((line,index)=>{
-          const globalIndex=offset+index;
-          return {project_id:projectId,user_id:session.user.id,storage_path:pathByIndex.get(globalIndex),
-            file_name:"speechify-"+speechAudioBatchId.slice(0,8)+"-dialogue-"+String(globalIndex+1).padStart(4,"0")+".mp3",
-            mime_type:"audio/mpeg",asset_type:"audio"};
-        });
-        const {error:assetError}=await sb.from("project_assets").insert(assetRows);
-        if(assetError)throw new Error("Los audios se generaron, pero no se pudieron registrar en la biblioteca: "+assetError.message);
-      }
-      const speechAudioPaths=dialogueLines.map((line,index)=>pathByIndex.get(index));
-      message("wan-queue-message","Audios Speechify listos. Registrando la película neuronal y sus tiempos de diálogo en Supabase…");
-      const response=await fetch("/api/jobs",{
-        method:"POST",
-        headers:{"content-type":"application/json",authorization:"Bearer "+session.access_token},
-        body:JSON.stringify({
-          projectId,prompt,durationSeconds,segmentSeconds,approvedVoiceIds,
-          speechAudioBatchId,speechAudioPaths,
-          resolution:"720p",style:"Realista cinematográfico",voice:"none",inputMode:"text"
-        })
-      });
-      const result=await response.json().catch(()=>({}));
-      if(!response.ok||!result.ok){const detail=result.details?("\nDetalle técnico: "+JSON.stringify(result.details)): "";throw new Error((result.message||result.error||"No se pudo registrar el trabajo.")+detail);}
-      const durationLabel=durationSeconds<60?durationSeconds+" segundos":Math.floor(durationSeconds/60)+" minuto(s)"+(durationSeconds%60?" y "+(durationSeconds%60)+" segundos":"");
-      const audioNote=result.speechify_dialogues
-        ?" "+result.speechify_dialogues+" diálogos con voces Speechify aprobadas ("+result.speechify_characters+" caracteres) preparados y vinculados a sus tiempos."
-        :" No se detectaron diálogos; se conservarán música, ambientes y efectos.";
-      const confirmation="Trabajo de "+durationLabel+" registrado correctamente. ID: "+result.job.id+"."+audioNote+" Estado: en espera de GPU. El notebook Kaggle debe estar activo para procesarlo.";
-      message("wan-queue-message",confirmation);
-      message("video-message",confirmation);
-      await loadWanJobs();
-    }catch(error){
-      if(uploadedPaths.length){
-        try{await client().storage.from("video-assets").remove(uploadedPaths);}catch(_){}
-        try{await client().from("project_assets").delete().in("storage_path",uploadedPaths);}catch(_){}
-      }
-      message("wan-queue-message",error.message,true);
-      message("video-message",error.message,true);
-    }finally{button.disabled=false;}
-  }
-
   $("login-btn").addEventListener("click",()=>auth("login"));
   $("signup-btn").addEventListener("click",()=>auth("signup"));
   $("create-project-btn").addEventListener("click",createProject);
@@ -812,15 +605,9 @@
   $("generate-image-btn").addEventListener("click",generateImage);
   $("refresh-btn").addEventListener("click",loadProjects);
   $("diagnose-btn")?.addEventListener("click",diagnoseConnection);
-  $("wan-queue-submit")?.addEventListener("click",submitWanJob);
   $("voice-preview-generate")?.addEventListener("click",generateVoicePreviews);
   $("speechify-test-generate")?.addEventListener("click",generateSpeechifyTestAudio);
-  $("wan-queue-refresh")?.addEventListener("click",loadWanJobs);
-  $("wan-queue-clear")?.addEventListener("click",clearFinishedWanJobs);
-  $("wan-open-kaggle")?.addEventListener("click",()=>{
-    window.open("https://www.kaggle.com/code","_blank","noopener,noreferrer");
-    message("wan-queue-message","Kaggle se abrió en otra pestaña. Abre tu notebook privado de Wan 2.2 y pulsa Ejecutar todo para iniciar el trabajador con GPU.");
-  });
+
   window.addEventListener("vsa-video-created",async(event)=>{
     try{
       const projectId=$("generation-project").value;
@@ -828,7 +615,15 @@
       const {data:{user},error:userError}=await client().auth.getUser();
       if(userError) throw userError;
       if(!user) throw new Error("Inicia sesión nuevamente para guardar el video.");
-      const {blob,extension,mime}=event.detail||{};
+      const detail=event.detail||{};
+      if(detail.remoteCpu&&detail.storagePath&&detail.assetId){
+        await loadAssets();
+        const registered=(window.VSAAvailableAssets||[]).some(asset=>String(asset.id)===String(detail.assetId));
+        if(!registered)throw new Error("El MP4 se guardó en video-renders, pero no apareció en la biblioteca. Actualiza la biblioteca y verifica la migración de Supabase.");
+        message("video-message","¡MP4 terminado en CPU remoto y registrado en la biblioteca privada del proyecto!");
+        return;
+      }
+      const {blob,extension,mime}=detail;
       if(!blob||!extension||!mime) throw new Error("No se recibió el archivo de video.");
       const fileName="video-"+Date.now()+"."+extension;
       const path=user.id+"/"+projectId+"/"+fileName;

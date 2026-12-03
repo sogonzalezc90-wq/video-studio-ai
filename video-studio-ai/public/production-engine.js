@@ -12,7 +12,32 @@
     failed:["planned","assets_ready","rendering"]
   };
   let VOICES=[];
-  function setVoices(voices){VOICES=Array.isArray(voices)?voices.map(value=>String(value||"").trim()).filter(Boolean):[];}
+  let VOICE_CATALOG=[];
+  function setVoices(voices){
+    if(Array.isArray(voices)&&voices.length&&typeof voices[0]==="object"){
+      VOICE_CATALOG=voices.filter(voice=>voice?.id).map(voice=>({...voice,id:String(voice.id)}));
+      VOICES=VOICE_CATALOG.map(voice=>voice.id);
+      return;
+    }
+    VOICES=Array.isArray(voices)?voices.map(value=>String(value||"").trim()).filter(Boolean):[];
+    if(VOICE_CATALOG.length)VOICES=VOICE_CATALOG.map(voice=>voice.id);
+  }
+  function chooseVoiceForCharacter(character,index=0){
+    const catalog=VOICE_CATALOG.length?VOICE_CATALOG:VOICES.map(id=>({id,gender:""}));
+    if(!catalog.length)return "";
+    const description=String(character?.description||"");
+    const profile=(String(character?.name||"")+" "+description).toLowerCase();
+    const feminine=/\b(mujer|niña|chica|femenin[oa]|hembra|mamá|madre|abuela|hermana|doctora|mesera|reina)\b/i.test(profile);
+    const masculine=/\b(hombre|niño|chico|masculin[oa]|macho|papá|padre|abuelo|hermano|doctor|mesero|rey)\b/i.test(profile);
+    const preferred=feminine&&!masculine?"female":masculine&&!feminine?"male":null;
+    const candidates=preferred
+      ?catalog.filter(voice=>String(voice.gender||"").toLowerCase()===preferred)
+      :catalog;
+    const pool=candidates.length?candidates:catalog;
+    const stable=String(character?.id||character?.name||"character");
+    let hash=0;for(let i=0;i<stable.length;i++)hash=(hash*31+stable.charCodeAt(i))>>>0;
+    return pool[(hash+index)%pool.length]?.id||"";
+  }
 
   function createManifest(analysis,options={}) {
     if(!window.VSASceneEngine) throw new Error("El analizador de escenas no está disponible.");
@@ -21,9 +46,16 @@
     const maxSegment=requestedSegment===30?30:15;
     if(duration<15||duration>1200||duration%maxSegment!==0) throw new Error("La película debe durar entre 15 segundos y 20 minutos y ser múltiplo exacto del segmento seleccionado.");
     const plan=window.VSASceneEngine.buildProductionPlan(analysis,duration,maxSegment);
-    const characterNames=[...new Set([...(Array.isArray(options.characters)?options.characters:[]),...plan.segments.flatMap(segment=>segment.dialogues.map(line=>line.character))].map(name=>String(name||"").trim()).filter(Boolean))];
+    const semanticCharacters=Array.isArray(analysis.characters)?analysis.characters:[];
+    const characterDetails=new Map(semanticCharacters.map(item=>[String(item.name||"").toLowerCase(),item]));
+    const characterNames=[...new Set([...(Array.isArray(options.characters)?options.characters:[]),...semanticCharacters.map(item=>item.name),...plan.segments.flatMap(segment=>segment.dialogues.map(line=>line.character))].map(name=>String(name||"").trim()).filter(Boolean))];
     const voiceAssignments={};
-    characterNames.forEach(name=>voiceAssignments[name]="");
+    const assignedVoices=new Map();
+    characterNames.forEach((name,index)=>{
+      const voice=chooseVoiceForCharacter({id:slug(name),name},index);
+      assignedVoices.set(name,voice);
+      voiceAssignments[name]=voice;
+    });
     const segments=plan.segments.map((segment,index)=>({
       ...segment,
       id:"seg-"+String(index+1).padStart(4,"0"),
@@ -38,7 +70,8 @@
       updatedAt:new Date().toISOString()
     }));
     return {
-      schemaVersion:2,
+      schemaVersion:3,
+      audioVersion:window.VSASceneEngine.audioVersion,
       id:"production-"+Date.now().toString(36),
       projectId:options.projectId||null,
       title:options.title||"Producción sin título",
@@ -48,7 +81,8 @@
       maxSegmentSeconds:plan.maxSegmentSeconds,
       segmentDurationSeconds:plan.maxSegmentSeconds,
       totalSegments:segments.length,
-      characters:characterNames.map(name=>({id:slug(name),name,voice:"",description:""})),
+      characters:characterNames.map(name=>{const detail=characterDetails.get(name.toLowerCase())||{};return {id:slug(name),name,voice:assignedVoices.get(name)||"",description:String(detail.description||"").slice(0,1200),kind:String(detail.kind||"character")};}),
+      semanticPlan:analysis,
       segments
     };
   }
@@ -58,7 +92,7 @@
   function assignAsset(manifest,segmentId,role,asset){
     const segment=findSegment(manifest,segmentId);
     if(!asset||!asset.id)throw new Error("El recurso debe incluir un identificador.");
-    if(role==="image"||role==="video")segment.assets[role]={id:String(asset.id),url:asset.url||null,storagePath:asset.storagePath||null,name:asset.name||"",type:asset.type||null};
+    if(role==="image"||role==="video")segment.assets[role]={id:String(asset.id),url:asset.url||null,storagePath:asset.storagePath||null,name:asset.name||"",type:asset.type||null,...(role==="image"?{masterFrame:true,source:"assigned-project-master"}:{})};
     else if(role==="environment")segment.references.environment={id:String(asset.id),url:asset.url||null,storagePath:asset.storagePath||null,name:asset.name||""};
     else if(role==="character") {
       const name=String(asset.character||"").trim();
@@ -76,7 +110,7 @@
     const clean=String(name||"").trim();
     if(!clean)throw new Error("Escribe el nombre del personaje.");
     if(manifest.characters.some(item=>item.name.toLowerCase()===clean.toLowerCase()))throw new Error("Ese personaje ya está registrado.");
-    const profile={id:slug(clean),name:clean,voice:"",description:String(description||"").trim().slice(0,1200)};
+    const profile={id:slug(clean),name:clean,voice:chooseVoiceForCharacter({id:slug(clean),name:clean,description},manifest.characters.length),description:String(description||"").trim().slice(0,1200)};
     manifest.characters.push(profile);
     manifest.segments.forEach(segment=>{segment.voiceAssignments[clean]=profile.voice;});
     manifest.updatedAt=new Date().toISOString();
@@ -140,8 +174,8 @@
       if(![15,30].includes(Number(manifest.maxSegmentSeconds)))errors.push("La producción debe usar segmentos de 15 o 30 segundos.");
       if(Math.abs(segment.durationSeconds-manifest.maxSegmentSeconds)>0.001)errors.push(segment.id+": la duración debe coincidir exactamente con el segmento seleccionado.");
       if(!segment.visualPrompt)errors.push(segment.id+": falta el prompt visual.");
-      if(options.requireMedia&&!segment.assets?.video&&!segment.assets?.image)errors.push(segment.id+": falta imagen o video asignado.");
-      if(options.requireVideo&&!segment.assets?.video)errors.push(segment.id+": falta un clip de video real; una imagen fija no habilita la exportación.");
+      if(options.requireMedia&&!segment.assets?.image)errors.push(segment.id+": falta la imagen maestra original del proyecto.");
+      if(options.requireImage&&!segment.assets?.image)errors.push(segment.id+": falta la imagen maestra original; no se aceptan clips de video como sustituto.");
       segment.dialogues.forEach(line=>{
         if(!segment.voiceAssignments?.[line.character])errors.push(segment.id+": falta voz para "+line.character+".");
       });
@@ -151,11 +185,11 @@
     return {valid:errors.length===0,errors,totalSeconds:cursor,segments:segments.length};
   }
   function buildExportTimeline(manifest){
-    const validation=validateManifest(manifest,{requireVideo:true});
+    const validation=validateManifest(manifest,{requireImage:true});
     if(!validation.valid)throw new Error("La película todavía no está lista para exportar: "+validation.errors.slice(0,5).join(" "));
     return [...manifest.segments].sort((a,b)=>a.order-b.order).map(segment=>({
       id:segment.id,startSeconds:segment.startSeconds,endSeconds:segment.endSeconds,
-      durationSeconds:segment.durationSeconds,video:segment.assets.video||null,
+      durationSeconds:segment.durationSeconds,
       image:segment.assets.image||null,audio:[...(segment.assets.audio||[])],
       dialogue:segment.dialogues.map(line=>({character:line.character,text:line.text,voice:segment.voiceAssignments[line.character]})),
       references:segment.references

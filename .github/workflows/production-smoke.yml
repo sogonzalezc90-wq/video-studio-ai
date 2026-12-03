@@ -1,70 +1,91 @@
-name: Verify VIDEO STUDIO AI natural audio in production
+name: Verify VIDEO STUDIO AI 2D production engine in production
 on:
-  push:
-    branches: ["main"]
-    paths:
-      - "video-studio-ai/public/**"
-      - "video-studio-ai/functions/**"
-      - "video-studio-ai/worker/**"
-      - ".github/workflows/production-smoke.yml"
   workflow_dispatch:
   workflow_run:
     workflows: ["Manual deploy to Cloudflare Pages"]
     types: [completed]
 jobs:
-  natural-audio-smoke:
+  production-smoke:
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Verify natural audio assets deployed and wired to all renderers
+      - name: Verify deployed semantic, CPU rig, master-frame and WebCodecs assets
         env:
           PRODUCTION_URL: https://video-studio-ai.pages.dev
-          ASSET_VERSION: "20261127-natural2"
         run: |
           set -euo pipefail
+          html=$(curl --fail --silent --show-error --location --connect-timeout 5 --max-time 20 "$PRODUCTION_URL/")
           has() { grep -Fq -- "$1" <<< "$2"; }
-          for attempt in $(seq 1 24); do
-            if ! html=$(curl --fail --silent --show-error --location --connect-timeout 4 --max-time 8 "$PRODUCTION_URL/?v=$ASSET_VERSION"); then
-              echo "Attempt $attempt/24: production HTML is not reachable"
-            elif ! has "/natural-audio.js?v=$ASSET_VERSION" "$html"; then
-              echo "Attempt $attempt/24: waiting for natural audio asset version $ASSET_VERSION"
-            else
-              library=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/natural-audio.js?v=$ASSET_VERSION")
-              scene=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/scene-engine.js?v=$ASSET_VERSION")
-              renderer=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/film-renderer.js?v=$ASSET_VERSION")
-              maker=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/video-maker.js?v=$ASSET_VERSION")
-              ok=true
-              for token in '/audio/rain.ogg' '/audio/forest.ogg' '/audio/birds.ogg' '/audio/footsteps.ogg' '/audio/cafe.ogg' '/audio/city.ogg' '/audio/engine.ogg' '/audio/workshop.ogg' '/audio/door.ogg' '/audio/water.ogg' 'decodeAudioData' 'same-origin'; do
-                if ! has "$token" "$library"; then echo "Missing natural library token: $token"; ok=false; fi
-              done
-              for token in 'await window.VSANaturalAudio.load' 'natural.play(master,cue,when,len,ambienceLevel)' 'audioVersion:"20261127-natural2"'; do
-                if ! has "$token" "$scene"; then echo "Missing short-video natural audio token: $token"; ok=false; fi
-              done
-              for token in 'window.VSANaturalAudio.load' 'natural.play(master,cue,segmentStart,duration,level)' 'action:"generate_speech_batch"' 'peak<.002'; do
-                if ! has "$token" "$renderer"; then echo "Missing film natural audio token: $token"; ok=false; fi
-              done
-              if ! has 'stopAudio=await window.VSASceneEngine.buildAudio' "$maker"; then
-                echo "Short-video renderer does not await natural audio loading"; ok=false
-              fi
-              for file in rain forest birds footsteps cafe city engine workshop door water; do
-                bytes=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/audio/$file.ogg" | wc -c)
-                if [ "$bytes" -lt 2048 ]; then echo "Missing or incomplete deployed audio: $file.ogg"; ok=false; fi
-              done
-              forest_bytes=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/audio/forest.ogg" | wc -c)
-              if [ "$forest_bytes" -lt 900000 ] || [ "$forest_bytes" -gt 1300000 ]; then
-                echo "Deployed forest ambience is not the verified clean woodland recording"; ok=false
-              fi
-              if [ "$ok" = true ]; then
-                api=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/api/jobs")
-                if has 'free-allocation-only-no-provider-fallback' "$api" && has 'speechBatchMaxCharacters' "$api"; then
-                  echo "PRODUCTION NATURAL AUDIO LIBRARY VERIFIED"
-                  echo "Recorded rain, forest, birds, footsteps, cafe, city, engine, workshop, door and water are deployed and connected to the short and long video renderers."
-                  exit 0
-                fi
-              fi
-            fi
-            if [ "$attempt" -lt 24 ]; then sleep 10; fi
+          for audio in rain.ogg forest.ogg birds.ogg footsteps.ogg cafe.ogg city.ogg engine.ogg engine_start.ogg workshop.ogg door.ogg water.ogg factory.ogg plant_engine.ogg pots.ogg cutlery.ogg car_horn.wav coffee.ogg boiling.ogg frying.ogg chopping.ogg siren.ogg alarm.ogg medical.ogg; do
+            curl --fail --silent --show-error --range 0-0 -o /dev/null "$PRODUCTION_URL/audio/$audio?v=20261202-natural7" || {
+              echo "Missing deployed licensed audio asset: $audio"
+              exit 1
+            }
           done
-          echo "Production natural audio verification did not pass."
-          exit 1
+          for asset in \
+            "/semantic-interpreter.js?v=20261130-semantic2" \
+            "/action-motion-engine.js?v=20261202-action-map6" \
+            "/pose-rig-engine.js?v=20261130-cpu-rig6" \
+            "/motion-engine.js?v=20261130-master-frame-cpu4" \
+            "/film-renderer.js?v=20261202-shot-audio7" \
+            "/natural-audio.js?v=20261202-natural-audio7" \
+            "/scene-engine.js?v=20261202-shot-scoped-audio3" \
+            "/app.js?v=20261202-render-assets3" \
+            "/cpu-render-client.js?v=20261202-remote-cpu6" \
+            "/production-ui.js?v=20261202-preflight4" \
+            "/video-maker.js?v=20261202-remote-progress1"; do
+            has "$asset" "$html" || { echo "Missing deployed asset: $asset"; exit 1; }
+          done
+          semantic=$(curl --fail --silent --show-error "$PRODUCTION_URL/semantic-interpreter.js?v=20261130-semantic2")
+          action_motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/action-motion-engine.js?v=20261202-action-map6")
+          rig=$(curl --fail --silent --show-error "$PRODUCTION_URL/pose-rig-engine.js?v=20261130-cpu-rig6")
+          motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/motion-engine.js?v=20261130-master-frame-cpu4")
+          renderer=$(curl --fail --silent --show-error "$PRODUCTION_URL/film-renderer.js?v=20261202-shot-audio7")
+          maker=$(curl --fail --silent --show-error "$PRODUCTION_URL/video-maker.js?v=20261202-remote-progress1")
+          cpu_client=$(curl --fail --silent --show-error "$PRODUCTION_URL/cpu-render-client.js?v=20261202-remote-cpu6")
+          action_motion=$(curl --fail --silent --show-error "$PRODUCTION_URL/action-motion-engine.js?v=20261202-action-map6")
+          scene=$(curl --fail --silent --show-error "$PRODUCTION_URL/scene-engine.js?v=20261202-shot-scoped-audio3")
+          natural_audio=$(curl --fail --silent --show-error "$PRODUCTION_URL/natural-audio.js?v=20261202-natural-audio7")
+          app=$(curl --fail --silent --show-error "$PRODUCTION_URL/app.js?v=20261202-render-assets3")
+          production_ui=$(curl --fail --silent --show-error "$PRODUCTION_URL/production-ui.js?v=20261202-preflight4")
+          api=$(curl --fail --silent --show-error "$PRODUCTION_URL/api/jobs")
+          for token in 'function classify' 'function delta' 'action-map-cpu6' 'if(action==="idle")' '["skid"' '["crash"'; do
+            has "$token" "$action_motion" || { echo "CPU action motion map missing $token"; exit 1; }
+          done
+          for token in 'cues:audioCuesFor' 'audioVersion:"20261202-shot-scoped-audio3"'; do
+            has "$token" "$scene" || { echo "Shot-scoped audio planner missing $token"; exit 1; }
+          done
+          for token in 'verifyAssets' 'natural7'; do
+            has "$token" "$natural_audio" || { echo "Natural audio preflight missing $token"; exit 1; }
+          done
+          for token in 'checkAvailability(outputStatus)' 'VSANaturalAudio.verifyAssets(requestedCues)' 'No se consumirán cuotas de imágenes'; do
+            has "$token" "$production_ui" || { echo "Production preflight missing $token"; exit 1; }
+          done
+          for token in 'storage_bucket' 'assetPathsByBucket' 'collectNestedObjects' 'Include unindexed Speechify voice files'; do
+            has "$token" "$app" || { echo "Project render library lifecycle missing $token"; exit 1; }
+          done
+          for token in 'action:"interpret_story"' '@cf/google/gemma-4-26b-a4b-it' 'normalizePlan'; do
+            has "$token" "$semantic" || { echo "Semantic interpreter missing $token"; exit 1; }
+          done
+          for token in 'function makeConfiguredRig' 'cpu-specialized-configured-rigs6' 'delegate:"CPU"' 'outputSegmentationMasks:true' 'cv.inpaint' 'buildVisemes' 'drawPart' 'drawFace'; do
+            has "$token" "$rig" || { echo "CPU rig engine missing $token"; exit 1; }
+          done
+          for token in 'prepareSegment(segment,masterFrame)' 'ctx.drawImage(background' 'master-frame-cpu-rig4'; do
+            has "$token" "$motion" || { echo "Master frame compositor missing $token"; exit 1; }
+          done
+          for token in 'OfflineAudioContext' 'mediabunny@1.66.5' 'new CanvasSource' 'new AudioBufferSource' 'hardwareAcceleration:"prefer-software"' 'No se generará ni sustituirá durante la exportación' 'const expectedNames=' 'evitar labios sin sincronía' 'natural.play(master,cue,cueStart,span,level)' 'scheduleOriginalMusic' 'voiceSource.start(startAt)' 'dialogueBus=audioCtx.createGain()' 'no se detectó ningún rig animable'; do
+            has "$token" "$renderer" || { echo "MP4 renderer missing $token"; exit 1; }
+          done
+          has 'VSAProduce2DFilm' "$maker" || { echo "Single 2D production entry point is missing"; exit 1; }
+          for token in '/api/cpu-render' 'remote-cpu-playwright2' 'No se utilizará el procesador local' 'testedDurationSeconds' 'voces Speechify no validadas' 'movimiento de rigs no validado'; do
+            has "$token" "$cpu_client" || { echo "Remote CPU client missing $token"; exit 1; }
+          done
+          has 'workers-ai-free-allocation-only-no-paid-fallback' "$api" || { echo "Free-only billing policy is missing"; exit 1; }
+          has '"neuralVideo":false' "$api" || { echo "Neural video must remain disabled"; exit 1; }
+          if grep -Eq 'createVideoJob|listVideoJobs|onRequestDelete|Wan 2.2|Kaggle' <<< "$api"; then
+            echo "Legacy neural video queue code is still deployed"
+            exit 1
+          fi
+          echo "PRODUCTION 2D ENGINE ASSETS VERIFIED"
+          echo "This smoke test verifies deployed code and policy only; it does not claim a completed audiovisual render."

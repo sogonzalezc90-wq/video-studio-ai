@@ -1,0 +1,70 @@
+name: Validate 2D MP4 rendering on 9apes CPU
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "video-studio-ai/cpu-render-worker/**"
+      - "video-studio-ai/public/**"
+      - ".github/workflows/9apes-cpu-render-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vsa-9apes-cpu-render-validation
+  cancel-in-progress: false
+
+jobs:
+  cpu-render-smoke:
+    name: 15-second MP4 codec + real-audio fixture test
+    runs-on: 9apes-2vcpu-ubuntu-2404
+    timeout-minutes: 20
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify runner size and architecture
+        run: |
+          node --input-type=module -e '
+            import os from "node:os";
+            if (os.arch() !== "x64") throw new Error("Expected x86_64 runner, got " + os.arch());
+            if (os.totalmem() < 6 * 1024 ** 3) throw new Error("Expected at least 6 GiB RAM");
+            console.log(JSON.stringify({arch: os.arch(), memoryGiB: +(os.totalmem()/1024**3).toFixed(1), cpus: os.cpus().length}));
+          '
+
+      - name: Download the real licensed ambience files used by the renderer
+        run: bash video-studio-ai/scripts/download-audio-assets.sh video-studio-ai/public/audio
+
+      - name: Install the pinned Playwright worker dependency
+        working-directory: video-studio-ai/cpu-render-worker
+        run: npm install --no-audit --no-fund
+
+      - name: Install Chromium and operating-system dependencies
+        working-directory: video-studio-ai/cpu-render-worker
+        run: npx playwright install --with-deps chromium
+
+      - name: Install MP4 inspection utility
+        run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+
+      - name: Run the real browser-based 2D CPU renderer
+        working-directory: video-studio-ai/cpu-render-worker
+        run: node validate-render.mjs
+
+      - name: Upload the rendered MP4 proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vsa-9apes-cpu-smoke-mp4
+          path: artifacts/vsa-9apes-cpu-smoke.mp4
+          if-no-files-found: ignore
+          retention-days: 3

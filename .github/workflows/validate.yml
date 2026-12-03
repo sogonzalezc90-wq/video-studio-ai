@@ -18,33 +18,34 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
       - name: Check browser JavaScript syntax
         run: |
           node --check video-studio-ai/public/app.js
           node --check video-studio-ai/public/scene-engine.js
+          node --check video-studio-ai/public/semantic-interpreter.js
+          node --check video-studio-ai/public/action-motion-engine.js
+          node --check video-studio-ai/public/pose-rig-engine.js
+          node --check video-studio-ai/public/natural-audio.js
           node --check video-studio-ai/public/production-engine.js
           node --check video-studio-ai/public/motion-engine.js
           node --check video-studio-ai/public/film-renderer.js
           node --check video-studio-ai/public/production-ui.js
           node --check video-studio-ai/public/video-maker.js
+          node --check video-studio-ai/public/cpu-render-client.js
+          node --check video-studio-ai/scene-engine.test.js
+          node --check video-studio-ai/scene-audio-contract.test.js
+          node --check video-studio-ai/film-renderer.test.js
+      - name: Validate shared audio asset downloader
+        run: bash -n video-studio-ai/scripts/download-audio-assets.sh
       - name: Check Cloudflare Pages Function syntax
         run: node --input-type=module --check < video-studio-ai/functions/api/jobs.js
+      - name: Check remote CPU worker and proxy syntax
+        run: |
+          node --check video-studio-ai/cpu-render-worker/server.mjs
+          node --check video-studio-ai/cpu-render-worker/validate-render.mjs
+          node --input-type=module --check < video-studio-ai/functions/api/cpu-render.js
+          node --check video-studio-ai/cpu-render-contract.test.js
+          echo "Remote rendering is CPU-only; all browser entry points route through the authenticated, user-scoped VM proxy."
       - name: Run JavaScript contract tests
         run: npm test
         working-directory: video-studio-ai
-      - name: Install FFmpeg for real audio render tests
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
-      - name: Compile and test Kaggle worker audio pipeline
-        run: |
-          python -m py_compile video-studio-ai/worker/kaggle_supabase_worker.py
-          python -m py_compile video-studio-ai/worker/audio_pipeline.py
-          python -m unittest discover -s video-studio-ai/worker -p "test_*.py" -v
-      - name: Validate Kaggle notebooks
-        run: |
-          python -m json.tool video-studio-ai/notebooks/wan22_kaggle_free.ipynb > /dev/null
-          python -m json.tool video-studio-ai/notebooks/VIDEO_STUDIO_AI_Wan22_Supabase_Worker.ipynb > /dev/null

@@ -17,6 +17,7 @@ create table if not exists public.project_assets (
   file_name text not null,
   mime_type text,
   asset_type text not null default 'image',
+  storage_bucket text not null default 'video-assets',
   created_at timestamptz not null default now()
 );
 
@@ -42,6 +43,8 @@ alter table public.project_assets
   add column if not exists mime_type text;
 alter table public.project_assets
   add column if not exists asset_type text not null default 'image';
+alter table public.project_assets
+  add column if not exists storage_bucket text not null default 'video-assets';
 
 create index if not exists project_assets_project_created_idx
   on public.project_assets (project_id, created_at desc);
@@ -94,6 +97,27 @@ drop policy if exists "owner deletes own video assets" on storage.objects;
 create policy "owner deletes own video assets" on storage.objects
   for delete to authenticated using (
     bucket_id = 'video-assets' and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+-- Private bucket for completed 2D CPU renders. Each user can read, upload and delete only their own folder.
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('video-renders', 'video-renders', false, 5368709120)
+on conflict (id) do update set public = false;
+
+drop policy if exists "owner reads own rendered videos" on storage.objects;
+create policy "owner reads own rendered videos" on storage.objects
+  for select to authenticated using (
+    bucket_id = 'video-renders' and split_part(name, '/', 1) = auth.uid()::text
+  );
+drop policy if exists "owner uploads own rendered videos" on storage.objects;
+create policy "owner uploads own rendered videos" on storage.objects
+  for insert to authenticated with check (
+    bucket_id = 'video-renders' and split_part(name, '/', 1) = auth.uid()::text
+  );
+drop policy if exists "owner deletes own rendered videos" on storage.objects;
+create policy "owner deletes own rendered videos" on storage.objects
+  for delete to authenticated using (
+    bucket_id = 'video-renders' and split_part(name, '/', 1) = auth.uid()::text
   );
 
 -- Manifiestos de producción: persistencia privada en la nube.

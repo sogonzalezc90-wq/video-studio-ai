@@ -1,73 +1,139 @@
-# Despliegue de producción — VIDEO STUDIO AI
+# VIDEO STUDIO AI — reglas y estado del motor 2D
 
-Esta guía corresponde a los archivos desplegados desde `main`. Cloudflare Pages usa `video-studio-ai/` como directorio raíz del proyecto y `public/` como salida.
+Este documento es el contrato técnico de la aplicación. No se modifica ninguna regla sin autorización expresa.
 
-## 1. GitHub y Cloudflare
+## 1. Alcance obligatorio
 
-- Rama de producción: `main`.
-- Directorio raíz de Cloudflare Pages: `video-studio-ai`.
-- Directorio de salida: `public`.
-- La aplicación web y la API de producción están en `video-studio-ai/public/` y `video-studio-ai/functions/api/jobs.js`.
-- El worker GPU y el módulo de audio están en `worker/`; Kaggle los descarga directamente del último commit de `main`.
+- La aplicación produce películas 2D programadas.
+- No produce video 3D, fotorrealista neuronal ni video que requiera una GPU.
+- No usa Wan, Kaggle, ComfyUI, trabajadores GPU ni servicios de generación neuronal de video.
+- No activa proveedores de pago ni fallback facturable.
+- El render se ejecuta en Chromium headless dentro de un trabajador remoto CPU-only, con codificación por software. Nunca se utiliza el equipo del usuario como fallback.
+- Si se agota un cupo gratuito, falta un recurso o falla una validación, la producción se detiene con un error explícito.
 
-No copies los archivos de la raíz del repositorio dentro de la aplicación de Cloudflare: son archivos históricos y no están dentro del directorio raíz configurado en Pages.
+El intérprete semántico usa un modelo de lenguaje de Workers AI para comprender el guion. Esto es análisis de texto, no generación neuronal de video. Se reserva un máximo preventivo de ocho interpretaciones por usuario y día. Workers AI está sujeto a la asignación global gratuita de la cuenta; no debe habilitarse un plan de pago para sortear límites.
 
-## 2. Supabase
+## 2. Flujo único de producción
 
-Si ya existe el proyecto y las tablas de VIDEO STUDIO AI, abre y ejecuta una sola vez el archivo completo `supabase/VIDEO_STUDIO_AI_PRODUCTION_UPGRADE.sql` en Supabase SQL Editor. Es la unión íntegra de las dos migraciones nuevas; no ejecutes además las dos migraciones por separado.
+1. El usuario introduce el guion.
+2. El intérprete semántico crea un plan versionado de escenas, tomas, personajes, acciones, diálogos y directrices de audio.
+3. El planificador distribuye escenas y tomas en segmentos de 15 o 30 segundos.
+4. Cada segmento queda asociado a una imagen maestra guardada en el proyecto.
+5. El compositor carga el recurso por su ID y ruta persistente. No genera, sustituye, reinterpreta ni aplica paneo/zoom al fotograma durante la exportación.
+6. Cuando el fotograma contiene personas detectables, MediaPipe Pose Landmarker trabaja localmente con delegado CPU. Sus máscaras se usan para extraer partes rígidas; OpenCV.js intenta reconstruir el fondo mediante inpainting clásico.
+7. Los recortes rígidos se articulan por rotación en las articulaciones. No se deforma la malla corporal.
+8. Las expresiones y visemas se componen sobre la cara; la secuencia de visemas se sincroniza aproximadamente con la duración del audio Speechify.
+9. Speechify, la música original y los efectos contextuales se mezclan fuera de tiempo real.
+10. Chromium remoto ejecuta Mediabunny y WebCodecs para producir MP4 H.264/AAC con preferencia por codificación por software.
 
-Si prefieres aplicar el sistema de migraciones, ejecuta en este orden:
-1. `supabase/migrations/202611230003_free_ai_quota.sql`
-2. `supabase/migrations/202611230004_segment_master_assets.sql`
+## 3. Imágenes maestras
 
-Las instrucciones son aditivas. No eliminan proyectos, imágenes, videos ni trabajos anteriores.
+- La imagen asignada en el manifiesto es la única fuente visual de cada segmento.
+- Se conserva el ID y la ruta de almacenamiento del recurso.
+- La exportación no llama a FLUX ni a otro generador para reemplazar imágenes ya asignadas.
+- Las máscaras y partes del personaje se derivan de los píxeles del fotograma maestro.
+- Para animar una persona se limpia únicamente el área de la máscara con inpainting y se superponen recortes de la imagen original. El archivo maestro guardado no se modifica.
+- El inpainting puede reconstruir imperfectamente objetos que estaban ocultos detrás del personaje. Si no se puede limpiar el fondo, el sistema conserva el fotograma original y no superpone un personaje duplicado.
 
-Si se trata de una instalación nueva, ejecuta primero `supabase/schema.sql` y `supabase/migrations/202611190001_video_jobs.sql`, y después el archivo completo de actualización.
+## 4. Rigging y animación — alcance real
 
-## 3. Cloudflare
+Implementación disponible en esta rama:
+- MediaPipe Pose Landmarker, delegado CPU, para detectar articulaciones humanas.
+- Segmentación de la persona y extracción de recortes rígidos de torso, cabeza, brazos y piernas.
+- Rotación de extremidades alrededor de sus articulaciones; no se aplica deformación de malla al cuerpo.
+- Expresiones faciales vectoriales y formas de boca.
+- Visemas en español distribuidos dentro de la duración real del audio Speechify.
 
-Conserva las variables de entorno existentes:
+Limitaciones que deben mantenerse visibles:
+- El rig automático actual está orientado a figuras humanas detectables. No es todavía un rig universal para animales, frutas, vehículos, plantas, herramientas u objetos.
+- Los recortes rígidos pueden mostrar uniones imperfectas cuando una extremidad tapa zonas que no aparecen en la imagen original.
+- La sincronización labial actual estima visemas a partir del texto y la duración del audio; no es alineación fonética palabra por palabra.
+- La detección, segmentación e inpainting deben validarse con imágenes reales variadas antes de declarar calidad cinematográfica.
+- Los objetos y vehículos no deben presentarse como animados si solo reciben movimiento de cámara o una traslación de imagen.
 
-- `SUPABASE_URL`
-- `SUPABASE_ANON_KEY`
+OpenToonz no se integra como motor de producción web: sus herramientas de rigging/Plastic requieren preparación de escenas y trabajo de rig manual; Plastic deforma mallas, contrario a la regla de articulaciones rígidas. WPS Office no es un motor de animación ni render de video.
 
-Conserva el binding de Workers AI llamado `AI`. El generador de imágenes utiliza FLUX.2 Klein 4B con hasta cuatro referencias de imagen. La aplicación reserva un máximo de 30 imágenes y 1 solicitud de voz por usuario y día.
+## 5. Diálogos y audio
 
-**Costo cero:** la asignación gratuita de Workers AI es compartida por la cuenta. Mantén el plan Workers Free para que el exceso de cuota falle sin facturarse. Workers Paid puede cobrar el uso que supere la asignación gratuita. No habilites Workers Paid ni AI Gateway de pago. Deja `VSA_ENABLE_AI_DIALOGUE` sin configurar; los diálogos del guion se toman del manifiesto de producción.
+- Todas las voces del catálogo español de México que el usuario aprobó siguen disponibles globalmente.
+- Las asignaciones de voces y los diálogos existentes se conservan.
+- El intérprete semántico no debe reescribir, resumir, traducir ni corregir los diálogos.
+- Speechify se mantiene dentro de su cuota gratuita; la aplicación se detiene en el tope preventivo de 450,000 caracteres mensuales.
+- La música es instrumental original y solo se añade cuando el guion lo solicita.
+- Los efectos son contextuales, no continuos ni idénticos en todas las escenas.
+- Cada efecto se reproduce solo en el intervalo de la toma que lo solicita. Si no existe una grabación real licenciada para el efecto, el preflight detiene la producción antes de generar imágenes; no se inventa un pitido como sustituto.
+- La mezcla debe preservar la inteligibilidad de las voces.
 
-## 4. Kaggle
+## 6. Renderizado
 
-Importa el notebook completo:
+- Resolución de salida actual: 1280×720.
+- Frecuencia: 24 fps.
+- Codificación: MP4 H.264/AAC mediante Mediabunny y WebCodecs.
+- Se solicita `hardwareAcceleration: "prefer-software"`; no se utiliza GPU como requisito.
+- Audio: mezcla offline mono a 24 kHz.
+- El render no espera el reloj real ni utiliza MediaRecorder.
+- El trabajador remoto mantiene la mezcla de audio y el MP4 en memoria; películas largas pueden requerir varios GB de RAM. No se habilita producción de 20 minutos hasta medir memoria y velocidad reales.
+- La velocidad real depende de CPU, memoria, navegador y disponibilidad de códecs. No se promete una duración de render hasta medirla en el equipo.
 
-`notebooks/VIDEO_STUDIO_AI_Wan22_Supabase_Worker.ipynb`
+## 7. Infraestructura y cuotas\n\nEl runner 9apes de GitHub Actions es efímero y sirve para pruebas/validaciones; no debe confundirse con el trabajador HTTP permanente requerido por `CPU_RENDER_URL`. No se debe apuntar `CPU_RENDER_URL` a una ejecución de workflow que termina al completar el job.
 
-Configura estos Kaggle Secrets, sin pegarlos en el código:
+- Cloudflare Pages/Workers Free.
+- Supabase Free para usuarios, proyectos, manifiestos, imágenes y recursos.
+- Workers AI solo dentro de la asignación gratuita de la cuenta.
+- Speechify dentro del límite gratuito de la aplicación.
+- MediaPipe Tasks Vision y OpenCV.js se descargan como bibliotecas de ejecución; el análisis de imagen ocurre en CPU dentro del trabajador remoto.
+- El rig automático de esta versión detecta personas (hasta cuatro poses por imagen maestra). Animales, vehículos, frutas, plantas, robots y objetos usan rigs especializados con PNG transparente y `rigSpec`; no existe todavía un auto-rig universal para esas categorías.
+- No hay fallback de pago.
 
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `GITHUB_TOKEN` (Contents: Read-only para el repositorio privado)
+## 8. Validación y estado de entrega
 
-Selecciona GPU NVIDIA e Internet y ejecuta todas las celdas en orden. La última celda descarga los dos módulos Python del último commit de `main` y arranca el trabajador. No descargues ni pegues manualmente fragmentos de los módulos.
+Las pruebas automatizadas comprueban contratos, estructura semántica, límites de cuota, conservación de recursos, lógica de rig, visemas y sintaxis. No prueban por sí solas calidad de animación ni velocidad real.
 
-La sesión Kaggle debe permanecer activa mientras procesa. Si se interrumpe, vuelve a ejecutar el notebook para recuperar la cola.
+Antes de fusionar o desplegar a producción se requiere:
+1. ejecutar el flujo autenticado con un guion real;
+2. producir un MP4 de prueba desde imágenes maestras guardadas;
+3. comprobar articulaciones, expresiones y sincronización labial en reproducción;
+4. escuchar diálogos, música y efectos;
+5. comprobar descarga, persistencia y borrado;
+6. medir velocidad y memoria en el equipo.
 
-## 5. Flujo de producción por historia
+**Estado de esta rama:** el cliente remoto, el trabajador Playwright y la persistencia de MP4 están implementados en el código. Falta ejecutar el runner 9apes, desplegar el servicio HTTP persistente, aplicar la migración de biblioteca y completar una producción autenticada de extremo a extremo. Esta rama no se ha fusionado en `main` ni desplegado a producción.
 
-1. Crea o selecciona el proyecto correcto en VIDEO STUDIO AI.
-2. Guarda en ese proyecto imágenes y videos de referencia de personajes, vestuario, objetos y escenarios.
-3. En Estudio de producción cinematográfica analiza el guion y prepara el manifiesto con la duración y tamaño de segmento elegidos.
-4. Registra cada personaje y su ficha de apariencia permanente: edad aparente, rostro, cabello, complexión, vestuario y accesorios.
-5. Asigna referencias de personajes, escenarios y objetos a las tomas correspondientes.
-6. Genera los fotogramas maestros pendientes. Cada imagen se genera con hasta cuatro referencias reales del proyecto. Si la referencia es un video, el navegador extrae un fotograma correspondiente al tiempo relativo del segmento. El fotograma maestro se guarda en Supabase antes de animar.
-7. Cuando todos los segmentos tengan su imagen maestra, envía el trabajo a Wan 2.2.
-8. El worker descarga la imagen exacta de cada segmento, la anima con I2V, encadena los últimos fotogramas dentro del segmento, conserva el manifiesto de continuidad y mezcla el audio. Los diálogos respetan sus marcas de tiempo y los efectos detectados en el plan se colocan en el inicio temporal de su segmento.
+## Rigs especializados no humanos (CPU)
 
-El sistema rechaza el envío a Wan si falta una imagen maestra. Los fotogramas guardados no se repiten al reanudar. El límite interno de imágenes es 30 por día: una película de 20 minutos puede requerir varios días para completar sus imágenes maestras antes de animarse (80 imágenes si se usan segmentos de 15 segundos; 40 si se usan segmentos de 30 segundos).
+El motor admite referencias transparentes derivadas de la imagen maestra con una propiedad `rigSpec`. No se debe adjuntar una imagen distinta ni generar un fotograma alternativo. Los puntos y pivotes usan coordenadas normalizadas de 0 a 1 respecto del PNG transparente.
 
-## 6. Límites técnicos que se mantienen visibles
+Ejemplo de vehículo:
 
-- Wan 2.2 genera en esta configuración a 640×352. 720p/1080p se obtiene por reescalado y no equivale a resolución neuronal nativa.
-- El audio local usa dos voces base Piper en español latino, asignación estable y variación de tono. No son diez actores distintos.
-- La música, ambientes y efectos se sintetizan proceduralmente con FFmpeg; no son grabaciones de campo ni una biblioteca profesional de efectos.
-- La continuidad visual mejora con FLUX.2 multirreferencia, imágenes maestras por segmento y encadenamiento Wan I2V, pero los modelos generativos no garantizan identidad perfecta en todos los fotogramas.
-- No se debe iniciar una película de 20 minutos hasta validar una producción corta completa con imagen, video, diálogo, ambiente, mezcla, subida y reproducción desde Supabase.
+```json
+{
+  "character": "Auto rojo",
+  "url": "URL_DE_LA_CAPA_TRANSPARENTE_DERIVADA_DEL_MAESTRO",
+  "rigSpec": {
+    "kind": "vehicle",
+    "pivot": { "x": 0.5, "y": 0.55 },
+    "parts": [
+      {
+        "name": "body",
+        "pivot": { "x": 0.5, "y": 0.55 },
+        "points": [
+          { "x": 0.08, "y": 0.35 },
+          { "x": 0.28, "y": 0.18 },
+          { "x": 0.72, "y": 0.18 },
+          { "x": 0.94, "y": 0.42 },
+          { "x": 0.9, "y": 0.72 },
+          { "x": 0.1, "y": 0.72 }
+        ]
+      }
+    ],
+    "wheels": [
+      { "center": { "x": 0.25, "y": 0.76 }, "radius": 0.1 },
+      { "center": { "x": 0.76, "y": 0.76 }, "radius": 0.1 }
+    ]
+  }
+}
+```
+
+Clases admitidas: `animal`, `vehicle`, `object`, `fruit`, `plant`, `robot`, `creature`. Para animales se definen polígonos separados para torso, patas, cola, alas o aletas; para frutas/objetos parlantes se puede añadir `face` con `leftEye`, `rightEye`, `mouthLeft`, `mouthRight`, `mouthTop` y `mouthBottom`. Los nombres de piezas como `leg`, `paw`, `front`, `rear`, `tail`, `fin` o `wing` habilitan el ciclo de movimiento correspondiente; las piezas `wheel0`, `wheel1`, etc. giran cuando la acción indica avance o conducción.
+
+**Límite vigente:** el motor no deduce automáticamente todos estos polígonos desde una imagen maestra opaca. La capa transparente y su ficha geométrica deben estar preparadas; la segmentación/detección automática universal sigue pendiente. Si falta un rig o una cara necesaria para diálogo, el preflight bloquea la exportación. Esta base configurable no sustituye la validación visual de un MP4 real.

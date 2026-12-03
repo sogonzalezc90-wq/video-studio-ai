@@ -183,3 +183,19 @@ grant select, insert, delete on table public.project_assets to authenticated;
 
 -- Keep one owner-scoped delete policy for project assets.
 drop policy if exists "Users can delete their own project assets" on public.project_assets;
+
+-- 2026-12-02: register remote CPU MP4s in the project library.
+alter table public.project_assets
+  add column if not exists storage_bucket text not null default 'video-assets';
+
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('video-renders', 'video-renders', false, 5368709120)
+on conflict (id) do update set public = false;
+
+drop policy if exists "Users can upload their own rendered videos" on storage.objects;
+create policy "Users can upload their own rendered videos"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'video-renders'
+    and split_part(name, '/', 1) = auth.uid()::text
+  );

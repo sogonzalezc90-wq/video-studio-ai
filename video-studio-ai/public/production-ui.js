@@ -3,7 +3,7 @@
   const $=id=>document.getElementById(id);
   const shortButton=$("plan-short-btn"),panel=$("segment-workspace");
   const segmentDurationSelect=$("production-segment-duration"),filmDurationSelect=$("production-film-duration"),videoDurationSelect=$("video-duration");
-  if(!shortButton||!panel||!window.VSAProductionEngine)return;
+  if(!shortButton||!panel||!window.VSAProductionEngine||!window.VSASemanticInterpreter)return;
   let availableAssets=[];
   const formatTime=seconds=>{const n=Math.floor(seconds),m=Math.floor(n/60),s=n%60;return m+":"+String(s).padStart(2,"0");};
   const addText=(parent,tag,value,className)=>{const node=document.createElement(tag);node.textContent=value;if(className)node.className=className;parent.append(node);return node;};
@@ -134,7 +134,7 @@
     hydrateAssetUrls(manifest);
     panel.replaceChildren();
     addText(panel,"p","Producción: "+manifest.title+" · "+manifest.totalSegments+" segmentos · "+formatTime(manifest.targetSeconds)+" · Guardado en Supabase.");
-    addText(panel,"p","El manifiesto se guarda en la nube. Puedes asignar clips de video o animar capas PNG transparentes sobre los fondos. La composición por capas genera movimiento 2D; no es generación neuronal de video.","hint");
+    addText(panel,"p","El manifiesto se guarda en la nube. La producción utiliza exclusivamente las imágenes maestras del proyecto como fondos y fuentes visuales; el motor compone animación 2D por capas, sin clips de video ni motores neuronales.","hint");
     const cast=document.createElement("section");cast.className="cast-manager";
     addText(cast,"h4","Personajes de esta historia");
     const addRow=document.createElement("div");addRow.className="cast-add-row";
@@ -153,7 +153,7 @@
       const profile=document.createElement("textarea");profile.rows=3;profile.maxLength=1200;profile.placeholder="Descripción visual permanente del personaje";profile.value=character.description||"";
       profile.addEventListener("change",async()=>{try{window.VSAProductionEngine.updateCharacterProfile(manifest,character.name,profile.value);await window.VSAProductionEngine.saveManifest(manifest);castMessage.textContent="Apariencia y vestuario guardados para "+character.name+"."; }catch(error){castMessage.textContent=error.message;}});
       const select=document.createElement("select");select.className="character-voice-select";
-      const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Selecciona una voz aprobada";select.append(placeholder);
+      const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Voz asignada automáticamente · cambiar opcionalmente";select.append(placeholder);
       const approvedIds=window.VSAProductionEngine.VOICES;
       (window.VSASpeechifyVoices||[]).filter(voice=>approvedIds.includes(voice.id)).forEach(voice=>{const option=document.createElement("option");option.value=voice.id;option.textContent=voice.display_name+" · "+voice.gender+" · "+voice.locale;select.append(option);});
       if(approvedIds.includes(character.voice))select.value=character.voice;else select.value="";
@@ -170,7 +170,7 @@
     generateImagesButton.id="production-generate-images-btn";
     generateImagesButton.className="primary";
     generateImagesButton.textContent="Generar fotogramas de segmentos pendientes";
-    const generationStatus=addText(generationRow,"p","Genera una imagen maestra por segmento con hasta cuatro referencias reales del proyecto (personajes, imágenes o fotogramas de video). Se guarda en Supabase antes de animarla con Wan 2.2.","hint");
+    const generationStatus=addText(generationRow,"p","Genera y guarda en Supabase los fotogramas maestros que falten. Esas mismas imágenes se utilizan directamente en la producción 2D; las capas animables se derivan de ellas sin sustituirlas.","hint");
     generationStatus.id="production-generation-status";
     generateImagesButton.addEventListener("click",async()=>{
       try{await generateSegmentImages(manifest,generateImagesButton,generationStatus);render(manifest);}
@@ -178,28 +178,53 @@
     });
     generationRow.append(generateImagesButton);
     panel.append(generationRow);
-    const neuralRow=document.createElement("div");neuralRow.className="segment-generation-controls";
-    const neuralButton=document.createElement("button");neuralButton.type="button";neuralButton.className="primary";neuralButton.textContent="Generar película con movimiento real · Wan 2.2";
-    const neuralStatus=addText(neuralRow,"p","Envía la historia a Kaggle GPU. Wan 2.2 genera movimiento de video; el trabajo requiere que el notebook esté activo. La duración debe coincidir con la película seleccionada.","hint");
-    neuralButton.addEventListener("click",()=>{
-      const queueButton=$("wan-queue-submit");
-      if(!queueButton){neuralStatus.textContent="No está disponible el envío a la cola Wan 2.2.";return;}
-      if(Number(videoDurationSelect?.value)!==Number(manifest.targetSeconds)){
-        neuralStatus.textContent="La duración del selector principal no coincide con el manifiesto. Vuelve a preparar el plan con la duración correcta.";return;
-      }
-      neuralStatus.textContent="Enviando la película a la cola Wan 2.2...";
-      queueButton.click();
-    });
-    neuralRow.append(neuralButton);panel.append(neuralRow);
     const exportRow=document.createElement("div");exportRow.className="segment-generation-controls";
-    const exportButton=document.createElement("button");exportButton.type="button";exportButton.className="secondary";exportButton.textContent="Montar fotogramas · movimiento de cámara 2D";
-    const hasNeuralClips=manifest.segments.some(segment=>Boolean(segment.assets?.video?.url));
-    const exportStatus=addText(exportRow,"p",hasNeuralClips
-      ?"Monta los clips de video asignados, conserva su movimiento y mezcla voces, música y ambientes."
-      :"Este montaje usa imágenes fijas con desplazamiento y zoom de cámara. No anima cuerpos, rostros ni vehículos; para movimiento real usa el botón Wan 2.2 de arriba.","hint");
+    const exportButton=document.createElement("button");exportButton.type="button";exportButton.className="secondary";exportButton.textContent="Producir película animada 2D";
+    const hasApprovedDialogue=manifest.segments.some(segment=>(segment.dialogues||[]).length>0);
+    const exportStatus=addText(exportRow, "p", hasApprovedDialogue
+      ? "La película 2D utilizará las imágenes maestras guardadas en este proyecto, reutilizará los audios Speechify y generará automáticamente los fotogramas faltantes."
+      : "La película 2D utilizará las imágenes maestras guardadas en este proyecto. Se generarán automáticamente los fotogramas faltantes; las capas derivadas podrán animarse sin sustituir las imágenes originales.", "hint");
     exportButton.addEventListener("click",async()=>{
       exportButton.disabled=true;
-      try{await window.VSAFilmRenderer.renderFilm(manifest,exportStatus);}
+      try{
+        const workerReady=await window.VSACpuRenderer?.checkAvailability?.(exportStatus);
+        if(!workerReady)throw new Error(exportStatus.textContent||"El trabajador CPU remoto no está disponible. No se generarán imágenes.");
+        if(manifest.audioVersion!==window.VSASceneEngine.audioVersion
+            ||!manifest.segments.every(segment=>Array.isArray(segment.audioSources)&&segment.audioSources.length
+              &&segment.audioSources.every(source=>Array.isArray(source.cues)))){
+          const story=manifest.storyText||$("video-story")?.value.trim()||"";
+          if(!story)throw new Error("No se encontró el guion original para actualizar el diseño sonoro. Vuelve a abrir o preparar la producción desde su historia.");
+          const semanticPlan=manifest.semanticPlan||await window.VSASemanticInterpreter.analyze(story);
+          manifest.semanticPlan=semanticPlan;
+          const refreshed=window.VSASceneEngine.buildProductionPlan(
+            semanticPlan,manifest.targetSeconds,manifest.maxSegmentSeconds
+          );
+          if(refreshed.segments.length!==manifest.segments.length)
+            throw new Error("El plan sonoro actualizado no coincide con los segmentos guardados. No se modificaron tus imágenes ni las voces aprobadas.");
+          manifest.segments.forEach((segment,index)=>{
+            const fresh=refreshed.segments[index];
+            segment.audioPrompt=fresh.audioPrompt;
+            segment.audioSources=fresh.audioSources;
+            segment.audioCues=fresh.audioCues;
+          });
+          manifest.audioVersion=window.VSASceneEngine.audioVersion;
+          await window.VSAProductionEngine.saveManifest(manifest);
+          window.VSAActiveManifest=manifest;
+        }
+        const requestedCues=manifest.segments.flatMap(segment=>
+          (Array.isArray(segment.audioSources)?segment.audioSources:[]).flatMap(source=>Array.isArray(source.cues)?source.cues:[])
+        );
+        await window.VSANaturalAudio.verifyAssets(requestedCues);
+        validateApprovedDialogueAssignments(manifest);
+        const missingFrames=manifest.segments.filter(segment=>!segment.assets?.image?.storagePath);
+        if(missingFrames.length){
+          exportStatus.textContent="Generando automáticamente "+missingFrames.length+" fotogramas maestros para el montaje 2D…";
+          await generateSegmentImages(manifest,exportButton,exportStatus);
+        }
+        const stillMissing=manifest.segments.filter(segment=>!segment.assets?.image?.url);
+        if(stillMissing.length)throw new Error("No se pudieron generar los fotogramas de "+stillMissing.map(segment=>segment.id).join(", ")+". La exportación se detuvo para no entregar segmentos vacíos.");
+        await window.VSACpuRenderer.renderFilm(manifest,exportStatus);
+      }
       catch(error){exportStatus.textContent="No se pudo montar la película: "+error.message;}
       finally{exportButton.disabled=false;}
     });
@@ -209,6 +234,7 @@
       const card=document.createElement("article");card.className="segment-card";
       addText(card,"strong",segment.id+" · "+formatTime(segment.startSeconds)+"–"+formatTime(segment.endSeconds)+" · "+segment.durationSeconds+" s");
       addText(card,"p","Escena "+segment.sceneNumber+" / Toma "+segment.shotNumber+" · "+segment.shotTitle);
+      addText(card,"small","Diseño sonoro: "+(segment.audioPrompt||"(Sin música de fondo ni efectos añadidos; conservar únicamente el ambiente natural real de la escena)."),"hint");
       addText(card,"small","Estado: "+segment.status+" · "+(segment.dialogues.length?segment.dialogues.length+" diálogo(s)":"Sin diálogo detectado"));
       if(segment.dialogues.length)addText(card,"p",segment.dialogues.map(line=>line.character+": "+line.text).join(" | "));
       const projectAssets=availableAssets.filter(asset=>!manifest.projectId||asset.projectId===manifest.projectId);
@@ -224,7 +250,6 @@
         wrap.append(select);references.append(wrap);
       };
       makeAssetSelect("Imagen de fondo de esta toma","image");
-      makeAssetSelect("Clip de video (opcional)","video");
       makeAssetSelect("Escenario / locación","environment");
       manifest.characters.forEach(character=>makeAssetSelect("Capa PNG transparente de "+character.name,"character",character.name));
       makeAssetSelect("Capa PNG transparente de vehículo / objeto","prop");
@@ -273,7 +298,7 @@
       if(!story)throw new Error("Primero escribe la historia.");
       const project=$("generation-project");
       if(!project?.value)throw new Error("Selecciona primero el proyecto destino.");
-      const analysis=window.VSASceneEngine.analyze(story);
+      const analysis=await window.VSASemanticInterpreter.analyze(story);
       const projectName=project.selectedOptions?.[0]?.textContent||"Producción";
       const segmentSeconds=Number(segmentDurationSelect?.value)===30?30:15;
       const manifest=window.VSAProductionEngine.createManifest(analysis,{
@@ -281,6 +306,7 @@
         title:projectName+" · "+modeLabel
       });
       manifest.storyText=story;
+      manifest.semanticPlan=analysis;
       if(!manifest.totalSegments)throw new Error("No se detectaron escenas para construir segmentos.");
       window.VSAProductionEngine.resolveContinuity(manifest);
       await window.VSAProductionEngine.saveManifest(manifest);
@@ -288,10 +314,26 @@
       render(manifest);
     }catch(error){panel.textContent="No se pudo preparar el manifiesto: "+error.message;}
   }
-  // Entry point used by the main Create Video button for productions over 30 seconds.
-  // It builds/restores the manifest, generates every missing master frame, then submits
-  // the job. The daily free image cap is respected; already-saved frames remain resumable.
-  window.VSAEnsureFilmReadyAndQueue=async function(){
+  function validateApprovedDialogueAssignments(manifest){
+    const approved=new Set(window.VSAProductionEngine?.VOICES||window.VSAApprovedSpeechifyVoices||[]);
+    const characters=new Map((manifest.characters||[]).map(character=>[String(character.name||"").toLowerCase(),character]));
+    const cached=new Set((manifest.speechifyAudio||[]).filter(item=>item?.storagePath).map(item=>item.key));
+    const missing=[];
+    for(const segment of manifest.segments||[]){
+      (segment.dialogues||[]).forEach((line,index)=>{
+        const key=segment.id+":"+index;
+        if(cached.has(key))return;
+        const character=characters.get(String(line.character||"").toLowerCase());
+        const voice=String(line.voice||character?.voice||"").trim();
+        if(!voice||!approved.has(voice))missing.push(line.character||"personaje sin nombre");
+      });
+    }
+    if(missing.length)throw new Error("Antes de generar imágenes, asigna una voz Speechify aprobada a: "+[...new Set(missing)].join(", ")+". Los diálogos no se reescribirán ni sustituirán.");
+  }
+
+  // Single production entry point: every duration is rendered by the remote CPU 2D compositor.
+  // It uses the exact master images saved in this project and never submits a neural/GPU job.
+  window.VSAProduce2DFilm=async function(){
     if(typeof window.VSALoadSpeechifyVoices==="function")await window.VSALoadSpeechifyVoices();
     window.VSAProductionEngine.setVoices(window.VSAApprovedSpeechifyVoices||[]);
     const story=$("video-story")?.value.trim()||"";
@@ -300,8 +342,14 @@
     const segmentSeconds=Number(segmentDurationSelect?.value)===30?30:15;
     if(story.length<30)throw new Error("Escribe una historia de al menos 30 caracteres.");
     if(!project?.value)throw new Error("Selecciona primero un proyecto destino.");
-    if(!Number.isInteger(duration)||duration<=30||duration>1200||duration%segmentSeconds!==0)
-      throw new Error("Selecciona una duración superior a 30 segundos y divisible entre segmentos de "+segmentSeconds+" segundos.");
+    if(!Number.isInteger(duration)||duration<15||duration>1200||duration%segmentSeconds!==0)
+      throw new Error("Selecciona una duración de 15 segundos a 20 minutos, divisible entre segmentos de "+segmentSeconds+" segundos.");
+
+    const outputStatus=$("video-message")||$("production-generation-status");
+    if(!window.VSACpuRenderer?.checkAvailability)
+      throw new Error("El comprobador del trabajador CPU remoto no está cargado. No se consumirán cuotas de imágenes.");
+    const workerReady=await window.VSACpuRenderer.checkAvailability(outputStatus);
+    if(!workerReady)throw new Error(outputStatus?.textContent||"El trabajador CPU remoto no está disponible. No se consumirán cuotas de imágenes.");
 
     let manifest=window.VSAActiveManifest;
     const compatible=manifest
@@ -311,13 +359,14 @@
       &&manifest.storyText===story
       &&Array.isArray(manifest.segments);
     if(!compatible){
-      const analysis=window.VSASceneEngine.analyze(story);
+      const analysis=await window.VSASemanticInterpreter.analyze(story);
       const projectName=project.selectedOptions?.[0]?.textContent||"Producción";
       manifest=window.VSAProductionEngine.createManifest(analysis,{
         durationSeconds:duration,maxSegmentSeconds:segmentSeconds,projectId:project.value,
         title:projectName+" · Película automática"
       });
       manifest.storyText=story;
+      manifest.semanticPlan=analysis;
       if(!manifest.totalSegments)throw new Error("No se detectaron escenas para construir segmentos.");
       window.VSAProductionEngine.resolveContinuity(manifest);
       await window.VSAProductionEngine.saveManifest(manifest);
@@ -325,7 +374,52 @@
       render(manifest);
     }else{
       hydrateAssetUrls(manifest);
+      if(!manifest.semanticPlan){
+        manifest.semanticPlan=await window.VSASemanticInterpreter.analyze(story);
+        await window.VSAProductionEngine.saveManifest(manifest);
+        window.VSAActiveManifest=manifest;
+      }
     }
+
+    // Upgrade only the sound-design fields of older saved manifests. Preserve
+    // approved voice assignments, master images, references and existing assets.
+    const audioPlanValid=segment=>{
+      const sources=Array.isArray(segment.audioSources)?segment.audioSources:[];
+      if(!sources.length)return false;
+      let cursor=0;
+      for(const source of sources){
+        const offset=Number(source?.offsetSeconds),span=Number(source?.durationSeconds);
+        if(!Number.isFinite(offset)||!Number.isFinite(span)||span<=0||Math.abs(offset-cursor)>0.02
+            ||typeof source?.text!=="string")return false;
+        cursor+=span;
+      }
+      return Math.abs(cursor-Number(segment.durationSeconds))<=0.02;
+    };
+    if(manifest.audioVersion!==window.VSASceneEngine.audioVersion||!manifest.segments.every(segment=>
+      audioPlanValid(segment)&&segment.audioSources.every(source=>Array.isArray(source.cues)))){
+      const refreshedPlan=window.VSASceneEngine.buildProductionPlan(
+        (manifest.semanticPlan||await window.VSASemanticInterpreter.analyze(story)),duration,segmentSeconds
+      );
+      if(refreshedPlan.segments.length!==manifest.segments.length)
+        throw new Error("No se pudo actualizar el diseño sonoro sin alterar la estructura de segmentos. Revisa el plan antes de continuar.");
+      manifest.segments.forEach((segment,index)=>{
+        const fresh=refreshedPlan.segments[index];
+        segment.audioPrompt=fresh.audioPrompt;
+        segment.audioSources=fresh.audioSources;
+        segment.audioCues=fresh.audioCues;
+      });
+      manifest.semanticPlan=manifest.semanticPlan||await window.VSASemanticInterpreter.analyze(story);
+      manifest.audioVersion=window.VSASceneEngine.audioVersion;
+      await window.VSAProductionEngine.saveManifest(manifest);
+      window.VSAActiveManifest=manifest;
+      render(manifest);
+    }
+
+    const requestedCues=manifest.segments.flatMap(segment=>
+      (Array.isArray(segment.audioSources)?segment.audioSources:[]).flatMap(source=>Array.isArray(source.cues)?source.cues:[])
+    );
+    await window.VSANaturalAudio.verifyAssets(requestedCues);
+    validateApprovedDialogueAssignments(manifest);
 
     const generateButton=$("production-generate-images-btn");
     const status=$("production-generation-status");
@@ -337,10 +431,9 @@
       render(manifest);
     }
     const stillMissing=manifest.segments.filter(segment=>!segment.assets?.image?.storagePath);
-    if(stillMissing.length)throw new Error("Todavía faltan "+stillMissing.length+" imágenes maestras. No se enviará un trabajo incompleto a Kaggle.");
-    const queueButton=$("wan-queue-submit");
-    if(!queueButton)throw new Error("No está disponible la cola Wan 2.2.");
-    queueButton.click();
+    if(stillMissing.length)throw new Error("Todavía faltan "+stillMissing.length+" imágenes maestras. La producción se detuvo sin sustituirlas ni enviar trabajos externos.");
+    outputStatus.textContent="Todas las imágenes maestras originales están listas. Enviando la producción 2D al trabajador CPU remoto…";
+    await window.VSACpuRenderer.renderFilm(manifest,outputStatus);
   };
 
   function syncFilmDurations(){

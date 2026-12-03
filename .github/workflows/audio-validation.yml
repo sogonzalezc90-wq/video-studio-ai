@@ -1,0 +1,43 @@
+name: Validate contextual audio pipeline
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "video-studio-ai/worker/**"
+      - "video-studio-ai/public/scene-engine.js"
+      - "video-studio-ai/public/natural-audio.js"
+      - "video-studio-ai/scene-engine.test.js"
+      - "video-studio-ai/scripts/download-audio-assets.sh"
+      - "video-studio-ai/public/semantic-interpreter.js"
+      - "video-studio-ai/public/pose-rig-engine.js"
+      - "video-studio-ai/public/film-renderer.js"
+      - "video-studio-ai/film-renderer.test.js"
+      - "video-studio-ai/public/production-ui.js"
+      - "video-studio-ai/scene-audio-contract.test.js"
+      - ".github/workflows/audio-validation.yml"
+
+jobs:
+  audio-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Validate JavaScript and audio downloader syntax
+        run: |
+          node --check video-studio-ai/public/scene-engine.js
+          node --check video-studio-ai/public/natural-audio.js
+          bash -n video-studio-ai/scripts/download-audio-assets.sh
+          node --check video-studio-ai/public/semantic-interpreter.js
+          node --check video-studio-ai/public/pose-rig-engine.js
+          node --check video-studio-ai/public/natural-audio.js
+          node --check video-studio-ai/public/production-ui.js
+          node --check video-studio-ai/public/film-renderer.js
+          node --check video-studio-ai/public/video-maker.js
+          node --input-type=module --check < video-studio-ai/functions/api/jobs.js
+      - name: Test explicit per-shot audio contract
+        run: node --test video-studio-ai/scene-audio-contract.test.js
+      - name: Test manual film renderer audio contract
+        run: cd video-studio-ai && node --test film-renderer.test.js

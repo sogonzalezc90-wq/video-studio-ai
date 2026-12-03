@@ -6,11 +6,17 @@ const context={window:{},Date,Map,Set,Promise,Error,Math,String,Array,Object};
 vm.runInNewContext(fs.readFileSync("public/scene-engine.js","utf8"),context);
 vm.runInNewContext(fs.readFileSync("public/production-engine.js","utf8"),context);
 const scene=context.window.VSASceneEngine,engine=context.window.VSAProductionEngine;
+engine.setVoices(["alvaro","javier"]);
+function assignApprovedVoices(manifest){
+ const names=[...new Set(manifest.segments.flatMap(segment=>segment.dialogues.map(line=>line.character)))];
+ names.forEach(name=>engine.assignVoice(manifest,name,"alvaro"));
+ return manifest;
+}
 function sample(){
  return scene.analyze(["ESCENA 1 — TALLER","TOMA 1.1 — Reparación","Kiyoshima repara el automóvil.","Kiyoshima: Ya casi terminamos.","TOMA 1.2 — Preparativos","Kiyoshima prepara el automóvil.","ESCENA 2 — CIRCUITO","TOMA 2.1 — Carrera","El automóvil acelera."].join("\n"));
 }
 test("creates stable 15-second segments and a complete 20-minute timeline",()=>{
- const manifest=engine.createManifest(sample(),{durationSeconds:1200,maxSegmentSeconds:15});
+ const manifest=assignApprovedVoices(engine.createManifest(sample(),{durationSeconds:1200,maxSegmentSeconds:15}));
  assert.ok(manifest.totalSegments>1);
  assert.equal(manifest.segments[0].id,"seg-0001");
  assert.equal(manifest.segments.at(-1).endSeconds,1200);
@@ -19,8 +25,8 @@ test("creates stable 15-second segments and a complete 20-minute timeline",()=>{
 });
 test("keeps short tests at the selected duration and separates them from 20-minute films",()=>{
  const analysis=sample();
- const short=engine.createManifest(analysis,{durationSeconds:30,maxSegmentSeconds:15});
- const long=engine.createManifest(analysis,{durationSeconds:1200,maxSegmentSeconds:15});
+ const short=assignApprovedVoices(engine.createManifest(analysis,{durationSeconds:30,maxSegmentSeconds:15}));
+ const long=assignApprovedVoices(engine.createManifest(analysis,{durationSeconds:1200,maxSegmentSeconds:15}));
  assert.equal(short.targetSeconds,30);
  assert.equal(short.segments.at(-1).endSeconds,30);
  assert.equal(long.targetSeconds,1200);
@@ -75,14 +81,12 @@ test("inherits references only across consecutive shots in the same scene",()=>{
  }
 });
 test("enforces valid segment state transitions and export readiness",()=>{
- const manifest=engine.createManifest(sample(),{durationSeconds:30,maxSegmentSeconds:15});
+ const manifest=assignApprovedVoices(engine.createManifest(sample(),{durationSeconds:30,maxSegmentSeconds:15}));
  const first=manifest.segments[0];
  assert.throws(()=>engine.transition(manifest,first.id,"approved"),/Transición no permitida/);
  engine.assignAsset(manifest,first.id,"image",{id:"image-1"});
  assert.throws(()=>engine.buildExportTimeline(manifest),/no está lista para exportar/);
- manifest.segments.slice(1).forEach((segment,index)=>engine.assignAsset(manifest,segment.id,"image",{id:"image-"+(index+2)}));
- assert.throws(()=>engine.buildExportTimeline(manifest),/clip de video real/);
- manifest.segments.forEach((segment,index)=>engine.assignAsset(manifest,segment.id,"video",{id:"video-"+(index+1),storagePath:"clips/"+(index+1)+".mp4",type:"video"}));
+ manifest.segments.slice(1).forEach((segment,index)=>engine.assignAsset(manifest,segment.id,"image",{id:"image-"+(index+2),storagePath:"masters/"+(index+2)+".png",type:"image"}));
  assert.equal(engine.buildExportTimeline(manifest).length,manifest.totalSegments);
  engine.transition(manifest,first.id,"rendering");
  engine.transition(manifest,first.id,"rendered");
@@ -101,7 +105,7 @@ test("supports arbitrary user-defined casts without fixed story characters",()=>
 });
 
 test("creates exact 30-second segments through a 20-minute film",()=>{
- const manifest=engine.createManifest(sample(),{durationSeconds:1200,maxSegmentSeconds:30});
+ const manifest=assignApprovedVoices(engine.createManifest(sample(),{durationSeconds:1200,maxSegmentSeconds:30}));
  assert.equal(manifest.totalSegments,40);
  assert.ok(manifest.segments.every(segment=>segment.durationSeconds===30));
  assert.equal(manifest.segments.at(-1).endSeconds,1200);
@@ -141,13 +145,15 @@ test("keeps dialogue from every short shot when several shots share one fixed se
  assert.match(manifest.segments[0].visualPrompt,/Kashymoto entrega una herramienta/);
 });
 
-test("does not treat generated still images as completed video segments",()=>{
+test("uses the exact saved master images as the required source for 2D export",()=>{
  const manifest=engine.createManifest(sample(),{durationSeconds:30,maxSegmentSeconds:15});
- manifest.segments.forEach((segment,index)=>engine.assignAsset(manifest,segment.id,"image",{id:"still-"+index}));
- const result=engine.validateManifest(manifest,{requireVideo:true});
- assert.equal(result.valid,false);
- assert.ok(result.errors.some(error=>error.includes("falta un clip de video real")));
- assert.throws(()=>engine.buildExportTimeline(manifest),/clip de video real/);
+ const withoutImages=engine.validateManifest(manifest,{requireImage:true});
+ assert.equal(withoutImages.valid,false);
+ assert.ok(withoutImages.errors.some(error=>error.includes("imagen maestra original")));
+ manifest.segments.forEach((segment,index)=>engine.assignAsset(manifest,segment.id,"image",{id:"master-"+index,storagePath:"masters/"+index+".png",type:"image"}));
+ const timeline=engine.buildExportTimeline(manifest);
+ assert.equal(timeline.length,manifest.totalSegments);
+ assert.ok(timeline.every(item=>item.image?.id.startsWith("master-")));
 });
 
 test("stores a segment-relative timestamp for each dialogue line",()=>{
@@ -157,4 +163,19 @@ test("stores a segment-relative timestamp for each dialogue line",()=>{
  assert.ok(line);
  assert.ok(Number.isFinite(line.dialogue.atSeconds));
  assert.ok(line.dialogue.atSeconds>=0&&line.dialogue.atSeconds<=line.segment.durationSeconds);
+});
+
+test("automatically assigns voices from the complete globally approved catalog to every new character",()=>{
+ engine.setVoices([
+  {id:"voice-f-1",gender:"female",display_name:"Voz femenina 1"},
+  {id:"voice-m-1",gender:"male",display_name:"Voz masculina 1"},
+  {id:"voice-f-2",gender:"female",display_name:"Voz femenina 2"}
+ ]);
+ const manifest=engine.createManifest(sample(),{durationSeconds:30,maxSegmentSeconds:15,characters:["Amara","Robot 7"]});
+ assert.ok(manifest.characters.every(character=>["voice-f-1","voice-m-1","voice-f-2"].includes(character.voice)));
+ assert.ok(manifest.segments.every(segment=>Object.values(segment.voiceAssignments).every(Boolean)));
+ const existing=manifest.characters.find(character=>character.name==="Amara").voice;
+ const added=engine.addCharacter(manifest,"Doña Rosa","Mujer adulta, abuela.");
+ assert.equal(manifest.characters.find(character=>character.name==="Amara").voice,existing);
+ assert.ok(["voice-f-1","voice-f-2"].includes(added.voice));
 });
