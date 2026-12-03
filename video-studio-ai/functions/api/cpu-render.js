@@ -105,7 +105,7 @@ export async function onRequestPost({request,env}){
     return failClosed("Falta el secreto GITHUB_ACTIONS_DISPATCH_TOKEN en Cloudflare Pages.",503);
   const body=await request.json().catch(()=>null);
   const manifest=body?.manifest;
-  if(!manifest||typeof body.refreshToken!=="string"||!Array.isArray(manifest.segments))
+  if(!manifest||typeof body.refreshToken!=="string"||!body.refreshToken.trim()||!Array.isArray(manifest.segments))
     return json({ok:false,error:"invalid_render_request",message:"Faltan el manifiesto 2D y la sesión de Supabase."},400);
   const projectId=String(manifest.projectId||"");
   const duration=Number(manifest.targetSeconds);
