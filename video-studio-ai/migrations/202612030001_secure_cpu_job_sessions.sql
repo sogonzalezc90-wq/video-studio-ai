@@ -81,12 +81,12 @@ revoke all on function public.clear_vsa_cpu_job_session(uuid) from public, anon,
 grant execute on function public.clear_vsa_cpu_job_session(uuid) to service_role;
 
 -- Conservative monthly reservation: cap this app at 2,400 of the 3,000
--- 9apes free runner minutes. Each job reserves its full 60-minute timeout.
+-- 9apes free runner minutes. Each 2-vCPU job reserves 120 runner-minutes for its 60-minute timeout.
 create table if not exists private.vsa_9apes_usage_reservations (
   job_id uuid primary key references public.video_jobs(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
   month_start date not null,
-  reserved_minutes integer not null check (reserved_minutes between 0 and 60),
+  reserved_minutes integer not null check (reserved_minutes between 0 and 120),
   created_at timestamptz not null default now()
 );
 alter table private.vsa_9apes_usage_reservations enable row level security;
@@ -103,7 +103,7 @@ declare
   owner_id uuid;
   month_value date := date_trunc('month', now())::date;
   used_minutes integer;
-  per_job_minutes constant integer := 60;
+  per_job_minutes constant integer := 120;
   monthly_app_cap constant integer := 2400;
 begin
   if auth.uid() is null then
