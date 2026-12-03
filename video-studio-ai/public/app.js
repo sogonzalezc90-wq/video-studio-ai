@@ -155,6 +155,8 @@
     const root=$("assets-list");
     if(!root) return;
     root.replaceChildren();
+    // Keep project labels available while rendering private library assets.
+    const projectNames=new Map((projects||[]).map(project=>[String(project.id),String(project.name||"Proyecto")]));
     let {data,error}=await client().from("project_assets")
       .select("id,project_id,storage_path,file_name,mime_type,asset_type,storage_bucket,created_at")
       .order("created_at",{ascending:false});
