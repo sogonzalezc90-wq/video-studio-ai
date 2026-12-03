@@ -30,7 +30,7 @@ jobs:
             "/motion-engine.js?v=20261130-master-frame-cpu4" \
             "/film-renderer.js?v=20261202-shot-audio7" \
             "/cpu-render-client.js?v=20261203-9apes-ondemand1" \
-            "/production-ui.js?v=20261203-no-video-cap3" \
+            "/production-ui.js?v=20261203-9apes-ondemand1" \
             "/video-maker.js?v=20261203-no-video-cap3"; do
             has "$asset" "$html" || { echo "Missing deployed asset reference: $asset"; exit 1; }
           done
@@ -41,7 +41,7 @@ jobs:
           has "no impone un límite diario, semanal ni total a la cantidad de videos solicitados" "$html" || { echo "Missing uncapped video creation policy"; exit 1; }
           has "Tampoco aplica un tope diario propio a la generación de imágenes" "$html" || { echo "Missing provider-only image quota policy"; exit 1; }
 
-          cpu_client=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/cpu-render-client.js?v=20261203-no-video-cap3")
+          cpu_client=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/cpu-render-client.js?v=20261203-9apes-ondemand1")
           cpu_proxy=$(curl --fail --silent --show-error --location "$PRODUCTION_URL/api/cpu-render" -H "Accept: application/json" -o /tmp/cpu-proxy-body -w "%{http_code}" || true)
           has "checkAvailability" "$cpu_client" || { echo "Remote CPU client is missing readiness check"; exit 1; }
           has "No se iniciará el render ni se utilizará el procesador local" "$cpu_client" || { echo "Remote CPU client no longer fails closed"; exit 1; }
