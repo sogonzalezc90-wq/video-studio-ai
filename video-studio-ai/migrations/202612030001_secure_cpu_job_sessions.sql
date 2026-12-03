@@ -149,3 +149,14 @@ end;
 $$;
 revoke all on function public.release_vsa_9apes_runner_minutes(uuid) from public, anon;
 grant execute on function public.release_vsa_9apes_runner_minutes(uuid) to authenticated;
+
+-- The renderer uploads with the verified owner's short-lived session, not the
+-- service key. Restrict that capability to MP4 objects under the owner's folder.
+drop policy if exists "Users can upload their own rendered videos" on storage.objects;
+create policy "Users can upload their own rendered videos"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'video-renders'
+    and split_part(name, '/', 1) = auth.uid()::text
+    and lower(name) like '%.mp4'
+  );
