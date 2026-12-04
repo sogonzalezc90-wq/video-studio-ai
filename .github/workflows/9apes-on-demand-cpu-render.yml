@@ -18,8 +18,10 @@ concurrency:
 
 jobs:
   render:
-    # This must match the runner label registered by the 9apes organization.
-    runs-on: 9apes-2vcpu-ubuntu-2404
+    # Route to the standard Linux x64 self-hosted runner labels.
+    # The previous custom-only label was never verified against the labels
+    # actually registered by the 9apes runner and could leave every job queued.
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 60
     steps:
       - name: Checkout production source
