@@ -92,12 +92,24 @@ jobs:
               -H "Content-Type: application/json" \
               -H "Prefer: return=minimal" \
               --data '{"status":"failed","error_message":"El runner 9apes no pudo completar el trabajo. Revisa el registro de GitHub Actions."}'
+
+          fi
+
+      - name: Release reserved CPU minutes
+        if: always()
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_SERVICE_ROLE_KEY" ] && [ -n "$JOB_ID" ]; then
             curl --silent --show-error --fail-with-body -X POST \
               "$SUPABASE_URL/rest/v1/rpc/release_vsa_9apes_runner_minutes" \
               -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
               -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
               -H "Content-Type: application/json" \
-              --data "{\"p_job_id\":\"$JOB_ID\"}"
+              --data "{\"p_job_id\":\"$JOB_ID\"}" || true
           fi
 
       - name: Delete temporary Supabase session
